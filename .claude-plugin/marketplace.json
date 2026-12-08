@@ -1,0 +1,12 @@
+{
+  "name": "catknows",
+  "description": "catknows: your Skool data, in your AI",
+  "owner": { "name": "catknows" },
+  "plugins": [
+    {
+      "name": "catknows",
+      "source": "./catknows",
+      "description": "The catknows how-to guides as slash commands. Needs catknows connected."
+    }
+  ]
+}

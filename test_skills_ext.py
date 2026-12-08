@@ -98,9 +98,23 @@ async def _wire() -> None:
             raise AssertionError("an unknown skill must be -32602, not an empty answer")
 
 
+def _plugin() -> None:
+    # The package directory doubles as the plugin root, so the plugin carries the
+    # very files the server hands out: no second copy that could drift.
+    import json
+
+    pkg = Path(skills_ext.__file__).parent
+    assert json.loads((pkg / ".claude-plugin" / "plugin.json").read_text())["name"] == "catknows"
+    (entry,) = json.loads((pkg.parent / ".claude-plugin" / "marketplace.json").read_text())["plugins"]
+    assert entry["name"] == "catknows" and (pkg.parent / entry["source"]).resolve() == pkg, entry
+    assert ROOT == pkg / "skills", "a plugin's skills are read from skills/ under its root"
+    assert not (pkg / "bin").exists(), "a top-level bin/ makes claude.ai refuse the whole plugin"
+
+
 def main() -> None:
     _frontmatter()
     _catalog()
+    _plugin()
     asyncio.run(_wire())
     print(f"ok: {len(skills_ext.catalog())} skill(s) served over MCP, manifest matches the served bytes")
 

@@ -1,0 +1,9 @@
+{
+  "name": "catknows",
+  "displayName": "catknows",
+  "description": "The catknows how-to guides as slash commands: community checkup, know your members, review join requests, post safely, message safely, build a course. Needs catknows connected.",
+  "author": { "name": "catknows", "url": "https://github.com/nklsschroeer707/catknows" },
+  "homepage": "https://github.com/nklsschroeer707/catknows",
+  "repository": "https://github.com/nklsschroeer707/catknows",
+  "license": "MIT"
+}
