@@ -262,6 +262,11 @@ a bugfix task. Read it now, not after the feature.
    bold "N tools") in this file, in `README.md` and in the `catknows-update`
    skill with the running server, and checks that every write tool is named in
    this file: when you add a tool, update those three places too.
+7. Write the tool's docstring for the agent that calls it: what it does, what
+   each argument takes, the limits, the warnings. No build notes ("measured on
+   …", "the web client does …"). Every client pays for the catalog on every
+   request; `python test_catalog_lean.py` holds a size budget and checks that
+   every argument is still in its schema.
 
 If you measured an endpoint but stopped short of wiring it up, don't let the
 finding evaporate: add a row to "Verified but unbuilt" below.

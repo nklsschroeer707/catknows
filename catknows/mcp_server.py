@@ -437,36 +437,29 @@ def list_members(community_slug: str, limit: int = 25, raw: bool = False,
                  course_ids: str = "", offset: int = 0) -> list[dict]:
     """List members of a Skool community: name, role, points, level, last-active, and more.
 
-    Sorted by Skool DESC on last-active by default, so limit=25 is the most
-    recently active members. community_slug is the part after skool.com/ in the
-    URL. raw=True returns Skool's unmodified JSON (large — keep limit small, it's
-    hard-capped to avoid exceeding the tool-result size limit).
+    community_slug is the part after skool.com/ in the URL. Default order is
+    last-active, most recent first. raw=True returns Skool's unmodified JSON
+    (large, at most 30 per call).
 
-    Your role decides how much of the list exists for you: as a regular member
-    you get the FIRST PAGE only, the same as Skool's own UI gives you, and the
-    last list entry is {"capped_by_role": true, ...}. Raising limit does not
-    lift this. Moderators, admins and owners get every page.
+    One call returns at most 200 members. Check the LAST list entry, it can be a
+    note instead of a member:
+    - {"limit_capped": true, "next_offset": N}: more exist, call again with
+      offset=N.
+    - {"capped_by_role": true}: you are a regular member here and Skool gives
+      you the FIRST PAGE only. A higher limit does not help. Moderators, admins
+      and owners get every page.
+    - {"incomplete": true}: Skool stopped serving pages. The list is truncated,
+      NOT the whole community.
 
-    One call returns at most 200 members (30 with raw=True), whatever limit says,
-    so the response fits the tool-result size limit. When more are there, the
-    last list entry is {"limit_capped": true, "next_offset": ...} — call again
-    with offset=next_offset for the next batch, or narrow the query with the
-    filters below.
-
-    Filtering (works for regular members too, not just admins):
+    Filters (work for regular members too):
     - lifecycle: active | cancelling | churned | banned (empty = default view)
-    - sort: newest | last_active | most_points. As a regular member Skool may
-      ignore the sort and answer with its own last-active ordering; that is a
-      Skool role limit, not something catknows can override.
+    - sort: newest | last_active | most_points (Skool may ignore it for regular
+      members)
     - filters: comma-separated flags out of admins, online, trials, monthly,
-      annual, one_time, free. Multiple flags combine as AND (Skool-native) —
-      "annual OR free" needs two calls, merged by you.
-    - tiers: comma-separated tier names (e.g. standard,premium,vip) — OR.
-    - course_ids: comma-separated course ids (from get_classroom) — AND.
-
-    If Skool stops serving fresh pages mid-walk (degraded/stale session), the
-    last list entry is {"incomplete": true, ...} — treat the list as truncated,
-    NOT as the whole community.
+      annual, one_time, free. Flags combine as AND; "annual OR free" needs two
+      calls, merged by you.
+    - tiers: comma-separated tier names (e.g. standard,premium,vip), OR.
+    - course_ids: comma-separated course ids (from get_classroom), AND.
     """
     kwargs: dict = {}
     for name in _csv_arg(filters):
@@ -535,28 +528,24 @@ def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
                category: str = "", author: str = "", offset: int = 0) -> list[dict]:
     """List posts of a Skool community (title, author, likes, comment count, content, category).
 
-    author: only posts this member CREATED in the community — their @handle
-    ("niklas") or full name ("Niklas Schröer"). Complete, not a name search:
-    search_community("Niklas") also returns others' posts that mention them.
-    With author set, sort/unread_only/category don't apply; order is Skool's
-    (most recent activity first). An ambiguous name errors with the handles.
-
-    Let Skool filter instead of reading everything — it's cheaper:
+    Let Skool filter instead of reading everything:
     - sort: "activity" (default, new comments bubble up), "new" (newest posts),
-      "top_day" / "top_week" / "top_month" / "top_year" / "top_all" (most liked).
-    - unread_only=true: only posts YOU haven't opened yet (Skool's "Unread" tab).
+      "top_day" / "top_week" / "top_month" / "top_year" / "top_all" (most
+      liked).
+    - unread_only=true: only posts YOU haven't opened yet.
     - category: a feed category by name ("feedback") or id; an unknown name
       errors with the list of existing ones.
-    Each post says `category` and `has_new_comments` (Skool's "new comment" badge).
+    - author: only posts this member CREATED, by @handle ("janedoe") or full
+      name ("Jane Doe"). Complete, unlike search_community, which also returns
+      others' posts that mention them. With author set,
+      sort/unread_only/category don't apply (order: most recent activity first);
+      an ambiguous name errors with the handles.
+    Each post says `category` and `has_new_comments`.
 
-    raw=True returns Skool's unmodified post trees. Keep limit small — raw trees
-    are large and can exceed the tool-result size cap.
-
-    One call returns at most 200 posts (30 with raw=True), whatever limit says.
-    When more are there, the last list entry is {"limit_capped": true,
-    "next_offset": ...} — call again with offset=next_offset for the next
-    batch, in the same order. Works with author too, so a member's full
-    history is reachable batch by batch.
+    One call returns at most 200 posts (30 with raw=True). When more exist, the
+    last list entry is {"limit_capped": true, "next_offset": N}: call again with
+    offset=N, same order (works with author too). raw=True returns Skool's
+    unmodified post trees, which are large: keep limit small.
     """
     effective, capped = _cap(limit, raw)
     offset = _offset(offset)
@@ -591,14 +580,13 @@ def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
 @mcp.tool()
 def search_community(community_slug: str, query: str, kind: str = "posts",
                      page: int = 1) -> dict:
-    """Search one community with Skool's own search — posts or members.
+    """Search one community with Skool's own search: posts or members.
 
-    Use this instead of listing everything and reading it: Skool does the
-    matching, you get only the hits. kind="posts": 10 posts per page (same
-    fields as list_posts); kind="members": people whose name or bio matches
-    (same fields as list_members, plus member_id). `pages` says how far
-    `page` can go for posts. A name matches anywhere, @mentions in comments
-    included — for "all posts by X" use list_posts(author=...) instead.
+    Use this instead of listing everything and reading it. kind="posts": 10
+    posts per page (same fields as list_posts), `pages` says how far `page` can
+    go. kind="members": people whose name or bio matches (same fields as
+    list_members, plus member_id). A name matches anywhere, @mentions in
+    comments included; for "all posts by X" use list_posts(author=...).
     """
     client = _get_client()
     pp = client.search(community_slug, query, kind=kind, page=page)
@@ -620,20 +608,15 @@ def search_community(community_slug: str, query: str, kind: str = "posts",
 def search_members(community_slug: str, query: str, limit: int = 7, raw: bool = False) -> dict:
     """Find members of one community by name with Skool's @mention search: id, handle, name, points, level.
 
-    A quick answer to "who is X?" when you need a person's handle or id. It
-    returns the same fields as list_members and no email or other contact
-    data; raw=True returns Skool's records through the secret scrub, with
-    email keys removed too. `query` is required: this is a person search, not
-    a way to list a community (use list_members for that, and note that
-    Skool's role limits on member lists still apply).
+    A quick answer to "who is X?" when you need a person's handle or id. `query`
+    is required; to list a community use list_members. Same fields as
+    list_members, no email or other contact data (raw=True: Skool's records with
+    secrets and email keys removed).
 
-    catknows asks Skool for 7 hits and sends only that one request (the one
-    Skool's own page sends; what another limit or a paging cursor would do is
-    not documented, so there is no cursor). `limit` (1 to 7, default 7) only
-    shortens what you get back; a larger value is lowered to 7 and a
-    `limit_capped` entry says so. To find someone further down, make the query
-    more specific. `has_more` appears only when Skool sends it. Names and bios
-    are personal data: use them for the task at hand, do not collect them.
+    At most 7 hits and no paging: `limit` (1 to 7, default 7) only shortens the
+    answer. To find someone further down, make the query more specific. Names
+    and bios are personal data: use them for the task at hand, do not collect
+    them.
     """
     from .client import SkoolClient
 
@@ -664,20 +647,15 @@ def get_file_download_url(file_id: str, expire: int = 0) -> dict:
     """Get a download link for one uploaded FILE (document, image, other attachment) by its file id.
 
     The link is an ACCESS LINK: whoever holds it can fetch the file until it
-    expires. Use it to fetch the file, then drop it. Do not paste it into a
-    post, a DM or a note, and do not store it; catknows itself writes it
-    nowhere (not into the audit log, not into an error message). A post's
-    attachments already carry a ready link in get_post (`files[].url`): use
-    that first, this is for a file id without one.
+    expires. Fetch the file, then drop the link. Do not paste it into a post, a
+    DM or a note, and do not store it. A post's attachments already carry a
+    ready link in get_post (`files[].url`): use that first.
 
-    expire: how long the link should stay valid. 0 (default) means not sent,
-    Skool decides. Skool's own client calls it `expireSecs` (so seconds;
-    28800 for chat attachments), but the unit and the allowed range were not
-    run: pass it only when you know you need it.
+    expire: how long the link stays valid, probably in seconds (not verified). 0
+    (default) = not sent, Skool decides. Pass it only when you know you need it.
 
-    Files only. Downloading a VIDEO is an admin right in Skool and is not
-    offered here; videos embedded from Loom, Wistia or Vimeo are not touched
-    either (LEGAL.md).
+    Files only. Videos are not offered here, neither Skool-hosted nor embedded
+    ones (LEGAL.md).
     """
     url = _get_client().file_download_url(file_id, expire or None)
     return _safe_raw({
@@ -709,14 +687,11 @@ def get_post(community_slug: str, post_name: str, raw: bool = False) -> Any:
 def get_video_transcript(community_slug: str, post_name: str) -> list[dict]:
     """Get the spoken transcript of a post's Skool-hosted video(s).
 
-    Reads the captions Skool itself generates for its player, so it needs no
-    audio download. One record per video, with `transcript` (full text) and
-    timestamped `cues`.
-
-    Limits, both measured: videos with NO audio track have no captions and come
-    back has_transcript=false. Videos merely EMBEDDED from YouTube/Loom/Vimeo
-    are not Skool-hosted and are not covered here — only Skool's own uploads.
-    `post_name` is the post's URL slug (the `name` field from list_posts).
+    Reads the captions Skool generates for its player. One record per video,
+    with `transcript` (full text) and timestamped `cues`. Videos with NO audio
+    track come back has_transcript=false. Videos EMBEDDED from
+    YouTube/Loom/Vimeo are not covered. `post_name` is the post's URL slug (the
+    `name` field from list_posts).
     """
     return _get_client().video_transcript(community_slug, post_name)
 
@@ -732,15 +707,13 @@ def get_post_comments(community_slug: str, post_id: str, raw: bool = False) -> A
 @mcp.tool()
 def get_post_likes(community_slug: str, post_id: str, limit: int = 10, cursor: str = "",
                    tab: str = "upvotes") -> dict:
-    """List who liked/upvoted a post, ONE page at a time (id, handle, first/last name).
+    """List who liked a post, ONE page at a time (id, handle, first/last name).
 
     Returns `likes` (this page), `has_more`, `cursor`, `total_upvotes` and
-    `total_downvotes`. To read the next page, call again with the same post and
-    `cursor` set to the `cursor` of the previous answer, and stop when
-    `has_more` is false. The first call needs no cursor; `limit` is how many
-    people one page holds (the website asks for 10; the highest value Skool
-    accepts is not measured). `community_slug` is not needed for the lookup any
-    more but is still accepted.
+    `total_downvotes`. For the next page call again with the same post and
+    `cursor` from the previous answer; stop when `has_more` is false. `limit` is
+    the page size (Skool's website uses 10). `community_slug` is no longer
+    needed but still accepted.
     """
     data = _get_client().likes_page(post_id, limit=limit, cursor=cursor, tab=tab)
     # Raw liker objects carry full user metadata — including the caller's own
@@ -770,19 +743,15 @@ def get_follows(user_name: str, direction: str = "followers", limit: int = 1000,
                 offset: int = 0) -> dict:
     """Who follows a Skool user (direction="followers") or whom they follow ("following").
 
-    user_name is the Skool handle (skool.com/@handle), your own or anyone's —
-    the lists are on every profile. Each person comes back with name, bio,
-    location and you_follow (whether YOU follow them — on your own followers
-    list that means "follows back").
+    user_name is the Skool handle (skool.com/@handle), your own or anyone's.
+    Each person comes back with name, bio, location and you_follow (whether YOU
+    follow them).
 
-    One call returns at most 200 people. total is Skool's own count; if it's
-    larger than what has been returned so far, the result has
-    "limit_capped" with next_offset — call again with offset=next_offset for
-    the rest. If Skool stopped serving pages early, "incomplete" is true —
-    don't treat that list as everyone. On other people's profiles Skool often
-    re-serves page 1 for every page, so only the first 30 are reachable there
-    (measured 2026-10-11: two profiles with 210 and 940 followers → 30 each,
-    incomplete; the caller's own 115 → all 115).
+    One call returns at most 200 people; total is Skool's own count.
+    "limit_capped" with next_offset: call again with offset=next_offset for the
+    rest. "incomplete": true means Skool stopped serving pages early, don't
+    treat the list as everyone. On other people's profiles often only the first
+    30 are reachable.
     """
     limit, capped = _cap(limit, False)
     offset = _offset(offset)
@@ -837,14 +806,11 @@ def get_community_about(community_slug: str, raw: bool = False) -> dict:
 
 @mcp.tool()
 def get_community_rules(community_slug: str) -> Any:
-    """Get a community's rules (the list its members see and pick from when they report a post), as Skool sends them.
+    """Get a community's rules (the list its members pick from when they report a post), as Skool sends them.
 
-    Returned RAW, through the secret scrub, and not reshaped: the page code reads
-    a `rules` list with a `title` and a `content` per rule, but what the call
-    really answers was not run against Skool, so nothing is renamed or filled in.
-    Reading the rules is what any member of the community can do. Archived
-    communities stay readable. The write side (add, edit, delete, reorder a rule)
-    is not available.
+    Returned RAW (secrets removed), not reshaped; expect a `rules` list with a
+    `title` and a `content` per rule. Any member can read them. Archived
+    communities stay readable. Changing the rules is not available.
     """
     return _safe_raw(_get_client().group_rules(community_slug))
 
@@ -853,12 +819,10 @@ def get_community_rules(community_slug: str) -> Any:
 def get_community_levels(community_slug: str) -> Any:
     """Get a community's level names (what each of its 9 levels is called), as Skool sends them.
 
-    Returned RAW, through the secret scrub, and not reshaped: the Leaderboards
-    page shows a `[{number, title, ...}]` list of level names to every member,
-    but that this call answers with the same list was not run against Skool, so
-    nothing is renamed or filled in. For the levels together with the points
-    board and each level's share of members, `get_leaderboard` is the page's own
-    view. Archived communities stay readable. Renaming a level is not available.
+    Returned RAW (secrets removed), not reshaped; expect a `[{number, title,
+    ...}]` list. For the levels together with the points board and each level's
+    share of members use get_leaderboard. Archived communities stay readable.
+    Renaming a level is not available.
     """
     return _safe_raw(_get_client().group_levels(community_slug))
 
@@ -923,16 +887,16 @@ def get_admin_metrics(community_slug: str, range: str = "30d") -> dict:
 @mcp.tool()
 def get_growth(community_slug: str,
                charts: str = "signups_by_source,signups_by_day,members") -> dict:
-    """Growth of a community you own, as on its admin dashboard — last 30 days.
+    """Growth of a community you own, as on its admin dashboard. Last 30 days only.
 
     Visitors (people who viewed the about page), signups, conversion_rate
     (signups / visitors), new MRR and member count, plus charts:
     signups_by_source (Skool network / affiliate / direct), signups_by_day,
-    members (per month since founding: new, existing, churned, total).
-    Also available: retention_members, retention_cohorts, mrr, mrr_cashflow,
-    mrr_unit — name them comma-separated in `charts`, "" for the tiles only.
-    Skool shows only the last 30 days; the daily history lives in the vault
-    (trends/growth.jsonl) if the snapshot job runs.
+    members (per month since founding: new, existing, churned, total). Also
+    available: retention_members, retention_cohorts, mrr, mrr_cashflow,
+    mrr_unit. Name them comma-separated in `charts`, "" for the tiles only. A
+    longer daily history exists only in the vault (trends/growth.jsonl), if the
+    snapshot job runs.
     """
     client = _get_client()
     gid = client.group_id_for(community_slug)
@@ -975,16 +939,15 @@ def list_join_requests(community_slug: str, query: str = "", page: int = 1,
                        reveal_email: bool = False) -> dict:
     """Pending join requests of a community you own or moderate.
 
-    Each: name, bio, when, where from (location), how they found you
-    (source), Skool's spam flag (risk_flag), and every answered join question.
-    member_id is what review_join_request needs. query narrows to requests
-    whose name, bio or answers contain it (case-insensitive), as printed: with
-    the addresses masked, searching for an address finds nothing. 30 per page.
+    Each: name, bio, when, where from (location), how they found you (source),
+    Skool's spam flag (risk_flag), and every answered join question. member_id
+    is what review_join_request needs. query narrows to requests whose name, bio
+    or answers contain it (case-insensitive, as printed: a masked address is not
+    found). 30 per page.
 
-    Email addresses (the email answer and any address in an answer) come out
-    masked by default, e.g. a***@example.com. reveal_email=True prints them in
-    full; use it only when the owner asked for the addresses (to write to an
-    applicant, say), never to "look closer".
+    Email addresses come out masked by default, e.g. a***@example.com.
+    reveal_email=True prints them in full; use it only when the owner asked for
+    the addresses (to write to an applicant, say), never to "look closer".
     """
     pp = _get_client().join_requests(community_slug, page=page)
     reqs = [_jsonable(normalize.join_request(u, reveal_email=reveal_email))
@@ -1000,15 +963,15 @@ def list_join_requests(community_slug: str, query: str = "", page: int = 1,
 
 @mcp.tool()
 def get_leaderboard(community_slug: str, period: str = "all") -> dict:
-    """A community's leaderboard, as on its Leaderboards page: who has the most points.
+    """A community's leaderboard: who has the most points.
 
-    period: "all" (all-time), "30d" or "7d". Skool shows the top 10 per
-    period and no more. Each row: rank, handle, name, points in that period,
-    level. me: your rank and points in the period (null when Skool doesn't
-    rank you, e.g. as owner or admin), your level, total points and how many
-    points until the next level. levels: the community's level names with
-    the share of members on each and what a level unlocks. Private
-    communities: members only. Public ones show their board to anyone.
+    period: "all" (all-time), "30d" or "7d". Skool shows the top 10 per period
+    and no more. Each row: rank, handle, name, points in that period, level. me:
+    your rank and points in the period (null when Skool doesn't rank you, e.g.
+    as owner or admin), your level, total points and points until the next
+    level. levels: the level names with the share of members on each and what a
+    level unlocks. Private communities: members only; public ones show the board
+    to anyone.
     """
     if period not in normalize.LEADERBOARD_PERIODS:
         raise ValueError(f"period must be one of: {', '.join(normalize.LEADERBOARD_PERIODS)}")
@@ -1110,13 +1073,11 @@ def get_classroom(community_slug: str, raw: bool = False) -> dict:
 def get_course_tree(course_id: str, community_slug: str = "", raw: bool = False) -> dict:
     """Read one course's full structure: folders and pages with ids, titles, order and draft state.
 
-    course_id comes from get_classroom, which carries just the course tiles —
-    page bodies live here. Child order in the tree is the display order.
+    course_id comes from get_classroom. Page bodies live here. Child order in
+    the tree is the display order.
 
-    Pass community_slug for courses in communities you have NOT joined: Skool's
-    own API refuses those outright, and only the classroom page shows what the
-    community publishes (the same thing you see in a browser). Without it such
-    a course comes back as a 401.
+    Pass community_slug for courses in communities you have NOT joined; without
+    it such a course comes back as a 401.
     """
     data = _get_client().course_tree(course_id, community_slug)
     if raw:
@@ -1187,7 +1148,7 @@ def read_dms(channel_id: str, count: int = 30, raw: bool = False) -> dict:
 @mcp.tool()
 def get_notifications(limit: int = 30, category: str = "", community_slug: str = "",
                       cursor: str = "") -> dict:
-    """Your Skool notifications (the bell), newest first — "what just happened?".
+    """Your Skool notifications (the bell), newest first.
 
     Each one: kind (mention-comment, comment, admin-post = broadcast,
     new-post-user-following, membership-request, ...), who, when, community
@@ -1196,10 +1157,9 @@ def get_notifications(limit: int = 30, category: str = "", community_slug: str =
     get_post_comments(community, target.post_id); target.comment_id is the
     comment inside that thread (empty when the notification is about the post).
 
-    Reading does NOT mark anything as read. limit is 1..30 (Skool's own cap);
-    pass the returned cursor to go further back. category narrows to one of
-    mentions, comments, following, requests, new_posts, recordings;
-    community_slug to one community.
+    Reading does NOT mark anything as read. limit is 1..30; pass the returned
+    cursor to go further back. category narrows to one of mentions, comments,
+    following, requests, new_posts, recordings; community_slug to one community.
     """
     data = _get_client().notifications(limit=limit, category=category,
                                        community_slug=community_slug, cursor=cursor)
@@ -1217,15 +1177,12 @@ def get_notifications(limit: int = 30, category: str = "", community_slug: str =
 def list_my_communities(raw: bool = False) -> list[dict]:
     """List every Skool community YOUR account is in, with your role (owner/admin/moderator/member).
 
-    Start here for cross-community questions ("which communities do I own?",
-    "where am I barely active?") — every other tool needs a community_slug,
-    and this is where the slugs come from. Skool omits the role for
-    communities you own, so it's resolved against your own user id.
+    Start here for cross-community questions ("which communities do I own?"):
+    every other tool needs a community_slug, and this is where the slugs come
+    from.
 
     `archived: true` means the community is read-only: you can still list its
-    posts and members, but posting, commenting and liking are off. The write
-    tools refuse an archived community up front rather than letting Skool
-    reject the write.
+    posts and members, but the write tools refuse it.
     """
     client = _get_client()
     groups = client.self_groups()
@@ -1268,11 +1225,9 @@ if not sessions.enabled():
         """Pull the whole community (members, posts, comments) into an Obsidian vault of Markdown notes with YAML frontmatter. Returns counts and the vault path.
 
         A post whose comments fail to load is counted in `comments_failed` and the
-        pull goes on. Not so if Skool answers with HTTP 401, 403 or 429, with a 202
-        again and again, or with its security question: the pull stops there with
-        an error (in the comments loop it says how far it got) and requests nothing
-        more. The notes already written stay. Do not start it again right away:
-        tell the user.
+        pull goes on. On HTTP 401, 403 or 429, a repeated 202, or Skool's security
+        question the pull stops with an error and requests nothing more. The notes
+        already written stay. Do not start it again right away: tell the user.
         """
         return _pull_to_vault(community_slug, vault_dir, include_comments)
 
@@ -1596,23 +1551,22 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     ) -> dict:
         """Create a REAL post in the community, as the logged-in user, visible to all members.
 
-        attachments is a comma-separated list of LOCAL FILE PATHS (images, PDFs,
-        GIFs — a .gif uploads and animates fine). They are uploaded to Skool only
-        when confirm=true; the draft just lists their name, type and size.
-        The paths are read by THIS server, so on the hosted deployment they must
-        exist on the server's disk — an AI client cannot attach a file from its
-        own machine. Hosted users attach media in Skool's editor instead.
-        poll_options turns the post into a native Skool poll: a comma-separated
-        list of 2–10 answer options (e.g. "Yes,No"). The poll is created on
-        Skool only when confirm=true. An option that contains a comma must
-        escape it as \\, — otherwise it splits into two options. ALWAYS check
-        the option list in the draft before confirming.
-
-        Draft-first: with confirm=false (the default) NOTHING is posted — you get
-        the exact payload back to show the user for approval. Only call again with
-        confirm=true after the user explicitly approved that draft.
-        notify_members=true EMAILS EVERY MEMBER (Skool broadcast) — set it only if
+        attachments: comma-separated LOCAL FILE PATHS (images, PDFs, GIFs; a .gif
+        uploads and animates fine), uploaded only when confirm=true; the draft
+        lists their name, type and size. The paths are read by THIS server, so on
+        the hosted deployment they must exist on the server's disk: an AI client
+        cannot attach a file from its own machine. Hosted users attach media in
+        Skool's editor instead.
+        poll_options: a comma-separated list of 2–10 answer options (e.g. "Yes,No")
+        turns the post into a native Skool poll. An option that contains a comma
+        must escape it as \\, or it splits in two. ALWAYS check the option list in
+        the draft before confirming.
+        notify_members=true EMAILS EVERY MEMBER (Skool broadcast): set it only if
         the user explicitly asked to email everyone.
+
+        Draft-first: confirm=false (the default) posts NOTHING and returns the exact
+        payload to show the user. Only call again with confirm=true after the user
+        explicitly approved that draft.
 
         NEVER run this on a schedule or in a loop. Skool removes API-written posts
         and comments from the thread some time after they post, and the one
@@ -1678,19 +1632,17 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     ) -> dict:
         """Write a REAL comment under a post, or a reply under a comment, as the logged-in user.
 
-        Leave parent_comment_id empty to comment on the post itself; set it to
-        a comment's id (from get_post_comments) to reply beneath that comment.
-        post_id is always the post the thread belongs to, even for a reply.
-        Skool threads are only two levels deep: a reply to a REPLY is posted
-        under its top-level comment with an @-mention of the person first (what
-        Skool's own UI does — hung under the reply, Skool deletes it). The
-        draft shows when that happens.
-        attachments is a comma-separated list of LOCAL FILE PATHS, uploaded only
-        when confirm=true.
+        post_id is always the post the thread belongs to. parent_comment_id empty =
+        comment on the post itself; set to a comment's id (from get_post_comments) =
+        reply beneath that comment. Skool threads are only two levels deep: a reply
+        to a REPLY is posted under its top-level comment with an @-mention of the
+        person first. The draft shows when that happens.
+        attachments: comma-separated LOCAL FILE PATHS, uploaded only when
+        confirm=true.
 
-        Draft-first: with confirm=false (the default) NOTHING is written — you
-        get the draft back to show the user. Only call again with confirm=true
-        after the user explicitly approved it.
+        Draft-first: confirm=false (the default) writes NOTHING and returns the
+        draft to show the user. Only call again with confirm=true after the user
+        explicitly approved it.
 
         NEVER run this on a schedule or in a loop. Skool removes API-written
         comments from the thread some time after they post, and the one measured
@@ -1758,13 +1710,12 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                   content: str = "", confirm: bool = False) -> dict:
         """Edit the title and/or body of an EXISTING post, as the logged-in user.
 
-        Leave title or content empty to keep the current value — an empty
-        string means "unchanged", not "blank it". Fields you never mention
-        (category, attachments) are preserved too.
+        Leave title or content empty to keep the current value: empty means
+        "unchanged", not "blank it". Category and attachments are preserved too.
 
-        Draft-first: with confirm=false (the default) NOTHING is changed — you
-        get the current text and the proposed text back to show the user. Only
-        call again with confirm=true after they approved it.
+        Draft-first: confirm=false (the default) changes NOTHING and returns the
+        current and the proposed text to show the user. Only call again with
+        confirm=true after they approved it.
         """
         new_title = title or None
         new_content = content or None
@@ -2116,15 +2067,14 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                         confirm: bool = False) -> dict:
         """Switch drip (timed release) on or off for ONE page, and set after how many days it opens.
 
-        With drip on, a member sees the page `days` days after they join. Skool's
-        web client offers this in a PAGE's menu ("Drip status"), so course_id is a
-        page's id (from get_course_tree). enabled=true needs days from 1 to 999;
-        enabled=false needs none (Skool wants a number anyway, so 1 is sent).
-        There is no default direction: say which one you mean.
+        With drip on, a member sees the page `days` days after they join. course_id
+        is a PAGE's id (from get_course_tree). enabled=true needs days from 1 to
+        999; enabled=false needs none. There is no default direction: say which one
+        you mean.
 
-        Draft-first: with confirm=false NOTHING is sent and Skool is not
-        contacted. The draft shows the id, not the page's title, and not the
-        current setting. Call again with confirm=true once the user approved.
+        Draft-first: confirm=false sends nothing; the draft shows the id, not the
+        page's title or its current setting. Call again with confirm=true once the
+        user approved.
         """
         from .client import SkoolClient
 
@@ -2146,14 +2096,12 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         """Move a page into a folder, or back out to the course root (ids via get_course_tree).
 
         course_id is the page's id. parent_id is the folder's id (type `set` in
-        get_course_tree), or the id of the course itself to take the page out of
-        its folder. Only the parent changes; the page's place among its new
-        siblings is not set (reorder with move_course_item afterwards). Skool's
-        web client moves pages only, never a folder into a folder.
+        get_course_tree), or the id of the course itself to take the page out of its
+        folder. Only the parent changes; reorder with move_course_item afterwards.
+        Pages only, never a folder into a folder.
 
-        Draft-first: with confirm=false NOTHING is sent and Skool is not
-        contacted. The draft shows the ids, not the titles. Call again with
-        confirm=true once the user approved.
+        Draft-first: confirm=false sends nothing; the draft shows the ids, not the
+        titles. Call again with confirm=true once the user approved.
         """
         from .client import SkoolClient
 
@@ -2173,13 +2121,12 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     def create_course_share_key(course_id: str, confirm: bool = False) -> dict:
         """Get the SHARE KEY of one of your courses: an access code that lets whoever holds it duplicate the course into any community.
 
-        This is Skool's "Share course key" (owner only in the web client); the
-        key is the answer. THE KEY IS A CREDENTIAL: give it only to the person
-        the user names, never post, store or log it. The other side imports it
-        with import_course. course_id is the course's id (get_classroom).
+        Owner only. THE KEY IS A CREDENTIAL: give it only to the person the user
+        names, never post, store or log it. The other side imports it with
+        import_course. course_id is the course's id (get_classroom).
 
-        Draft-first: with confirm=false NOTHING is sent and Skool is not
-        contacted. Call again with confirm=true once the user approved.
+        Draft-first: confirm=false sends nothing. Call again with confirm=true once
+        the user approved.
         """
         from .client import SkoolClient
 
@@ -2210,15 +2157,13 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
         clone_code is the 64-character share key (from the owner's
         create_course_share_key). course_id is the SOURCE course: the first 32
-        characters of the key (Skool's own form takes it from there), and it
-        must match. The copy is made on Skool's side and can take a while; only
-        1 course may be imported at a time. Whether it arrives as a draft or
-        already visible to members is not known: check get_classroom afterwards.
-        Use a key only if its owner gave it to the user for this.
+        characters of the key, and it must match. The copy runs on Skool's side and
+        can take a while; only 1 course may be imported at a time. Check
+        get_classroom afterwards to see whether it arrived as a draft or visible to
+        members. Use a key only if its owner gave it to the user for this.
 
-        Draft-first: with confirm=false NOTHING is sent and Skool is not
-        contacted. The draft shows the key's length, never the key. Call again
-        with confirm=true once the user approved.
+        Draft-first: confirm=false sends nothing; the draft shows the key's length,
+        never the key. Call again with confirm=true once the user approved.
         """
         from .client import SkoolClient
 
@@ -2337,21 +2282,19 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
         title at most 30 characters, description at most 300. Empty / 0 / -1 means
         "not sent". start_time, end_time and timezone go to Skool exactly as you
-        pass them (their format is not documented, so nothing is converted).
+        pass them, nothing is converted.
         reminder_disabled: 0 = reminder email 1 day before, 1 = no reminder.
-        location_type: 1 Zoom, 2 Meet, 3 Address, 4 Link (location_info = the
-        link or address), 5 Skool call, 6 Skool webinar (5 and 6 take NO
-        location_info: Skool assigns the call).
-        privacy: JSON text, {"privacy_type": 0} all members, 1 on/above a level
-        (+ "min_access_level" 1-9), 2 a course (+ "access_course"), 3 on/above a
-        tier (+ "min_tier" 1-3). recurrence: JSON text of {"frequency": "daily" |
-        "weekly" | "monthly" | "yearly", "interval", "days", "month_day",
-        "position", "until", "count"}.
+        location_type: 1 Zoom, 2 Meet, 3 Address, 4 Link (location_info = the link
+        or address), 5 Skool call, 6 Skool webinar (5 and 6 take NO location_info).
+        privacy: JSON text, {"privacy_type": 0} all members, 1 on/above a level (+
+        "min_access_level" 1-9), 2 a course (+ "access_course"), 3 on/above a tier
+        (+ "min_tier" 1-3).
+        recurrence: JSON text of {"frequency": "daily" | "weekly" | "monthly" |
+        "yearly", "interval", "days", "month_day", "position", "until", "count"}.
 
-        Draft-first: with confirm=false NOTHING is created and Skool is not
-        contacted. The draft's `event` is the request body; its group_id is a
-        placeholder, because the community's id is looked up only on confirm.
-        Call again with confirm=true once the user approved.
+        Draft-first: confirm=false creates nothing and returns the request body as
+        `event` (its group_id is a placeholder). Call again with confirm=true once
+        the user approved.
         """
         event = _calendar_event_object(title, description, start_time, end_time, timezone,
                                        reminder_disabled, location_type, location_info,
@@ -2385,18 +2328,14 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     ) -> dict:
         """Change an EXISTING calendar event, as the logged-in user.
 
-        Same fields and limits as create_calendar_event. Only what you set is
-        sent (plus the community's group_id). ⚠ Skool's own form always sends
-        the whole event; whether a field you leave out is kept or reset is not
-        verified, so pass every field the event should keep. from_occurrence_id
-        empty = the whole event; set = that occurrence and all following ones
-        of the series.
+        Same fields and limits as create_calendar_event. Only what you set is sent.
+        ⚠ Whether Skool keeps or resets a field you leave out is not verified, so
+        pass every field the event should keep. from_occurrence_id empty = the whole
+        event; set = that occurrence and all following ones of the series.
 
-        Draft-first: with confirm=false NOTHING is changed and Skool is not
-        contacted. The draft shows the ids and, as `event`, the request body
-        (the new values; group_id is a placeholder, looked up only on confirm);
-        the current event is not read back. Call again with confirm=true once
-        approved.
+        Draft-first: confirm=false changes nothing and returns the ids and the
+        request body as `event` (the new values only, group_id is a placeholder; the
+        current event is not read back). Call again with confirm=true once approved.
         """
         event = _calendar_event_object(title, description, start_time, end_time, timezone,
                                        reminder_disabled, location_type, location_info,
@@ -2430,9 +2369,9 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         from_occurrence_id empty = the whole event, every occurrence; set = that
         occurrence and all following ones of the series.
 
-        confirm=false (the default) deletes nothing and does not contact Skool. The
-        draft shows the id and what it covers; the event's title is not read
-        back, so make sure the user knows which event this id is.
+        confirm=false (the default) deletes nothing. The draft shows the id and what
+        it covers, not the event's title, so make sure the user knows which event
+        this id is.
         """
         from .client import SkoolClient
         SkoolClient.calendar_event_path(event_id, from_occurrence_id)  # refuse a bad id up front
@@ -2514,12 +2453,12 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                   confirm: bool = False) -> dict:
         """Like a post, or take your like back, as the logged-in user.
 
-        Like: old="" new="up" (the default). Take it back: old="up" new="". Those
-        are the only two values Skool's client uses (no downvote), and old and new
-        must differ. post_id comes from list_posts.
+        Like: old="" new="up" (the default). Take it back: old="up" new="". There
+        are no other values (no downvote), and old and new must differ. post_id
+        comes from list_posts.
 
-        Draft-first: with confirm=false NOTHING is sent and Skool is not
-        contacted. Call again with confirm=true once the user approved.
+        Draft-first: confirm=false sends nothing. Call again with confirm=true once
+        the user approved.
         """
         _skool().check_post_vote(old, new)
         _skool().post_action_path(post_id, "vote")  # refuse a bad id up front
@@ -2541,12 +2480,11 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                  confirm: bool = False) -> dict:
         """Pin a post to the top of the community feed (pinned=true), or unpin it (pinned=false).
 
-        Skool's web client offers this to group admins only. Pinning to a course
-        page is a different call and not available here.
+        Group admins only. Pinning to a course page is not available here.
 
-        Draft-first: with confirm=false NOTHING is sent and Skool is not
-        contacted. Call again with confirm=true once the user approved. The draft
-        shows the id, not the post's title: make sure the user knows which post it is.
+        Draft-first: confirm=false sends nothing; the draft shows the id, not the
+        post's title, so make sure the user knows which post it is. Call again with
+        confirm=true once the user approved.
         """
         _skool().check_flag(pinned, "pinned")
         _skool().post_action_path(post_id, "pin" if pinned else "unpin")  # bad id up front
@@ -2568,16 +2506,15 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                         post_write_role: int, confirm: bool = False) -> dict:
         """Create a feed category (Skool calls it a label) in the community, as the logged-in user.
 
-        display_name: at most 30 characters (the category form's limit, not
-        measured on the server), public. default_sort: newest-cm
-        (shown as "Default", latest activity), newest ("New"), best-1w ("Top
-        (week)") or best-1m ("Top (month)"). post_write_role: 4 = members and
-        admins may post in it, 3 = admins only. There are no defaults: choose the
-        values with the user. The category form stops at 10 categories (the
-        server's limit is not known). The answer carries the new category's id.
+        display_name: at most 30 characters, public. default_sort: newest-cm (shown
+        as "Default", latest activity), newest ("New"), best-1w ("Top (week)") or
+        best-1m ("Top (month)"). post_write_role: 4 = members and admins may post in
+        it, 3 = admins only. There are no defaults: choose the values with the user.
+        Skool's form stops at 10 categories. The answer carries the new category's
+        id.
 
-        Draft-first: with confirm=false NOTHING is created and Skool is not
-        contacted. Call again with confirm=true once the user approved the name.
+        Draft-first: confirm=false creates nothing. Call again with confirm=true
+        once the user approved the name.
         """
         _skool().check_category_name(display_name)
         _skool().check_category_options(default_sort, post_write_role)
@@ -2598,14 +2535,12 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                         confirm: bool = False) -> dict:
         """Rename an EXISTING feed category (Skool calls it a label), as the logged-in user.
 
-        category_id is the `category_id` of a post from list_posts. display_name:
-        at most 30 characters (the category form's limit, not measured on the
-        server), public. Only the name changes; the category's sort and write
-        role are not sent.
+        category_id is the `category_id` of a post from list_posts. display_name: at
+        most 30 characters, public. Only the name changes.
 
-        Draft-first: with confirm=false NOTHING is changed and Skool is not
-        contacted. The draft shows the id and the new name; the current name is
-        not read back. Call again with confirm=true once the user approved.
+        Draft-first: confirm=false changes nothing; the draft shows the id and the
+        new name, not the current name. Call again with confirm=true once the user
+        approved.
         """
         _skool().check_category_name(display_name)
         _skool().category_path(category_id)  # refuse a bad id up front
@@ -2625,15 +2560,13 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         """PERMANENTLY delete a feed category (Skool calls it a label). This cannot be undone.
 
         category_id is the `category_id` of a post from list_posts, or the id
-        create_category answered. migrate_to is the id of ANOTHER category:
-        every post of the deleted one moves there first. Leave it empty only
-        for a category without posts; Skool's web client makes you move the
-        posts before it deletes. The category form keeps at least 1 category.
+        create_category answered. migrate_to is the id of ANOTHER category: every
+        post of the deleted one moves there first. Leave it empty only for a
+        category without posts. At least 1 category must remain.
 
-        confirm=false (the default) deletes nothing and does not contact Skool.
-        The draft shows the ids only; the category's name and its number of
-        posts are not read back, so make sure the user knows which category
-        this id is.
+        confirm=false (the default) deletes nothing. The draft shows the ids only,
+        not the category's name or its number of posts, so make sure the user knows
+        which category this id is.
         """
         _skool().category_delete_path(category_id, migrate_to)  # refuse bad ids up front
         if not confirm:
@@ -2653,22 +2586,18 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     @mcp.tool()
     def update_about_description(community_slug: str, description: str,
                                  confirm: bool = False) -> dict:
-        """REPLACE the description on the community's About page, as the logged-in user.
+        """REPLACE the description on the community's public About page, as the logged-in user.
 
-        The About page is public: everyone who opens the community link reads it.
-        description is the whole new text (sent exactly as given; Skool's editor
-        allows 1000 plain characters). Skool's web client offers the editor to
-        admins only. A blank text is refused.
+        description is the whole new text, sent exactly as given (Skool's editor
+        allows 1000 plain characters, admins only). A blank text is refused.
 
-        This overwrites a public text, and the draft shows the NEW text only, so
-        read the current About text first and show it to the user next to the
-        new one. The compact get_community_about does not carry it; raw=true
-        does (pageProps.currentGroup.metadata.lpDescription) but is large and
-        may exceed the tool-result size limit.
+        The draft shows the NEW text only, so read the current About text first and
+        show it to the user next to the new one. The compact get_community_about
+        does not carry it; raw=true does
+        (pageProps.currentGroup.metadata.lpDescription) but is large.
 
-        Draft-first: with confirm=false NOTHING is changed and Skool is not
-        contacted. Call again with confirm=true once the user approved that
-        exact text.
+        Draft-first: confirm=false changes nothing. Call again with confirm=true
+        once the user approved that exact text.
         """
         _skool().check_about_description(description)
         if not confirm:
@@ -2683,13 +2612,11 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           confirm: bool = False) -> dict:
         """Turn comments OFF (enabled=false) or back ON (enabled=true) for one post.
 
-        Skool's web client offers this to at least admins and moderators (whether
-        the post's author can switch it is not known). post_id comes from
-        list_posts. There is no default: say which direction you mean.
+        Skool offers this to admins and moderators. post_id comes from list_posts.
+        There is no default: say which direction you mean.
 
-        Draft-first: with confirm=false NOTHING is sent and Skool is not
-        contacted. The draft shows the id, not the post's title. Call again with
-        confirm=true once the user approved.
+        Draft-first: confirm=false sends nothing; the draft shows the id, not the
+        post's title. Call again with confirm=true once the user approved.
         """
         _skool().check_flag(enabled, "enabled")
         _skool().post_action_path(post_id, "enable-comments" if enabled else "disable-comments")
@@ -2711,14 +2638,12 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                     confirm: bool = False) -> dict:
         """Pin one comment to the top of its post (pinned=true), or unpin it (pinned=false).
 
-        post_id is the post the comment sits under, comment_id the comment's own
-        id (both from get_post_comments / list_posts). Skool's web client offers
-        this to at least admins and moderators and allows one pinned comment per
-        post.
+        post_id is the post the comment sits under, comment_id the comment's own id
+        (both from get_post_comments / list_posts). Skool offers this to admins and
+        moderators; one pinned comment per post.
 
-        Draft-first: with confirm=false NOTHING is sent and Skool is not
-        contacted. The draft shows the ids, not the comment's text. Call again
-        with confirm=true once the user approved.
+        Draft-first: confirm=false sends nothing; the draft shows the ids, not the
+        comment's text. Call again with confirm=true once the user approved.
         """
         _skool().check_flag(pinned, "pinned")
         _skool().comment_pin_path(post_id, comment_id, pinned=pinned)  # bad ids up front
@@ -2742,8 +2667,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
         post_id comes from list_posts.
 
-        Draft-first: with confirm=false NOTHING is sent and Skool is not
-        contacted. Call again with confirm=true once the user approved.
+        Draft-first: confirm=false sends nothing. Call again with confirm=true once
+        the user approved.
         """
         _skool().check_flag(follow, "follow")
         _skool().post_action_path(post_id, "follow" if follow else "unfollow")  # bad id up front
@@ -2783,16 +2708,13 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     def mark_chat_read(channel_id: str, last: str = "", confirm: bool = False) -> dict:
         """Mark ONE chat (DM channel) as read for the logged-in account, so its unread counter drops.
 
-        channel_id comes from list_chat_channels. `last` is optional and sent as
-        text exactly as given: Skool's own page sends the id of a chat message
-        (the one that just came into view) and nothing for "the whole chat";
-        leave it empty to mark the whole chat. What the server does with `last`
-        was not run.
+        channel_id comes from list_chat_channels. `last` is optional: the id of a
+        chat message, sent exactly as given (its effect is not verified); leave it
+        empty to mark the whole chat.
 
-        This changes what looks unread: anything that polls unread chats stops
-        seeing this one. Draft-first: with confirm=false NOTHING is sent and
-        Skool is not contacted. Call again with confirm=true once the user
-        approved. The draft shows the ids, not the chat's participants.
+        This changes what looks unread. Draft-first: confirm=false sends nothing;
+        the draft shows the ids, not the chat's participants. Call again with
+        confirm=true once the user approved.
         """
         _skool().chat_read_path(channel_id, last or None)  # bad ids up front
         if not confirm:
@@ -2812,13 +2734,12 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     def mark_all_chats_read(confirm: bool = False) -> dict:
         """Mark ALL chats of the logged-in account as read at once: every chat in every community, not one.
 
-        There is no way to name a channel or a community here; for one chat use
-        mark_chat_read. Afterwards nothing looks unread, so anything that polls
-        unread chats (list_chat_channels with unread_only) finds none.
+        For one chat use mark_chat_read. Afterwards nothing looks unread
+        (list_chat_channels with unread_only finds none).
 
-        Draft-first: with confirm=false NOTHING is sent and Skool is not
-        contacted. Call again with confirm=true once the user approved, and say
-        in plain words that it is every chat of the account.
+        Draft-first: confirm=false sends nothing. Call again with confirm=true once
+        the user approved, and say in plain words that it is every chat of the
+        account.
         """
         if not confirm:
             return _draft(
@@ -2897,6 +2818,36 @@ def _annotate_tools() -> None:
 
 
 _annotate_tools()
+
+
+# -- a lean catalog --------------------------------------------------------------
+# A client that loads every tool up front pays for the whole catalog on every
+# request. Two things in it say nothing: the indentation a docstring has in the
+# source, and the `title` pydantic derives from each argument's name ("Community
+# Slug" for community_slug). Both go here, once, for every tool; no description
+# loses a word. `test_catalog_lean.py` holds the line.
+
+_SCHEMA_DATA = {"default", "const", "enum", "examples"}  # values, not schema
+
+
+def _without_titles(node):
+    """A JSON schema without its generated `title` strings."""
+    if isinstance(node, dict):
+        return {key: value if key in _SCHEMA_DATA else _without_titles(value)
+                for key, value in node.items()
+                if not (key == "title" and isinstance(value, str))}
+    if isinstance(node, list):
+        return [_without_titles(value) for value in node]
+    return node
+
+
+def _lean_catalog() -> None:
+    for tool in mcp._tool_manager.list_tools():
+        tool.description = inspect.cleandoc(tool.description or "")
+        tool.parameters = _without_titles(tool.parameters)
+
+
+_lean_catalog()
 
 
 def main() -> None:
