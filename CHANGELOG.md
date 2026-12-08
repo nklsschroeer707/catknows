@@ -25,6 +25,18 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   the text and the recipient) and `community-checkup` (a plain-language health
   report for owners). Same as above: nothing to install, they appear under `/`.
 
+### Changed
+- **The tool catalog is a quarter smaller.** An MCP client that loads every
+  tool up front sends the whole catalog with each request. It went from 63,153
+  to 46,593 characters. Counted on 2026-12-08 with all 63 tools loaded: 25.2k
+  → 19.7k tokens in Claude Code (`/context`), 16,229 → 12,060 with the
+  `o200k_base` tokenizer. Two things went that said nothing (the source
+  indentation of every description, and the `title` generated for every
+  argument), and 38 descriptions say the same in fewer words. No tool, no
+  argument and no default changed. Clients that load tools on demand, as
+  Claude Code does by default, gain little; clients that always load
+  everything gain the full amount.
+
 ## 2026-11-23
 
 ### Fixed
