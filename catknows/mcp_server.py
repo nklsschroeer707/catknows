@@ -40,7 +40,17 @@ except ImportError:  # MCP SDK 1.x called the same thing FastMCP
 
 from . import audit, normalize, vault
 
-mcp = MCPServer("catknows")
+
+def _extensions() -> dict:
+    """The skills catknows hands to the client (see skills_ext), where the SDK can."""
+    try:
+        from . import skills_ext
+        return {"extensions": [skills_ext.extension()]}
+    except ImportError:  # SDK without the extension interface: tools only
+        return {}
+
+
+mcp = MCPServer("catknows", **_extensions())
 
 # The write-audit log (board D8) is written down in http._write_api2, the one
 # place every write passes through. That layer knows the URL and the status but

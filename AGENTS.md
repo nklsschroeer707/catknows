@@ -186,6 +186,18 @@ over `SkoolClient`; don't duplicate client logic in it.
   see [docs/MOBILE_MCP_PLAN.md](docs/MOBILE_MCP_PLAN.md). The two-doors model
   (open repo self-host, no auth / hosted with login-auth) lives there.
 
+## Skills (the how-to guides the server hands out)
+
+`catknows/skills/<name>/SKILL.md` is served to every connecting client through
+the MCP skills extension (`catknows/skills_ext.py`, `io.modelcontextprotocol/skills`).
+To add a skill, add a directory; its name must equal the frontmatter `name`.
+
+- **Editing a skill file revokes every user's approval of it** (approval is
+  bound to the file's SHA-256). No cosmetic edits.
+- `main` is public: nothing private, no names of other tools, tone per `BRAND.md`.
+- Frontmatter is plain `key: value` lines only; the loader refuses the rest.
+- `python test_skills_ext.py` reads every file back through a real MCP client.
+
 ## To add a new endpoint
 
 **Before you build a read tool, check it against the access policy**

@@ -9,6 +9,16 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
+## 2026-12-08
+
+### Added
+- **catknows brings its first skill along.** MCP clients that support skills
+  from servers (Claude Code 2.1.331 and later, among others) now find
+  `post-safely` next to the tools: how to post, comment and reply on Skool with
+  the user approving the exact text first, one write at a time, and when to
+  stop. Nothing to install. In Claude Code it shows up under `/` as
+  `<server name>:post-safely`. Clients without skill support see no change.
+
 ## 2026-11-23
 
 ### Fixed
