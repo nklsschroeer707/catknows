@@ -11,3 +11,6 @@ deploy/** text eol=lf
 *.png binary
 *.jpg binary
 *.ico binary
+
+# Skill files are hashed for the client: the bytes must not depend on the checkout.
+catknows/skills/** text eol=lf
