@@ -18,6 +18,12 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   the user approving the exact text first, one write at a time, and when to
   stop. Nothing to install. In Claude Code it shows up under `/` as
   `<server name>:post-safely`. Clients without skill support see no change.
+- **Five more skills.** `know-your-members` (who is in the community, who is
+  active, who the fans are), `build-a-course` (build, edit, import and publish
+  classroom courses), `review-join-requests` (go through applicants one person
+  at a time), `message-safely` (read the inbox, reply with the user approving
+  the text and the recipient) and `community-checkup` (a plain-language health
+  report for owners). Same as above: nothing to install, they appear under `/`.
 
 ## 2026-11-23
 
