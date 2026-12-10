@@ -840,7 +840,10 @@ def get_revenue_leaderboard(category: str = "", limit: int = 100) -> dict:
 
 @mcp.tool()
 def get_calendar(community_slug: str, cal_date: int = 0, raw: bool = False) -> dict:
-    """Get the community calendar: a compact list of events (title, start/end, description, location).
+    """Get the community calendar: a compact list of events (title, start/end, description, location, cover).
+
+    event_id is what update_calendar_event and delete_calendar_event take;
+    occurrence_id (set for an event of a series) is their from_occurrence_id.
 
     cal_date is a unix timestamp inside another month (0 = current month).
     raw=True returns Skool's full page payload, which is very large and may
@@ -860,6 +863,9 @@ def get_calendar(community_slug: str, cal_date: int = 0, raw: bool = False) -> d
             "timezone": md.get("timezone", ""),
             "description": desc[:300] + ("…" if len(desc) > 300 else ""),
             "location": _maybe_json(md.get("location")),
+            "cover_image": md.get("coverImage") or "",
+            "event_id": ev.get("id", ""),
+            "occurrence_id": ev.get("occurrenceId") or "",
         })
     return {"num_events": len(events), "events": events}
 
@@ -1842,19 +1848,21 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 "course_id": course_id, "answer": _safe_raw(answer)}
 
     # -- calendar events ---------------------------------------------------------
-    # Read from Skool's page code, not yet run live (docs/API.md §5.11). The web
-    # client shows the buttons to community admins only; whether the server
-    # enforces the same is not verified.
+    # Read from Skool's page code; create, read, update, delete run live on 2026-12-10
+    # (docs/API.md §5.11). The web client shows the buttons to community admins
+    # only; whether the server enforces the same is not verified.
 
     def _calendar_event_object(
         title: str, description: str, start_time: str, end_time: str, timezone: str,
         reminder_disabled: int, location_type: int, location_info: str,
-        privacy: str, recurrence: str,
+        privacy: str, recurrence: str, cover_image: str = "",
     ) -> dict:
         """Skool's event object from the flat tool arguments.
 
         Whatever was not given (empty text, 0, -1) is left out, not sent as blank.
-        Times and timezone go through as given: their wire format is not documented.
+        Times and timezone go through as given, nothing is converted.
+        `cover_image` is a local path: it is checked here and the event gets a
+        placeholder, which `_with_cover` swaps for the address on confirm.
         """
         meta: dict = {}
         if title:
@@ -1865,6 +1873,10 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             meta["timezone"] = timezone
         if reminder_disabled >= 0:
             meta["reminder_disabled"] = reminder_disabled
+        if cover_image:
+            from .client import SkoolClient
+            SkoolClient.check_calendar_cover(cover_image)
+            meta["cover_image"] = _COVER_ON_CONFIRM
         if location_type:
             loc: dict = {"location_type": location_type}
             if location_info:
@@ -1899,21 +1911,51 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     # body it shows is built by the same call as the one that is sent
     # (`SkoolClient.calendar_event_body`), with this text in place of the id.
     _GROUP_ID_ON_CONFIRM = "(the community's id, looked up from community_slug on confirm)"
+    _COVER_ON_CONFIRM = "(the cover picture's address, set when it is uploaded on confirm)"
+    _NV_CALENDAR_COVER = (
+        " cover_image is a placeholder too: the picture is uploaded only on confirm "
+        "and goes up as it is (Skool's own form crops to 1460 x 752 first)."
+    )
+
+    def _cover_preview(cover_image: str) -> dict:
+        """The cover file for the draft (name, type, size); nothing is uploaded."""
+        if not cover_image:
+            return {}
+        f = Path(cover_image)
+        return {"cover_image_file": {
+            "file": f.name,
+            "type": mimetypes.guess_type(f.name)[0] or "application/octet-stream",
+            "size_bytes": f.stat().st_size,
+            "path": str(f),
+        }}
+
+    def _with_cover(client, community_slug: str, event: dict, cover_image: str) -> dict:
+        """The event with its cover uploaded: the placeholder becomes the address."""
+        if not cover_image:
+            return event
+        url = client.upload_calendar_cover(community_slug, cover_image)
+        return {**event, "metadata": {**event["metadata"], "cover_image": url}}
+
     _NV_CALENDAR_GROUP_ID = (
         " `event` is the request body as it goes out, except group_id: that is the "
         "community's id, which catknows looks up from community_slug only on confirm, "
         "so the draft shows a placeholder for it."
     )
     _NV_CALENDAR_CREATE = (
-        "Not verified live: which fields Skool requires, and the format it wants for "
-        "start_time, end_time and timezone (they go out exactly as shown)."
+        "start_time, end_time and timezone go out exactly as shown, nothing is "
+        "converted. Run live: 2027-12-30T10:00:00+01:00 with Europe/Berlin; Skool "
+        "requires start_time, end_time, title and timezone."
         + _NV_CALENDAR_GROUP_ID
     )
     _NV_CALENDAR_UPDATE = (
-        "Not verified: whether Skool keeps or resets a field this update leaves out "
-        "(its own form always sends the whole event), so every field the event should "
-        "keep must be in this draft. The current event is not read back."
-        + _NV_CALENDAR_GROUP_ID
+        "`event` holds only the new values. Skool resets every field an update "
+        "leaves out, so on confirm catknows reads the current event and sends it "
+        "whole with these values on top: what is not shown here stays as it is. A "
+        "draft does not contact Skool, so it cannot show the current event; group_id "
+        "is a placeholder for the community's id, looked up on confirm. With "
+        "from_occurrence_id Skool splits the series: that occurrence and the later "
+        "ones become a new event with a new id, and a count in the series rule "
+        "counts from there again."
     )
     _NV_CALENDAR_DELETE = (
         "This draft cannot show the event's title. Make sure the user knows which "
@@ -1938,13 +1980,15 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         location_info: str = "",
         privacy: str = "",
         recurrence: str = "",
+        cover_image: str = "",
         confirm: bool = False,
     ) -> dict:
         """Create a calendar event in the community, as the logged-in user.
 
         title at most 30 characters, description at most 300. Empty / 0 / -1 means
-        "not sent". start_time, end_time and timezone go to Skool exactly as you
-        pass them, nothing is converted.
+        "not sent". Skool requires title, start_time, end_time and timezone; they
+        go out exactly as you pass them (e.g. 2027-01-30T18:00:00+01:00 and
+        Europe/Berlin), nothing is converted.
         reminder_disabled: 0 = reminder email 1 day before, 1 = no reminder.
         location_type: 1 Zoom, 2 Meet, 3 Address, 4 Link (location_info = the link
         or address), 5 Skool call, 6 Skool webinar (5 and 6 take NO location_info).
@@ -1953,6 +1997,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         (+ "min_tier" 1-3).
         recurrence: JSON text of {"frequency": "daily" | "weekly" | "monthly" |
         "yearly", "interval", "days", "month_day", "position", "until", "count"}.
+        cover_image: path of ONE local picture (at most 20 MB, best 1460 x 752 px;
+        it is not cropped), uploaded only when confirm=true.
 
         Draft-first: confirm=false creates nothing and returns the request body as
         `event` (its group_id is a placeholder). Call again with confirm=true once
@@ -1960,15 +2006,19 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         """
         event = _calendar_event_object(title, description, start_time, end_time, timezone,
                                        reminder_disabled, location_type, location_info,
-                                       privacy, recurrence)
+                                       privacy, recurrence, cover_image)
         if not confirm:
             from .client import SkoolClient
             return _draft("DRAFT — nothing was created", "would_create",
                           {"community": community_slug,
                            "event": SkoolClient.calendar_event_body(
-                               _GROUP_ID_ON_CONFIRM, event)},
-                          not_verified=_NV_CALENDAR_CREATE)
-        created = _get_client().create_calendar_event(community_slug, event)
+                               _GROUP_ID_ON_CONFIRM, event),
+                           **_cover_preview(cover_image)},
+                          not_verified=_NV_CALENDAR_CREATE
+                          + (_NV_CALENDAR_COVER if cover_image else ""))
+        client = _get_client()
+        created = client.create_calendar_event(
+            community_slug, _with_cover(client, community_slug, event, cover_image))
         return {"status": "created", "event": _safe_raw(created)}
 
     @mcp.tool()
@@ -1985,23 +2035,27 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         location_info: str = "",
         privacy: str = "",
         recurrence: str = "",
+        cover_image: str = "",
         from_occurrence_id: str = "",
         confirm: bool = False,
     ) -> dict:
         """Change an EXISTING calendar event, as the logged-in user.
 
-        Same fields and limits as create_calendar_event. Only what you set is sent.
-        ⚠ Whether Skool keeps or resets a field you leave out is not verified, so
-        pass every field the event should keep. from_occurrence_id empty = the whole
-        event; set = that occurrence and all following ones of the series.
+        Same fields and limits as create_calendar_event. Pass only what should
+        change: on confirm catknows reads the event and sends it back whole with
+        your values on top, so everything else stays (Skool itself would reset
+        what an update leaves out). A field cannot be emptied this way.
+        event_id (and occurrence_id) come from get_calendar. from_occurrence_id
+        empty = the whole event; set = that occurrence and all following ones
+        (Skool then splits the series: they become a new event with a new id).
 
-        Draft-first: confirm=false changes nothing and returns the ids and the
-        request body as `event` (the new values only, group_id is a placeholder; the
-        current event is not read back). Call again with confirm=true once approved.
+        Draft-first: confirm=false changes nothing, contacts nobody and returns
+        the ids and the new values as `event`. Call again with confirm=true once
+        approved.
         """
         event = _calendar_event_object(title, description, start_time, end_time, timezone,
                                        reminder_disabled, location_type, location_info,
-                                       privacy, recurrence)
+                                       privacy, recurrence, cover_image)
         if not event:
             raise ValueError("Nothing to update: pass at least one field.")
         from .client import SkoolClient
@@ -2013,11 +2067,25 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                            "from_occurrence_id": from_occurrence_id,
                            "applies_to": _calendar_scope(from_occurrence_id),
                            "event": SkoolClient.calendar_event_body(
-                               _GROUP_ID_ON_CONFIRM, event)},
+                               _GROUP_ID_ON_CONFIRM, event),
+                           **_cover_preview(cover_image)},
                           prose="title" in meta or "description" in meta,
-                          not_verified=_NV_CALENDAR_UPDATE)
+                          not_verified=_NV_CALENDAR_UPDATE
+                          + (_NV_CALENDAR_COVER if cover_image else ""))
         client = _get_client()
         group_id = client.group_id_for(community_slug, for_write=True)  # archived guard
+        current = client.get_calendar_event(event_id, from_occurrence_id)
+        if current.get("group_id") != group_id:
+            raise ValueError("That event does not belong to this community.")
+        if from_occurrence_id and "recurrence" not in current:
+            # One occurrence comes back with its own times and without the
+            # series rule (measured 2026-12-10); the rule is on the event.
+            rule = client.get_calendar_event(event_id).get("recurrence")
+            if rule:
+                current = {**current, "recurrence": rule}
+        # Read first, upload second: a failed read must not leave a picture behind.
+        event = SkoolClient.merged_calendar_event(
+            current, _with_cover(client, community_slug, event, cover_image))
         updated = client.update_calendar_event(
             event_id, SkoolClient.calendar_event_body(group_id, event),
             from_occurrence_id=from_occurrence_id)

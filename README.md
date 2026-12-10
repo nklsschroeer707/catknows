@@ -342,7 +342,7 @@ replacing only the fields you pass) and `delete_post` / `delete_comment`
 (explicit confirm). Category labels, video
 links and native **polls** (`create_poll` / the `poll_options` parameter) are
 supported too; GIF and video attachments stay documented for you to build on.
-The newest writers (calendar events, likes, pins, categories, the About text,
+The newest writers (likes, pins, categories, the About text,
 comment switches, course drip, folders, share key and import, chat read marks)
 are built from Skool's own page code and tested against stand-ins, **not yet
 tried against Skool**: test them in a private community first. **Write

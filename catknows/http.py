@@ -48,10 +48,13 @@ RETRY_202_DELAY_S = 2
 # Skool. CATKNOWS_CACHE_TTL (seconds) overrides; 0 disables. Chat channels and
 # notifications are never cached ("what just happened?" must be live), nor
 # the dashboard analytics: their first answer is a one-shot wait token, and a
-# cached token would be replayed. Any write clears the cache.
+# cached token would be replayed. Nor one calendar event: an update sends it
+# back whole, so an old copy would undo what was changed since. Any write
+# clears the cache.
 CACHE_TTL_S = float(os.environ.get("CATKNOWS_CACHE_TTL", "600"))
 _CACHE_MAX_ENTRIES = 128
-_NEVER_CACHE = ("/self/chat-channels", "/self/notifications", "/analytics-")
+_NEVER_CACHE = ("/self/chat-channels", "/self/notifications", "/analytics-",
+                "/calendar-events/")
 
 # Minimum gap between two writes to Skool, per Skool account (owner's decision
 # 2026-09-22, replaces the old "no throttle" rule D5). A fixed value, no

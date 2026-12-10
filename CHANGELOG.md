@@ -9,6 +9,30 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
+## 2026-12-10
+
+### Added
+- **Calendar events can have a cover picture.** `create_calendar_event` and
+  `update_calendar_event` take `cover_image`, the path of a local picture (at
+  most 20 MB, best 1460 x 752 px). The draft shows the file; the picture is
+  uploaded only on `confirm=true`. `get_calendar` lists each event's
+  `cover_image`. Reported by Daner Bervari.
+- **`get_calendar` shows the ids the other calendar tools need:** `event_id`
+  and, for a series, `occurrence_id`.
+
+### Fixed
+- **Changing one thing on a calendar event no longer wipes the rest.** Skool
+  resets every field an update leaves out, and refuses an update without title,
+  times and timezone. `update_calendar_event` now reads the event first and
+  sends it back whole with your change on top, so you pass only what should
+  change. Found while testing the cover picture against Skool.
+
+### Changed
+- **The calendar tools are no longer "read from the page code only".** Create,
+  read, update and delete were run against Skool on this day; `docs/API.md`
+  §5.11 lists what was measured (required fields, time format, how a series
+  is split).
+
 ## 2026-12-08
 
 ### Added

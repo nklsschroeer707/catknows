@@ -29,7 +29,7 @@ The only way workspaces touch Skool. Never import the Python client directly.
 | `get_discovery_rank` | slug | YOUR community's true overall + category rank (owner only, works beyond top 1000) |
 | `get_classroom` | slug | compact course list: title, description, module count, access (no module detail — see skool-quirks.md) |
 | `get_course_tree` | course_id, community_slug="" | one course's full structure: folders + pages with ids, titles, order, draft state. `course_id` from `get_classroom`. Page bodies live here, not in the course list; child order = display order. **Pass `community_slug` for a community you have not joined** — Skool's API refuses those, and only the classroom page shows what the community publishes (see skool-quirks.md) |
-| `get_calendar` | slug, cal_date=0 | events; cal_date = unix ts for a future month |
+| `get_calendar` | slug, cal_date=0 | events with `event_id`, `occurrence_id` (series only) and `cover_image`; cal_date = unix ts for a future month |
 | `get_admin_metrics` | slug, range="30d" | growth/engagement (members, active, activity series) — owner/admin only; visitors/conversion/sources are in `get_growth` |
 | `list_join_requests` | slug, query="", page=1, reveal_email=false | pending join requests (owner/moderator): name, bio, when, location, source, Skool's `risk_flag`, every answered join question, `member_id`. Email addresses (`email_answer`, email-type answers, any address in an answer) come out **masked** (`a***@example.com`); `reveal_email=true` prints them in full — only when the owner asked for the addresses. `query` searches names and answers as printed, so a masked call finds no address |
 | `get_growth` | slug, charts="signups_by_source,signups_by_day,members" | the admin dashboard, last 30 days: visitors, signups, `conversion_rate`, new MRR, member count + charts (sources, per day, members per month; also retention_members, retention_cohorts, mrr, mrr_cashflow, mrr_unit). Owner/admin only |
@@ -108,20 +108,19 @@ and whether importing needs a paid plan. Details: docs/API.md §7.8.
 
 Same draft-first rule: `confirm=false` changes nothing **and does not contact
 Skool**; the draft shows what would be sent and carries a fixed `not_verified`
-text: **show it to the human with the draft.** Read from Skool's page code, **not
-yet run live** — try a throwaway event in a private community first. The web
+text: **show it to the human with the draft.** Create, update and delete were
+run live on 2026-12-10. The web
 client offers these to community admins only. `event_id` must be real text, not
 only dots; `from_occurrence_id`, when given, non-blank text.
 
 | Tool | Args | Does |
 |---|---|---|
-| `create_calendar_event` | slug, title, start_time, end_time, description, timezone, reminder_disabled=-1, location_type=0, location_info, privacy, recurrence, confirm | new event. title ≤ 30 characters, description ≤ 300. Empty / 0 / -1 = not sent. `reminder_disabled`: 0 = reminder email 1 day before, 1 = none. `location_type`: 1 Zoom, 2 Meet, 3 Address, 4 Link (`location_info` = link or address), 5 Skool call, 6 Skool webinar (**5 and 6 take no `location_info`**). `privacy` and `recurrence` are JSON text (keys in the tool's description). `start_time`, `end_time`, `timezone` go to Skool exactly as passed: their format is not documented, nothing is converted. The draft's `event` is the request body, with `group_id` as a placeholder (looked up from the slug only on confirm) |
-| `update_calendar_event` | slug, event_id, the same fields, from_occurrence_id, confirm | change an event. Only what you set is sent, and Skool's own form always sends everything: **whether an omitted field is kept is not verified**, so pass every field the event should keep. `from_occurrence_id` empty = the whole event, set = that occurrence and all later ones of the series. The draft shows ids and, as `event`, the request body (the new values; `group_id` is a placeholder, looked up from the slug only on confirm), not the current event |
+| `create_calendar_event` | slug, title, start_time, end_time, description, timezone, reminder_disabled=-1, location_type=0, location_info, privacy, recurrence, cover_image, confirm | new event. Skool requires title, start_time, end_time and timezone. title ≤ 30 characters, description ≤ 300. Empty / 0 / -1 = not sent. `reminder_disabled`: 0 = reminder email 1 day before, 1 = none. `location_type`: 1 Zoom, 2 Meet, 3 Address, 4 Link (`location_info` = link or address), 5 Skool call, 6 Skool webinar (**5 and 6 take no `location_info`**). `privacy` and `recurrence` are JSON text (keys in the tool's description). `start_time`, `end_time`, `timezone` go to Skool exactly as passed, nothing is converted; run live: `2027-01-30T18:00:00+01:00` and `Europe/Berlin`. `cover_image` = path of one local picture (≤ 20 MB, best 1460 x 752 px, it is not cropped), uploaded only on confirm; the draft shows the file as `cover_image_file`. The draft's `event` is the request body, with `group_id` as a placeholder (looked up from the slug only on confirm) |
+| `update_calendar_event` | slug, event_id, the same fields, from_occurrence_id, confirm | change an event. **Pass only what should change**: on confirm catknows reads the event and sends it back whole with the new values on top, so everything else stays (Skool itself resets what an update leaves out). A field cannot be emptied this way. `from_occurrence_id` empty = the whole event, set = that occurrence and all later ones of the series (Skool splits the series: they become a new event with a new id, and a `count` counts again). The draft contacts nobody and shows the ids and, as `event`, the new values only |
 | `delete_calendar_event` | slug, event_id, from_occurrence_id, confirm | PERMANENT. `from_occurrence_id` empty = the whole event, every occurrence; set = that occurrence and all later ones. The draft shows the id and the scope, not the title — make sure the human knows which event it is. One occurrence alone cannot be changed or deleted (not built) |
 
-Open: which fields Skool requires, the time format, and where `event_id` /
-`from_occurrence_id` come from (`get_calendar` lists neither in its compact
-form; whether `raw=true` carries them is not checked). Details: docs/API.md §5.11.
+`event_id` and `from_occurrence_id` come from `get_calendar` (`event_id`,
+`occurrence_id`). Open: a delete with `from_occurrence_id`. Details: docs/API.md §5.11.
 
 ### Post actions, categories and the About text
 

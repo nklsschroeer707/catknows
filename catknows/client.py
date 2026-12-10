@@ -934,16 +934,23 @@ class SkoolClient:
         return self.http.get_next(q, slug)
 
     # -- calendar write path (docs/API.md §5.11) -------------------------------
-    # Read from Skool's own page code and NOT yet run live: the limits and the
-    # field set are the ones its event form enforces, nothing here is measured.
-    # An event is ONE object for create and update (the whole form), so these
-    # methods take that object and send it as it is. Which of its fields Skool
-    # insists on, and whether an update with fewer fields keeps or resets the
-    # rest, is not known (§5.11 lists it as open): nothing here guesses either.
+    # Read from Skool's own page code, then run live on 2026-12-10 (create with
+    # a cover, read one event, update). An event is ONE object for create and
+    # update (the whole form). Measured: an update needs start_time, end_time,
+    # title and timezone (HTTP 422 without), and RESETS every field it leaves
+    # out. So `update_calendar_event` sends what it is given, and whoever
+    # changes one field reads the event first (`get_calendar_event`) and lays
+    # the change over it (`merged_calendar_event`).
+    # The fields of the event object a write carries; a read has more.
+    CALENDAR_EVENT_KEYS = ("start_time", "end_time", "recurrence")
+    CALENDAR_META_KEYS = ("title", "description", "timezone", "reminder_disabled",
+                          "cover_image", "location", "privacy")
     CALENDAR_TITLE_MAX = 30
     CALENDAR_DESCRIPTION_MAX = 300
     # Location types without an input field: Skool hands out the call code.
     CALENDAR_LOCATION_NO_INFO = (5, 6)  # 5 Skool call, 6 Skool webinar
+    # The form's own limit for the cover picture (its hint: 1460 x 752 px).
+    CALENDAR_COVER_MAX_BYTES = 20 * 1024 * 1024
 
     @staticmethod
     def check_calendar_event(event: dict) -> None:
@@ -967,6 +974,9 @@ class SkoolClient:
             if len(meta[key]) > limit:
                 raise ValueError(f"{key} has {len(meta[key])} characters; "
                                  f"Skool's event form allows at most {limit}.")
+        if "cover_image" in meta and not isinstance(meta["cover_image"], str):
+            raise ValueError("cover_image must be text: the uploaded picture's "
+                             'address, or "" for no cover.')
         if "location" in meta:
             SkoolClient._check_calendar_location(meta["location"])
 
@@ -986,6 +996,41 @@ class SkoolClient:
                 and "location_info" in parsed):
             raise ValueError("location_type 5 (Skool call) and 6 (Skool webinar) "
                              "take no location_info: Skool assigns the call code.")
+
+    @staticmethod
+    def check_calendar_cover(path: str) -> None:
+        """Refuse a cover file Skool's event form would not take (ValueError).
+
+        A picture that exists and is at most 20 MB. Touches the disk only; the
+        refusal names the reason and never repeats the path.
+        """
+        if not isinstance(path, str) or not path.strip():
+            raise ValueError("cover_image must be the path of a local picture.")
+        f = pathlib.Path(path)
+        if not f.is_file():
+            raise ValueError("cover_image: no file at that path.")
+        if not (mimetypes.guess_type(f.name)[0] or "").startswith("image/"):
+            raise ValueError("cover_image must be a picture (jpg, png, gif, webp).")
+        limit = SkoolClient.CALENDAR_COVER_MAX_BYTES
+        if f.stat().st_size > limit:
+            raise ValueError(f"cover_image is too large; Skool's event form allows "
+                             f"at most {limit // (1024 * 1024)} MB.")
+
+    def upload_calendar_cover(self, community: str, path: str) -> str:
+        """Upload a local picture and return the value for ``metadata.cover_image``.
+
+        The event form uploads the cover as a file owned by the group (§5.3)
+        and stores the file's address in the event (§5.11): ``read_url``, or
+        ``src_read_url`` when that is missing. Skool's form also crops to
+        1460 x 752; this sends the picture as it is, so crop it first.
+        """
+        self.check_calendar_cover(path)
+        meta = self.upload_file(community, path).get("metadata") or {}
+        url = meta.get("read_url") or meta.get("src_read_url") or ""
+        if not url:
+            raise SkoolHTTPError("Skool returned no address for the uploaded cover "
+                                 "picture: the event was not written.")
+        return url
 
     @staticmethod
     def calendar_event_path(event_id: str, from_occurrence_id: str = "") -> str:
@@ -1026,7 +1071,9 @@ class SkoolClient:
         ``metadata`` {``title`` ≤ 30 characters, ``description`` ≤ 300,
         ``timezone``, ``reminder_disabled``, ``cover_image``, ``location``,
         ``privacy``} and ``recurrence``. ``location`` and ``privacy`` are JSON
-        TEXT, not objects. Times and timezone go out exactly as passed.
+        TEXT, not objects. Times and timezone go out exactly as passed (run live:
+        ``2027-12-30T10:00:00+01:00`` and ``Europe/Berlin``).
+        ``cover_image`` is the address `upload_calendar_cover` returns.
         """
         self.check_calendar_event(event)
         if "group_id" in event:
@@ -1035,16 +1082,58 @@ class SkoolClient:
         return self.http.post_api2("/calendar-events",
                                    self.calendar_event_body(group_id, event))
 
+    def get_calendar_event(self, event_id: str, occurrence_id: str = "") -> dict:
+        """One event as Skool stores it: ``GET /calendar-events/{id}`` (§5.11).
+
+        The object a write takes, plus ``id``, ``group_id``, the timestamps and
+        ``metadata.has_access``; times come back in UTC. ``occurrence_id`` asks
+        for one occurrence of a series: its own times, with the offset of the
+        event's timezone, and no ``recurrence`` (measured 2026-12-10).
+        Never cached: `merged_calendar_event` builds an update from it.
+        """
+        path = self.calendar_event_path(event_id)
+        if not isinstance(occurrence_id, str) or (occurrence_id and not occurrence_id.strip()):
+            raise ValueError("occurrence_id must be non-empty text when given.")
+        if occurrence_id:
+            path += f"?occurrence_id={quote(occurrence_id, safe='')}"
+        event = self.http.get_api2(path)
+        if not isinstance(event, dict) or not event.get("id"):
+            raise SkoolHTTPError("Skool returned no event for that id.")
+        return event
+
+    @staticmethod
+    def merged_calendar_event(current: dict, changes: dict) -> dict:
+        """The whole event for an update: ``current`` with ``changes`` on top.
+
+        Skool resets what an update leaves out (measured 2026-12-10), so the
+        update carries every writable field the event has now, and the new
+        values over them. ``current`` is the answer of `get_calendar_event`;
+        what only a read has (``id``, ``has_access``, timestamps, ``group_id``)
+        stays out.
+        """
+        meta = {k: v for k, v in (current.get("metadata") or {}).items()
+                if k in SkoolClient.CALENDAR_META_KEYS}
+        meta.update(changes.get("metadata") or {})
+        merged = {k: current[k] for k in SkoolClient.CALENDAR_EVENT_KEYS if k in current}
+        merged.update({k: v for k, v in changes.items() if k != "metadata"})
+        if meta:
+            merged["metadata"] = meta
+        return merged
+
     def update_calendar_event(self, event_id: str, event: dict, *,
                               from_occurrence_id: str = "") -> dict:
         """Change an event: ``PUT /calendar-events/{id}`` (§5.11). Raw answer.
 
-        ``event`` goes out unchanged, so it is the whole object Skool's form
-        would send (``group_id`` included if wanted); the same limits as in
-        `create_calendar_event` apply to the fields that are in it. Whether Skool
-        keeps a field you leave out is not known: send the full set.
-        ``from_occurrence_id`` changes that occurrence and all later ones of a
-        series; empty changes the whole event. One occurrence alone
+        ``event`` goes out unchanged, so it is the WHOLE object Skool's form
+        would send (``group_id`` included): Skool answers HTTP 422 without
+        ``start_time``, ``end_time``, ``title`` and ``timezone``, and resets
+        every other field that is missing (measured 2026-12-10). Build it with
+        `merged_calendar_event`. The same limits as in `create_calendar_event`
+        apply. ``from_occurrence_id`` changes that occurrence and all later
+        ones of a series: Skool ends the old event there (``until``) and
+        answers with a NEW event (new id) that starts at the occurrence, where
+        a ``count`` in ``recurrence`` counts again (measured 2026-12-10).
+        Empty changes the whole event. One occurrence alone
         (``updateCalendarEventOccurrenceV2``) is not built.
         """
         self.check_calendar_event(event)

@@ -1273,13 +1273,13 @@ written down, with the other small post actions, in §5.12. The read side is §1
 
 ### 5.11 Calendar events — create, change, delete
 
-> **Status: read from Skool's own page code (build `1794436674711`, 12 Nov 2026),
-> never run against Skool.** Every path, field and limit below is what the web
-> client's event form uses. Nothing here was measured live, which is why the end
-> of this section lists what is still open. Test with a throwaway event in a
-> private community before relying on it.
+> **Status: read from Skool's own page code (build `1794436674711`, 12 Nov 2026);
+> create, read, update and delete were run live on 10 Dec 2026.** The
+> paths, fields and limits below are what the web client's event form uses. The
+> end of this section lists what was measured and what is still open.
 
 ```
+GET    https://api2.skool.com/calendar-events/{id}?occurrence_id={occId}
 POST   https://api2.skool.com/calendar-events
 PUT    https://api2.skool.com/calendar-events/{id}?from_occurrence_id={occId}
 DELETE https://api2.skool.com/calendar-events/{id}?from_occurrence_id={occId}
@@ -1291,13 +1291,13 @@ no body (`SkoolHTTP.delete_api2()` sends none unless one is passed).
 ```jsonc
 {
   "group_id": "…",
-  "start_time": …, "end_time": …,
+  "start_time": "2027-12-30T10:00:00+01:00", "end_time": "2027-12-30T10:30:00+01:00",
   "metadata": {
     "title": "…",                  // at most 30 characters
     "description": "…",            // at most 300 characters
-    "timezone": "…",
+    "timezone": "Europe/Berlin",
     "reminder_disabled": 0,        // 0 = reminder email 1 day before, 1 = off
-    "cover_image": …,
+    "cover_image": "https://assets.skool.com/f/{groupId}/{hash}",   // an uploaded file's address, "" = none
     "location": "{\"location_type\":4,\"location_info\":\"https://…\"}",   // JSON TEXT
     "privacy":  "{\"privacy_type\":0}"                                      // JSON TEXT
   },
@@ -1330,9 +1330,11 @@ probably refused by the server too, but that is not verified.
 
 **Checks before anything is sent** (`SkoolClient.check_calendar_event`, a
 `ValueError` and zero requests on a violation): `title` ≤ 30 characters,
-`description` ≤ 300, `location` must be JSON text of an object with a
+`description` ≤ 300, `cover_image` must be text, `location` must be JSON text of an object with a
 `location_type`, and types `5` and `6` must not carry a `location_info` key at all.
-The checks look at the fields that are present; no required set is enforced.
+The checks look at the fields that are present; no required set is enforced
+(Skool answers 422 itself). A cover file (`check_calendar_cover`) must exist, be a
+picture and have at most 20 MB.
 Nothing else is validated (recurrence maxima, privacy values, the time fields).
 The event id must be real text and not made only of dots: `.` and `..` survive
 percent-encoding and libcurl folds such a path piece away (`/calendar-events/..`
@@ -1343,43 +1345,79 @@ percent-encoded). The refusals name the argument, never its value.
 
 Implemented as `SkoolClient.create_calendar_event(slug, event)` (adds `group_id`
 from the slug and refuses an archived community), `update_calendar_event(id,
-event, from_occurrence_id=…)` (sends `event` as it is) and
-`delete_calendar_event(id, from_occurrence_id=…)`; all three return Skool's answer
-as it is. The `create_calendar_event`, `update_calendar_event` and
+event, from_occurrence_id=…)` (sends `event` as it is, so it must be the whole
+event) and `delete_calendar_event(id, from_occurrence_id=…)`; all three return
+Skool's answer as it is. `get_calendar_event(id, occurrence_id)` reads one event
+(never cached), `merged_calendar_event(current, changes)` lays new values over
+it, and `upload_calendar_cover(slug, path)` uploads a picture and returns the
+value for `cover_image`. The `create_calendar_event`, `update_calendar_event` and
 `delete_calendar_event` MCP tools (behind `CATKNOWS_ALLOW_WRITE=1`) are
 draft-first: `confirm=false` contacts nobody and returns what would be sent,
-plus a fixed `not_verified` text. For create and update the draft's `event` is the
+plus a fixed `not_verified` text. For create the draft's `event` is the
 request body, built by the same call as the one that is sent
 (`SkoolClient.calendar_event_body`); only `group_id` is a placeholder there,
-because the community's id is looked up from the slug on confirm (the update tool
-adds `group_id` to the body like create does). The `not_verified` text names
-what is open: for create the required fields and the time format, for update
-whether Skool keeps a field the update leaves out, and for delete that the draft
-cannot show the event's title, so the user must know which event the id is.
+because the community's id is looked up from the slug on confirm. **The update
+tool takes only the fields that should change**: its draft shows those new
+values, and on confirm it reads the event, refuses one that belongs to another
+community, lays the new values over it and sends the whole event (with
+`from_occurrence_id` it reads that occurrence for the times and the event for
+the series rule). A field cannot be emptied through the tool. `cover_image` is
+a local path in both tools: the draft shows the file (`cover_image_file`) and a
+placeholder, the upload happens only on confirm, on an update after the read,
+and the picture goes up as it is (the form would crop it to 1460 x 752 first).
+The `not_verified` text says for create what Skool requires, for update that
+the rest of the event is kept and how a series is split, and for delete that
+the draft cannot show the event's title, so the user must know which event the
+id is.
 A security question (§3) is never swallowed and never retried. The audit line
 (`catknows/audit.py`) names the tool, the community and
 `calendar_event_id`, and carries no title, description or location.
 
+**Measured live on 2026-12-10** (build `1796835060564`, a hidden throwaway event
+in the author's own community):
+
+- **Required** on create and update: `start_time`, `end_time`, `metadata.title`
+  and `metadata.timezone`. An update without them is answered with HTTP 422.
+- **An update resets every field it leaves out.** A PUT with only the required
+  fields came back 200 and the event had lost its description, location,
+  privacy, cover and `reminder_disabled`. So the update tool reads the event
+  first and sends it back whole (above).
+- **Times** go in as ISO text with an offset (`2027-12-30T10:00:00+01:00`),
+  `timezone` as an IANA name (`Europe/Berlin`). A read of the event answers in
+  UTC (`2027-12-30T09:00:00Z`), and Skool takes that form back on an update.
+- **`cover_image`** is the address of an uploaded picture, `""` for none. The
+  form uploads the (cropped) picture as a file owned by the group (§5.3) and
+  stores that file's `metadata.read_url` (`src_read_url` if it is missing),
+  e.g. `https://assets.skool.com/f/{groupId}/{hash}`. The address answers 200
+  without a login. Limits of the form: 20 MB, hint 1460 x 752 px.
+- **`GET /calendar-events/{id}`** answers the event object directly, plus `id`,
+  `group_id`, `created_at`, `updated_at` and `metadata.has_access`.
+  With `?occurrence_id=` it answers one occurrence: its own `start_time` /
+  `end_time` (with the timezone's offset), an `occurrence_id`, and **no**
+  `recurrence`.
+- **Ids in the read payload:** each event in `calendar.json` carries `id` and,
+  in a series, `occurrenceId` (a unix timestamp as text). `get_calendar` lists
+  them as `event_id` and `occurrence_id`, and the cover as `cover_image`
+  (`metadata.coverImage` there).
+- **`from_occurrence_id` on an update splits the series.** The old event gets
+  an `until` just before that occurrence; the answer is a NEW event with a new
+  id that starts at the occurrence and carries the body's `recurrence`, so a
+  `count` counts again from there.
+- The update body with `group_id` works (the tool sends it).
+- **DELETE** of a whole event answers `{}`; the event is gone from
+  `calendar.json`, and a read of its id answers HTTP 404
+  (`calendar-event not found`).
+
 **Open, not verified live:**
 
-- Which fields Skool requires on create and update.
-- Whether an update that leaves fields out keeps them or resets them (courses do
-  both, §7.4). The form always sends the whole event; send the full set.
-- The format of `start_time`, `end_time`, `timezone` and `until`. The page code
-  shows the half-hour choices (`"00"` … `"23:30"`) and an end = start + 0.5 to 24 h,
-  not the wire form. catknows passes these values through unchanged and converts
-  nothing.
-- Whether the update body needs `group_id` (the form has it; the MCP update tool
-  sends it, the client does not add it).
-- The value form of `cover_image` (a cropped upload, up to 20 MB, hint 1460 x 752
-  px). Not offered by the tools.
+- A delete with `from_occurrence_id`.
+- The format of `recurrence.until` on the way in (a read shows
+  `2028-01-06T08:59:59Z`).
 - Whether `location_info` is mandatory for types 1–4, and what Skool answers to a
   webinar (type 6) on a free plan.
 - How the length is counted (the page code counts in JavaScript, catknows in
   Python characters: they can differ for emoji).
-- Where the event id and the occurrence id come from in the read payload
-  (`get_calendar` shows neither in its compact form), and what the DELETE answers
-  (the web client only shows "Event deleted").
+- Whether Skool refuses a moderator or member (the runs were made as the owner).
 
 ### 5.12 Small post actions — votes, pins, categories, About text, comments switch, follow
 
