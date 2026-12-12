@@ -1913,6 +1913,43 @@ that moment; `review_join_request` re-reads the queue and refuses otherwise.
 Implemented as `SkoolClient.join_requests()` / `decide_join_request()` and the
 `list_join_requests` / `review_join_request` MCP tools.
 
+### 6.5a Member tier override (gift a tier) — admin
+
+> **Status: read from Skool's own page code (build `1796935974848`, 12 Dec 2026),
+> never run against Skool by catknows.** What the member is told (email,
+> notification) and whether an invoice can follow is not visible in the page
+> code. Try it on one member before relying on it.
+
+The member window of the Members page shows the tier with a "(change)" menu.
+Picking a tier sends:
+
+```
+POST https://api2.skool.com/members/{member.id}/tier-overrides
+{"tier": "standard"}     # or "premium", "vip"
+```
+
+`member.id` is the membership id, not the user id. The page code has no payment
+step and no confirmation for it; afterwards it writes
+`member.metadata.mmbp = {"amount": 0, "currency": "USD", "tier": ...}` into its
+own copy of the member. `standard` takes the tier back.
+
+**Telling a gift from a payment** in the admin view of `members.json`
+(`member.metadata.mmbp` is a JSON string, shown parsed here):
+
+```jsonc
+// pays: member.billingProductId is set, and
+"mmbp": {"currency": "usd", "amount": 700, "recurring_interval": "month", "model": "freemium", "tier": "premium"}
+// gifted (from the page code): no billingProductId, amount 0
+"mmbp": {"amount": 0, "currency": "USD", "tier": "premium"}
+```
+
+`mmbp.tier` is what the page shows as the member's tier; a member without `mmbp`
+is on `standard`. **The endpoint takes any member id, a paying member's too**,
+so look the member up first: `set_member_tier` reads the member list, refuses a
+member who pays and reads the tier back after the write. Implemented as
+`SkoolClient.override_member_tier()`, `normalize.member_tier()` and the
+`set_member_tier` MCP tool.
+
 ### 6.6 ⚠️ Sensitive fields in your OWN account payloads
 
 Skool's Next.js pages embed `pageProps.self`, and for your own communities

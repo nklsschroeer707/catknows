@@ -9,6 +9,18 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
+## 2026-12-12
+
+### Added
+- **`set_member_tier`: give one member a tier for free.** As an admin you can
+  put a member on `standard`, `premium` or `vip` without a payment, the same
+  thing the "(change)" menu in Skool's member window does. Draft-first like
+  every other write, one member per call. It refuses a member who pays and
+  reads the tier back afterwards. `standard` takes a gifted tier back. Built
+  from Skool's page code and run live on 2026-12-12 in our own community: Skool
+  sets the tier with amount 0 and no billing product. Whether Skool tells the
+  member is not measured, and the draft says so.
+
 ## 2026-12-10
 
 ### Added

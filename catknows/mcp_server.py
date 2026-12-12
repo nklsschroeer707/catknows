@@ -1486,6 +1486,69 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         return {"status": "approved" if decision == "approve" else "declined",
                 "member_id": member_id, "name": match["name"]}
 
+    def _member_for_tier(community_slug: str, member_id: str) -> tuple[dict | None, str]:
+        """One member of the community by user id or membership id, raw, plus a refusal.
+
+        Walks the member list, the only place where Skool shows who pays
+        (docs/API.md §6.5a). The refusal is empty when the member was found.
+        """
+        users = _get_client().members(community_slug)
+        user = next((u for u in users if member_id in
+                     (u.get("id"), (u.get("member") or {}).get("id"))), None)
+        if user is not None:
+            return user, ""
+        if users.capped_by_role:
+            return None, ("you are a regular member of this community; only its "
+                          "admins can set a tier")
+        if users.incomplete:
+            return None, ("Skool did not hand over the whole member list, so this "
+                          "member could not be looked up; try again later")
+        return None, f"this id is not a member of {community_slug}"
+
+    @mcp.tool()
+    def set_member_tier(community_slug: str, member_id: str, tier: str,
+                        confirm: bool = False) -> dict:
+        """Put ONE member on a tier for free (admin): standard, premium or vip.
+
+        member_id is the member's skool_id from list_members (the member_id
+        from search_community works too). No payment is taken; "standard"
+        takes a gifted tier back. A member who pays is refused: change their
+        plan in Skool. Draft-first: confirm=false shows who it is and their
+        tier now, and changes nothing. Call again with confirm=true once the
+        user decided on this person. One member per call.
+        """
+        from .client import SkoolClient
+
+        if tier not in SkoolClient.MEMBER_TIERS:
+            return {"status": "REFUSED — tier must be one of: "
+                              f"{', '.join(SkoolClient.MEMBER_TIERS)}"}
+        user, refusal = _member_for_tier(community_slug, member_id)
+        if user is None:
+            return {"status": f"REFUSED — {refusal}; nothing was changed."}
+        now = normalize.member_tier(user)
+        who = {"member_id": user["member"]["id"], "name": user.get("name", ""),
+               "first_name": user.get("firstName", ""),
+               "last_name": user.get("lastName", ""),
+               "tier_now": now["tier"], "tier_new": tier}
+        if now["pays"]:
+            return {"status": "REFUSED — this member pays for their tier; change a "
+                              "paid plan in Skool itself. Nothing was changed.", **who}
+        if now["tier"] == tier:
+            return {"status": "unchanged — the member is on this tier already", **who}
+        if not confirm:
+            return _draft("DRAFT — nothing was changed", "would_set_tier", who,
+                          prose=False,
+                          not_verified="Whether Skool tells the member (email or "
+                                       "notification) is not known.")
+        _get_client().override_member_tier(who["member_id"], tier)
+        # Read it back: the write emptied the read cache, so this is Skool's
+        # own state, not the answer we hoped for.
+        after, _ = _member_for_tier(community_slug, who["member_id"])
+        seen = normalize.member_tier(after)["tier"] if after else None
+        return {"status": "tier set" if seen == tier else
+                          "SENT, NOT CONFIRMED — Skool's member list does not show the new tier (yet)",
+                **who, "tier_read_back": seen}
+
     @mcp.tool()
     def send_dm(
         channel_id: str, content: str, attachments: str = "", confirm: bool = False
@@ -2505,6 +2568,7 @@ _DESTRUCTIVE = {
     "edit_post", "edit_comment", "delete_post", "delete_comment",
     "create_course", "create_course_item", "update_course_item",
     "publish_course", "move_course_item", "delete_course_item", "review_join_request",
+    "set_member_tier",
     "create_calendar_event", "update_calendar_event", "delete_calendar_event",
     "vote_post", "pin_post", "create_category", "rename_category", "delete_category",
     "update_about_description", "set_post_comments", "pin_comment", "follow_post",

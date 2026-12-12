@@ -50,6 +50,11 @@ returns a preview, nothing is sent until called again with `confirm=true` after
 the human approved the exact text. Never set `notify_members` (it emails
 everyone) unless the human explicitly asked for that.
 
+`set_member_tier(slug, member_id, tier)` puts ONE member on `standard`,
+`premium` or `vip` for free (admin only; `member_id` = the `skool_id` from
+`list_members`). Draft-first; a member who pays is refused; `standard` takes a
+gifted tier back. One member per call, and never a whole list in one go.
+
 `create_comment(slug, post_id, content, parent_comment_id="")` covers both
 cases: leave `parent_comment_id` empty to comment under the post, set it to a
 comment id (from `get_post_comments`) to reply beneath that comment. `post_id`

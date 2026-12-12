@@ -105,6 +105,31 @@ def member(user: dict) -> dict:
     }
 
 
+def member_tier(user: dict) -> dict:
+    """Tier and payment state of one raw ``members.json`` user (admin view).
+
+    ``member.metadata.mmbp`` is a JSON string (docs/API.md §6.5a): its ``tier``
+    is the tier the member is on, its ``amount`` what they pay for it. A tier
+    an admin gave away has amount 0 and no ``member.billingProductId``; a
+    member without ``mmbp`` is on ``standard``. ``pays`` is True as soon as
+    either sign of a payment is there.
+    """
+    m = user.get("member") or {}
+    raw = (m.get("metadata") or {}).get("mmbp")
+    if isinstance(raw, str) and raw.strip():
+        try:
+            raw = json.loads(raw)
+        except (json.JSONDecodeError, ValueError):
+            raw = None
+    mmbp = raw if isinstance(raw, dict) else {}
+    try:
+        amount = float(mmbp.get("amount") or 0)
+    except (TypeError, ValueError):
+        amount = 1.0  # unreadable amount: treat as paying, the safe side
+    return {"tier": str(mmbp.get("tier") or "standard"),
+            "pays": bool(m.get("billingProductId")) or amount > 0}
+
+
 def chat_message(msg: dict) -> dict:
     """Flatten one raw DM message (docs/API.md §1.6).
 

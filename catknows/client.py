@@ -878,6 +878,23 @@ class SkoolClient:
         return self.http.post_api2(f"/members/{_id_segment(member_id, 'member_id')}/role",
                                    {"new": self.JOIN_DECISIONS[decision]})
 
+    # The tiers of the "(change)" menu in the member window (docs/API.md §6.5a).
+    MEMBER_TIERS = ("standard", "premium", "vip")
+
+    def override_member_tier(self, member_id: str, tier: str) -> dict:
+        """Put one member on a tier without a payment, as the member window does.
+
+        ``POST /members/{member_id}/tier-overrides`` with ``{"tier": ...}``
+        (docs/API.md §6.5a). ``member_id`` is the membership id
+        (``member.id``), not the user id. Skool takes it for ANY member, a
+        paying one included, so callers must look the member up first (the MCP
+        tool does). ``standard`` takes a gifted tier back.
+        """
+        if tier not in self.MEMBER_TIERS:
+            raise ValueError(f"tier must be one of: {', '.join(self.MEMBER_TIERS)}")
+        return self.http.post_api2(
+            f"/members/{_id_segment(member_id, 'member_id')}/tier-overrides", {"tier": tier})
+
     # The admin dashboard's charts (docs/API.md §1.9), owner/admin only.
     ANALYTICS_CHARTS = ("signups_by_source", "signups_by_day", "members",
                         "retention_members", "retention_cohorts",
