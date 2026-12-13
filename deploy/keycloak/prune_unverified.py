@@ -5,8 +5,8 @@
     prune_unverified.py --delete   # delete them through the Keycloak admin API
 
 An account goes when all of this holds: email not verified, created more than
-PRUNE_DAYS (7) days ago, no catknows_tier attribute (founders and gifted tiers
-stay, verified or not), not a service account. Everything else is left alone.
+PRUNE_DAYS (7) days ago, not on the founders list (founders stay, verified or
+not), not a service account. Everything else is left alone.
 
 Why: until 13.12.2026 a script signed up strangers' addresses by the hundred.
 Each of those rows is dead weight, and the signup funnel counted them as people.
@@ -15,7 +15,8 @@ Deletes go through the admin API, never SQL: Keycloak then removes credentials,
 sessions and consents with the user. Prints counts, never names or addresses.
 
 Reads KC_PRUNE_CLIENT / KC_PRUNE_SECRET from the environment (see
-setup-prune-client.sh). Standard library only, so it runs on the bare host.
+setup-prune-client.sh) and the founders list from PRUNE_KEEP_FILE. A missing or
+empty list stops the run: better no cleanup than a founder gone. Standard library only, so it runs on the bare host.
 """
 import json
 import os
@@ -31,19 +32,29 @@ DAYS = int(os.environ.get("PRUNE_DAYS", "7"))
 # Refuse to act when the batch is implausibly large: a bug in the filter should
 # stop here, not empty the realm. The one-off cleanup raises it on purpose.
 MAX_DELETE = int(os.environ.get("PRUNE_MAX", "100"))
+KEEP_FILE = os.environ.get("PRUNE_KEEP_FILE", "/var/lib/catknows-billing/founders.txt")
 PAGE = 200
 
 
-def is_dead(user, now_ms, days=DAYS):
+def load_keep(path=KEEP_FILE):
+    """Account ids that are never deleted. Raises if the list is missing or empty."""
+    with open(path, encoding="utf-8") as f:
+        keep = {line.strip() for line in f if line.strip()}
+    if not keep:
+        raise RuntimeError(f"{path} is empty")
+    return keep
+
+
+def is_dead(user, now_ms, keep, days=DAYS):
     """True if this user representation may be deleted."""
+    if not user.get("id") or user["id"] in keep:
+        return False
     if user.get("emailVerified") is not False:
         return False
     # Service accounts are users too, unverified ones. The user list does not
     # carry serviceAccountClientId, so the name prefix is what identifies them.
     # Without this the job deletes its own account (seen in the local test).
     if user.get("serviceAccountClientId") or str(user.get("username", "")).startswith("service-account-"):
-        return False
-    if (user.get("attributes") or {}).get("catknows_tier"):
         return False
     created = user.get("createdTimestamp")
     if not isinstance(created, int):
@@ -88,11 +99,12 @@ def unverified_users(token):
 def main():
     delete = "--delete" in sys.argv[1:]
     now_ms = int(time.time() * 1000)
+    keep = load_keep()
     token = get_token()
     before = call("GET", f"/admin/realms/{REALM}/users/count", token)
     # Collect first, delete after: deleting while paging shifts the offsets.
-    dead = [u["id"] for u in unverified_users(token) if is_dead(u, now_ms)]
-    print(f"accounts={before} unverified_older_than_{DAYS}d={len(dead)}")
+    dead = [u["id"] for u in unverified_users(token) if is_dead(u, now_ms, keep)]
+    print(f"accounts={before} kept_by_list={len(keep)} unverified_older_than_{DAYS}d={len(dead)}")
     if not delete:
         print("dry run, nothing deleted")
         return 0
@@ -109,7 +121,7 @@ def main():
         except urllib.error.HTTPError:
             skipped += 1
             continue
-        if not is_dead(fresh, now_ms):
+        if not is_dead(fresh, now_ms, keep):
             skipped += 1
             continue
         call("DELETE", f"/admin/realms/{REALM}/users/{uid}", token)

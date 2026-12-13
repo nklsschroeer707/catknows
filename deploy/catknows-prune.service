@@ -15,6 +15,8 @@ EnvironmentFile=/etc/catknows/prune.env
 ExecStart=/usr/bin/python3 /opt/catknows/deploy/keycloak/prune_unverified.py --delete
 
 DynamicUser=true
+# To read the founders list (root:catknows, 0640). Those accounts are never deleted.
+SupplementaryGroups=catknows
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
