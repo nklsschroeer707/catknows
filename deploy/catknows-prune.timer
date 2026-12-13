@@ -1,0 +1,11 @@
+# Runs catknows-prune.service once a night.
+
+[Unit]
+Description=catknows: nightly cleanup of unverified accounts
+
+[Timer]
+OnCalendar=*-*-* 03:40:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

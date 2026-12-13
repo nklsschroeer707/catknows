@@ -1,0 +1,22 @@
+# Nightly cleanup of accounts that never confirmed their email (older than 7
+# days). See deploy/keycloak/prune_unverified.py for the exact rule.
+#   sudo cp deploy/catknows-prune.service deploy/catknows-prune.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now catknows-prune.timer
+#   journalctl -u catknows-prune     # one line of counts per run
+
+[Unit]
+Description=catknows: delete unverified accounts older than 7 days
+After=docker.service
+
+[Service]
+Type=oneshot
+# Root-only file with the service account's secret (setup-prune-client.sh).
+EnvironmentFile=/etc/catknows/prune.env
+ExecStart=/usr/bin/python3 /opt/catknows/deploy/keycloak/prune_unverified.py --delete
+
+DynamicUser=true
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_INET AF_INET6
