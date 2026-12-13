@@ -62,6 +62,24 @@ mcp.catknows.app {
 # No gate here on purpose: clients must reach the discovery and token
 # endpoints *before* they have a token. That's what makes OAuth work.
 auth.catknows.app {
+	# Signup only from a browser that rendered the form. A script was posting
+	# it directly (79 of 82 signups, 02.-13.12.2026), each one mailing a
+	# verification link to a stranger. Browsers send Sec-Fetch-Site on their
+	# own; the cookie comes from the login theme (resources/js/gate.js).
+	# Everything else on this host stays open: OAuth clients are not browsers.
+	@signup_not_a_browser {
+		method POST
+		path /realms/catknows/login-actions/registration
+		not {
+			header Sec-Fetch-Site same-origin
+			header_regexp Cookie (^|;\s*)ck_gate=1(;|$)
+		}
+	}
+	handle @signup_not_a_browser {
+		header Content-Type "text/html; charset=utf-8"
+		respond `<!doctype html><meta charset="utf-8"><title>catknows</title><body style="font-family:sans-serif;max-width:32em;margin:4em auto;padding:0 1em"><h1>That did not go through</h1><p>Signing up needs a current browser with JavaScript turned on. Please go back, reload the page and try again.</p><p>Still stuck? Tell us in the catnose community on Skool.</p>` 403
+	}
+
 	reverse_proxy 127.0.0.1:8080
 
 	encode gzip
