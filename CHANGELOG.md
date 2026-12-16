@@ -9,6 +9,42 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
+## 2026-12-12
+
+### Added
+- **`set_member_tier`: give one member a tier for free.** As an admin you can
+  put a member on `standard`, `premium` or `vip` without a payment, the same
+  thing the "(change)" menu in Skool's member window does. Draft-first like
+  every other write, one member per call. It refuses a member who pays and
+  reads the tier back afterwards. `standard` takes a gifted tier back. Built
+  from Skool's page code and run live on 2026-12-12 in our own community: Skool
+  sets the tier with amount 0 and no billing product. Whether Skool tells the
+  member is not measured, and the draft says so.
+
+## 2026-12-10
+
+### Added
+- **Calendar events can have a cover picture.** `create_calendar_event` and
+  `update_calendar_event` take `cover_image`, the path of a local picture (at
+  most 20 MB, best 1460 x 752 px). The draft shows the file; the picture is
+  uploaded only on `confirm=true`. `get_calendar` lists each event's
+  `cover_image`. Reported by Daner Bervari.
+- **`get_calendar` shows the ids the other calendar tools need:** `event_id`
+  and, for a series, `occurrence_id`.
+
+### Fixed
+- **Changing one thing on a calendar event no longer wipes the rest.** Skool
+  resets every field an update leaves out, and refuses an update without title,
+  times and timezone. `update_calendar_event` now reads the event first and
+  sends it back whole with your change on top, so you pass only what should
+  change. Found while testing the cover picture against Skool.
+
+### Changed
+- **The calendar tools are no longer "read from the page code only".** Create,
+  read, update and delete were run against Skool on this day; `docs/API.md`
+  §5.11 lists what was measured (required fields, time format, how a series
+  is split).
+
 ## 2026-12-08
 
 ### Added
