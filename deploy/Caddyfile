@@ -80,6 +80,20 @@ auth.catknows.app {
 		respond `<!doctype html><meta charset="utf-8"><title>catknows</title><body style="font-family:sans-serif;max-width:32em;margin:4em auto;padding:0 1em"><h1>That did not go through</h1><p>Signing up needs a current browser with JavaScript turned on. Please go back, reload the page and try again.</p><p>Still stuck? Tell us in the catnose community on Skool.</p>` 403
 	}
 
+	# A mail link that lost its token. Mail apps that show the text part made
+	# only the start of the 900-character link tappable, so people landed on
+	# Keycloak's bare "Invalid Request" (125 times, 04.11.-16.12.2026). Say
+	# what happened and how to get past it instead.
+	@mail_link_cut {
+		method GET
+		path /realms/catknows/login-actions/action-token
+		expression `{http.request.uri.query.key} == ""`
+	}
+	handle @mail_link_cut {
+		header Content-Type "text/html; charset=utf-8"
+		respond `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>catknows</title><body style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#0F0E0C;color:#F5F0EB;max-width:30em;margin:3em auto;padding:0 1.25em;line-height:1.55"><h1 style="font-size:1.5em">Your mail app cut the link short</h1><p>The link in our mail is long, and your mail app only opened the first part of it. Nothing is broken on your side.</p><p><b>Do this:</b> go back to the mail, press and hold the link, copy <b>all</b> of it, from <code>https</code> to the very last character, and paste it into your browser.</p><p>Or open the mail on a computer and click the link there.</p><p style="color:#9C9690">Link too old? <a style="color:#FF5C8A" href="https://catknows.app/auth/login">Log in again</a> and we send you a fresh one.</p>` 400
+	}
+
 	reverse_proxy 127.0.0.1:8080
 
 	encode gzip

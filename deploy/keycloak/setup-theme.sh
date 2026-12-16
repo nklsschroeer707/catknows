@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Point the catknows realm at our login theme.
+# Point the catknows realm at our login and email theme.
 #
 #   cd /opt/catknows/deploy/keycloak
 #   docker compose up -d          # picks up the themes/ mount
@@ -31,15 +31,27 @@ fi
 
 # loginTheme covers login, registration, email verification, password reset and
 # the OAuth consent screen — every page a tester meets on the way in.
-# emailTheme stays default: the theme ships no email templates, and pointing at
-# it would fall back per-template anyway.
-"$KCADM" update "realms/$REALM" -s "loginTheme=$THEME"
-
-got=$("$KCADM" get "realms/$REALM" --fields loginTheme --format csv --noquotes)
-if [ "$got" != "$THEME" ]; then
-  echo "realm still reports loginTheme=$got" >&2
+# emailTheme covers the mails: verify email and reset password are ours, the
+# rest fall back to the built-in text inside our frame.
+if [ ! -f "/opt/keycloak/themes/$THEME/email/theme.properties" ]; then
+  echo "email theme not mounted: /opt/keycloak/themes/$THEME/email/theme.properties missing" >&2
   exit 1
 fi
+"$KCADM" update "realms/$REALM" -s "loginTheme=$THEME" -s "emailTheme=$THEME"
+
+# The verify link lived 5 minutes; 33 people were too slow for that
+# (04.11.-16.12.2026). One day for that link only. Password reset keeps the
+# realm-wide 5 minutes: a reset link is worth more to a thief.
+"$KCADM" update "realms/$REALM" \
+  -s 'attributes."actionTokenGeneratedByUserLifespan.verify-email"=86400'
+
+for field in loginTheme emailTheme; do
+  got=$("$KCADM" get "realms/$REALM" --fields "$field" --format csv --noquotes)
+  if [ "$got" != "$THEME" ]; then
+    echo "realm still reports $field=$got" >&2
+    exit 1
+  fi
+done
 
 echo "realm $REALM now uses the $THEME login theme"
 echo "check it: https://auth.catknows.app/realms/$REALM/account"
