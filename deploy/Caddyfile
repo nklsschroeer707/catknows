@@ -80,6 +80,22 @@ auth.catknows.app {
 		respond `<!doctype html><meta charset="utf-8"><title>catknows</title><body style="font-family:sans-serif;max-width:32em;margin:4em auto;padding:0 1em"><h1>That did not go through</h1><p>Signing up needs a current browser with JavaScript turned on. Please go back, reload the page and try again.</p><p>Still stuck? Tell us in the catnose community on Skool.</p>` 403
 	}
 
+	# Mail links come as a plain path, /v/<token>[/<client>/<tab>/<data>[/<execution>]],
+	# because mail apps that show the text part stop the tappable link at the
+	# first "=" (themes/catknows/email/html/template.ftl, tapLink). Send the
+	# browser on to Keycloak's own link. A redirect, not a rewrite: Keycloak's
+	# session cookies are scoped to /realms/catknows/ and would not come along
+	# on /v/, which costs the user an extra "confirm" page. A /v/ path that
+	# fits no shape was cut on the way and gets the explanation below.
+	@mail_link_exec path_regexp mle ^/v/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)$
+	redir @mail_link_exec /realms/catknows/login-actions/action-token?key={re.mle.1}&execution={re.mle.5}&client_id={re.mle.2}&tab_id={re.mle.3}&client_data={re.mle.4} 302
+	@mail_link_full path_regexp mlf ^/v/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)$
+	redir @mail_link_full /realms/catknows/login-actions/action-token?key={re.mlf.1}&client_id={re.mlf.2}&tab_id={re.mlf.3}&client_data={re.mlf.4} 302
+	@mail_link_short path_regexp mls ^/v/([A-Za-z0-9._-]+)$
+	redir @mail_link_short /realms/catknows/login-actions/action-token?key={re.mls.1} 302
+	@mail_link_other path /v /v/*
+	rewrite @mail_link_other /realms/catknows/login-actions/action-token?key=
+
 	# A mail link that lost its token. Mail apps that show the text part made
 	# only the start of the 900-character link tappable, so people landed on
 	# Keycloak's bare "Invalid Request" (125 times, 04.11.-16.12.2026). Say
@@ -116,9 +132,11 @@ auth.catknows.app {
 			fields {
 				request>headers>Authorization delete
 				request>headers>Cookie delete
-				# Query strings have carried passwords and OAuth codes.
-				request>uri regexp "\?.*" "?[cut]"
+				# Query strings have carried passwords and OAuth codes; a /v/
+				# path is a mail token.
+				request>uri regexp "(\?|^/v/).*" "${1}[cut]"
 				request>headers>Referer regexp "\?.*" "?[cut]"
+				resp_headers>Location regexp "\?.*" "?[cut]"
 			}
 		}
 	}
