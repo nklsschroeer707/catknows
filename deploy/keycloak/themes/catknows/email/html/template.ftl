@@ -25,7 +25,7 @@
       <#nested>
     </td></tr>
     <tr><td align="center" style="padding:20px 8px 0 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#6B6560;">
-      catknows &middot; your Skool community, inside your AI<br>
+      catknows &middot; your Skool data, in your AI<br>
       <a href="https://catknows.app" style="color:#9C9690;text-decoration:underline;">catknows.app</a>
     </td></tr>
   </table>

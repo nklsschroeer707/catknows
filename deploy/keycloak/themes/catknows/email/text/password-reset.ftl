@@ -8,5 +8,5 @@ The link works for ${linkExpirationFormatter(linkExpiration)}.
 
 Wasn't you? Ignore this mail, your password stays as it is.
 
-catknows - your Skool community, inside your AI
+catknows - your Skool data, in your AI
 https://catknows.app

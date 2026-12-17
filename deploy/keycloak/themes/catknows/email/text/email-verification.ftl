@@ -10,5 +10,5 @@ The link works for ${linkExpirationFormatter(linkExpiration)}.
 
 Didn't sign up? Ignore this mail and nothing happens.
 
-catknows - your Skool community, inside your AI
+catknows - your Skool data, in your AI
 https://catknows.app
