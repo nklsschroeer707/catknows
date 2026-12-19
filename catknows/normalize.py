@@ -130,6 +130,110 @@ def member_tier(user: dict) -> dict:
             "pays": bool(m.get("billingProductId")) or amount > 0}
 
 
+# Payment marks Skool puts on a member for an admin (docs/API.md §6.5b). Any of
+# them present means the viewer sees the admin side of this member.
+_BILLING_MARKS = ("billingProductId", "billingDeclined", "billingCanceled")
+_BILLING_META = ("mmbp", "mbscpe", "mbsltv", "isFreeTrial")
+
+
+def _as_number(raw):
+    """A number Skool sends as text (``"700"``); None when it is not one."""
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def member_billing(user: dict) -> dict:
+    """What an admin sees about one member's payment, from a raw ``members.json`` user.
+
+    Always ``member_id`` (the membership id the per-member admin tools take).
+    The payment fields only when Skool sent any of them, so a regular member's
+    view stays as it was: ``tier``, ``pays``, ``payment_failed`` (Skool's
+    ``billingDeclined``: the last charge did not go through), ``cancelling``
+    (``billingCanceled``: ends with the paid period), ``free_trial``,
+    ``paid_until`` and ``lifetime_value`` (what the member has paid so far, in
+    the currency's main unit). No billing email, no subscription id.
+    """
+    m = user.get("member") or {}
+    md = m.get("metadata") or {}
+    out: dict = {}
+    if m.get("id"):
+        out["member_id"] = m["id"]
+    if not (any(k in m for k in _BILLING_MARKS) or any(k in md for k in _BILLING_META)):
+        return out
+    out.update(member_tier(user))
+    out["payment_failed"] = bool(m.get("billingDeclined"))
+    out["cancelling"] = bool(m.get("billingCanceled"))
+    if md.get("isFreeTrial"):
+        out["free_trial"] = True
+    until = _as_number(md.get("mbscpe"))
+    if until:
+        out["paid_until"] = datetime.fromtimestamp(until, tz=timezone.utc)
+    paid = _as_number(md.get("mbsltv"))
+    if paid is not None:
+        out["lifetime_value"] = round(paid / 100, 2)
+    return out
+
+
+def course_progress(course: dict) -> dict:
+    """One course of ``member-course-permissions?progression=true`` (docs/API.md §6.5b)."""
+    md = course.get("metadata") or {}
+    total = int(md.get("num_modules") or 0)
+    done = int(md.get("user_completed") or 0)
+    return {
+        "course_id": course.get("id", ""),
+        "title": md.get("title", ""),
+        "has_access": bool(md.get("user_has_access")),
+        "lessons": total,
+        "completed": done,
+        "percent": round(done / total * 100) if total else 0,
+    }
+
+
+def _unix_to_dt(raw) -> datetime | None:
+    n = _as_number(raw)
+    return datetime.fromtimestamp(n, tz=timezone.utc) if n else None
+
+
+def invoice(inv: dict) -> dict:
+    """One invoice of a member, list row or detail (docs/API.md §6.5b).
+
+    Only what answers "was it paid, how often was it tried, how much": number,
+    dates, status, attempts, amounts in the currency's main unit. The raw
+    object also carries the card (brand, last four digits, expiry), the billed
+    email and, in the detail, the whole member and group with their emails.
+    None of that leaves here, and there is no raw view of an invoice.
+    """
+    def money(key):
+        n = _as_number(inv.get(key))
+        return round(n / 100, 2) if n is not None else None
+
+    out = {
+        "invoice_id": inv.get("invoice_id", ""),
+        "number": inv.get("invoice_number", ""),
+        "created_at": _unix_to_dt(inv.get("invoice_created_at")),
+        "charged_at": _unix_to_dt(inv.get("charge_created_at")),
+        "status": inv.get("status", ""),
+        "amount": money("amount"),
+        "tax": money("tax"),
+        "currency": inv.get("currency", ""),
+        "automatic_attempts": inv.get("automatic_attempt_count"),
+        "manual_attempts": inv.get("manual_attempt_count"),
+        "refundable": bool(inv.get("refundable")),
+        "refunded": bool(inv.get("refunded")),
+        "disputed": bool(inv.get("disputed")),
+    }
+    if inv.get("decline_code"):
+        out["decline_code"] = inv["decline_code"]
+    if inv.get("reference_product_type"):
+        out["product_type"] = inv["reference_product_type"]
+    fees = [f for f in inv.get("fees") or [] if isinstance(f, dict)]
+    if fees:
+        out["fees"] = round(sum(_as_number(f.get("amount")) or 0 for f in fees) / 100, 2)
+    return out
+
+
 def chat_message(msg: dict) -> dict:
     """Flatten one raw DM message (docs/API.md §1.6).
 
@@ -152,6 +256,35 @@ def chat_message(msg: dict) -> dict:
         "files": _files(md),
         "created_at": _ns_or_iso_to_dt(msg.get("created_at")),
     }
+
+
+def chat_read_receipt(channel: dict) -> dict:
+    """Whether the other side has read your last DM (docs/API.md §1.6).
+
+    Skool lists on every channel the users it is still unread for
+    (``unread_user_ids``). When the last message is yours and the other
+    participant is not on that list, they have read it. There is no read
+    timestamp; the channel's ``updated_at`` jumps to the moment of reading, so
+    it is returned as ``read_at_latest`` when it is later than the last message
+    (other changes to the channel move it too, hence "latest").
+    ``read_by_recipient`` is ``None`` when the other side wrote last.
+    """
+    other = (channel.get("user") or {}).get("id") or ""
+    sender = ((channel.get("last_message") or {}).get("metadata") or {}).get("src") or ""
+    out = {"last_message_from": "", "read_by_recipient": None, "read_at_latest": ""}
+    if not other or not sender:
+        return out
+    if sender == other:
+        out["last_message_from"] = "them"
+        return out
+    out["last_message_from"] = "me"
+    out["read_by_recipient"] = other not in (channel.get("unread_user_ids") or [])
+    if out["read_by_recipient"]:
+        updated = _ns_or_iso_to_dt(channel.get("updated_at"))
+        sent = _ns_or_iso_to_dt(channel.get("last_message_at"))
+        if updated and sent and updated > sent:
+            out["read_at_latest"] = channel["updated_at"]
+    return out
 
 
 def _files(md: dict) -> list[dict]:
@@ -561,6 +694,35 @@ def follow(entry: dict, direction: str) -> dict:
 _PREVIEW_CHARS = 280
 
 
+def about_media(lp_attachments_data) -> list[dict]:
+    """The pictures and videos of an About page, in order (docs/API.md §5.14).
+
+    ``currentGroup.metadata.lpAttachmentsData`` is a JSON *string*
+    ``{attachments_data: [{id, landing_page_attachment_type, image{...},
+    video{...}}]}``. Each entry becomes ``{attachment_id, kind, url}``; anything
+    unreadable gives an empty list.
+    """
+    data = lp_attachments_data
+    if isinstance(data, str):
+        try:
+            data = json.loads(data or "{}")
+        except ValueError:
+            return []
+    if isinstance(data, dict):
+        data = data.get("attachments_data") or data.get("attachmentsData") or []
+    out = []
+    for a in data if isinstance(data, list) else []:
+        if not isinstance(a, dict):
+            continue
+        kind = a.get("landing_page_attachment_type") or a.get("landingPageAttachmentType")
+        image, video = a.get("image") or {}, a.get("video") or {}
+        url = (image.get("original_url") or image.get("originalUrl")
+               or video.get("video_url") or video.get("videoUrl") or "")
+        out.append({"attachment_id": a.get("id", ""),
+                    "kind": "image" if kind == 1 else "video", "url": url})
+    return out
+
+
 def notification(msg: dict) -> dict:
     """Flatten one ``/self/notifications`` message (docs/API.md §1.7).
 
@@ -754,6 +916,12 @@ SECRET_KEYS = frozenset({
     "paymentCard", "payment_card",
     "billingEmail", "billing_email",
     "billingCycleEnd", "billing_cycle_end",
+    # member.metadata, admin view: the email a paying member is billed under
+    # and the Stripe subscription id
+    "mbme", "msbs",
+    # invoices: the card and the billed address
+    "userPaymentMethod", "user_payment_method",
+    "billedEmail", "billed_email",
     "payoutAccountId", "payout_account_id",
     "aflCode", "afl_code",
     "aflSetup", "afl_setup", "aflSetupStatus", "afl_setup_status",

@@ -176,6 +176,19 @@ for pagination. Each user:
 > common trap). Parse `spData` (`pts` = points, `lv` = level) to rank members by
 > activity.
 
+**Level filter and what an admin sees about payment (measured 2026-12-19).**
+`&levels=1,3` is the member page's "Level" filter (levels 1 to 9, combined as
+OR); in our community `levels=1` returned 90 of 158 members, every one at level
+1. The page's "Price" filter (`price=`) is NOT built: sent as its page code
+reads, Skool returned the unfiltered list. For an admin each `users[].member`
+additionally carries `billingDeclined`, `billingCanceled`, `hasPaymentMethod`,
+`freeTrial`, `churned` and in `metadata` `mmbp` (what the member pays), `mltv`
+(lifetime value in cents), `mbme` (**the billing e-mail**) and `msbs` (**the
+Stripe subscription id**). `normalize.member_billing` turns the first group
+into `tier`, `pays`, `payment_failed`, `cancelling`, `free_trial`,
+`paid_until`, `lifetime_value`; `mbme` and `msbs` are in
+`normalize.SECRET_KEYS` and never leave the client, `raw=true` included.
+
 ### 1.2 Posts — Next.js shape
 
 ```
@@ -499,6 +512,16 @@ plain client just returns the current set).
 > With `unread-only=true` and nothing unread, Skool answers `{"channels": null}`
 > (measured live, not an empty list); `chat_channels()` turns that into
 > `"channels": []`.
+>
+> **Read receipt (measured live 2026-12-19, two own accounts).** Each channel
+> carries `unread_user_ids`: the users it is still unread for. Sender's view
+> before the recipient read: `[recipientId]`; after: `null`. There is no read
+> timestamp, but the channel's `updated_at` jumped to the moment of reading
+> (read 18:38:20 UTC, `updated_at` 18:38:20.55, `last_message_at` unchanged) —
+> one measurement, and other channel changes move `updated_at` too, so treat it
+> as "read at the latest". `metadata.last_read`/`last_read_at` is only the
+> viewer's own mark. `normalize.chat_read_receipt()` / `list_chat_channels`
+> (`read_receipt`) expose this.
 
 **Chat messages** need `before` (or `after`), and the endpoint is unusually
 easy to misread — three separate traps:
@@ -1704,6 +1727,55 @@ to the vault or a log, no email and no contact data come out.
   lifetime of a link, whether the answer is a JSON string or plain text, and what
   Skool answers for a file the account may not see or for a video.
 
+### 5.14 First contact, notification marks, pictures, profile, order (added 2026-12-19)
+
+> **Status: read from Skool's own page code (build of 19 Dec 2026) and then run
+> live once each on 2026-12-19 in a small community of our own**, except where
+> a row says "not run". All on `https://api2.skool.com`, all through the one
+> write path (`_write_api2`: write gap, audit line, no retry).
+
+| What | Call | Body | Answer / notes |
+|---|---|---|---|
+| open a chat with a member | `POST /users/{userId}/chat-request?g={groupId}` | `{}` | `{channel: {id, ...}, created}`. `groupId` = a community both are in. **Run only against a chat that existed** (`created: false`, the same channel comes back, nothing new). A first contact (`created: true`) and Skool's limit for new conversations (HTTP 429, from the page code) are **not run** |
+| mark a chat unread | `POST /channels/{channelId}/unread` | none | `{}`; the channel then lists under `unread_only`. Undo: `POST /channels/{id}/read` (§5.13, answers `{last_read, unread: false, num_unread: 0}`) |
+| mark one notification | `POST /messages/{notificationId}/read` or `/unread` | `{created_at}` | `{}`. `created_at` is the notification's own value from `GET /self/notifications` (§1.7) |
+| mark all notifications | `POST /messages` | `{cmd: "read", all, group_id[, category]}` | **not run, cannot be undone.** `all: true` with empty `group_id` = every community |
+| notification switches | `GET /self/prefs/nf`, `POST /self/prefs/nf` | `[{key, value}]`, value `on`/`off` | read: a list of `{key, value}`. Keys: `chat-emails`, `new-follower`, `global-likes`. The per-community switches (`nfg-{groupId}`) are not built |
+| community icon | `PUT /groups/{groupId}` | `{remove_logo: false, remove_logo_big: false, logo, favicon}` | addresses of uploaded files (§5.3). Skool's page renders a second, smaller picture for `favicon`; catknows sends the icon's address for both unless a favicon address is given |
+| community cover | `PUT /groups/{groupId}` | `{remove_logo: false, remove_logo_big: false, logo_big, cover_small}` | `cover_small` = the file's medium rendition when Skool has one, else the file itself |
+| About media: add | `POST /groups/{groupId}/add-landing-page-attachment` | `{landing_page_attachment_type: 1, image: {file_id, original_url, small_url, big_url}, video: {}}` | `{attachments_data: [...]}`, the whole strip. Type 2 = video, not built |
+| About media: move | `POST /groups/{groupId}/update-landing-page-attachment-position?attachment-id={id}&move=-1\|1` | none | the strip again; `-1` = one place towards the front |
+| About media: remove | `POST /groups/{groupId}/remove-landing-page-attachment?attachment-id={id}` | none | the strip again |
+| own profile field | `PUT /users/{ownUserId}/metadata/{key}?type=string` | **the bare text, `Content-Type: text/plain`** | `{}`. One request per field. Keys: `bio` (150 characters), `location`, `link_website`, `link_instagram`, `link_facebook`, `link_linkedin`, `link_twitter`, `link_youtube`, `link_tiktok`, `myers_briggs`. Only `bio` was run |
+| duplicate a page or folder | `POST /courses/{id}/duplicate` | none | empty. The copy is a **draft** named "(Copy) …" at the end of the same parent; a folder's copy takes its pages along (they keep their names and state) |
+| category order | `POST /groups/{groupId}/move-label` | `{old, new}` | places counted from 1 in the order of `GET /groups/{groupId}/labels`. **Neighbouring places only**: `{old: 4, new: 1}` is HTTP 400 "invalid move", so catknows sends one request per step |
+| sidebar links | `GET /groups/{groupId}/links`, `POST …/links`, `PUT …/links/{n}`, `DELETE …/links/{n}` | `{url, label}` | `{links: [{url, label}]}` every time. `n` is the place counted from 1; after a delete the later links move up |
+
+The pictures and the About media are read from `currentGroup.metadata`
+(`logoUrl`, `faviconUrl`, `logoBigUrl`, `coverSmallUrl`;
+`lpAttachmentsData`, a JSON string with `attachments_data[]`), which
+`get_community_about` returns as `images` and `media`. A picture can only be
+put back by sending its old address again, so `set_community_images` shows
+the four current addresses in the draft and returns them as `previous`.
+
+An uploaded file's renditions come from `GET /files?ids={fileId}` →
+`files[].metadata` (`read_url`, `image_sm_url`, `image_md_url`); right after
+the upload the smaller ones may be missing, then the original address is sent
+in their place.
+
+Tools: `start_dm`, `mark_chat_unread`, `mark_notification_read`,
+`mark_all_notifications_read`, `get_notification_settings`,
+`set_notification_setting`, `set_community_images`, `add_about_media`,
+`move_about_media`, `remove_about_media`, `update_my_profile`,
+`duplicate_course_item`, `move_category`, `get_sidebar_links`,
+`create_sidebar_link`, `update_sidebar_link`, `delete_sidebar_link`. Tests:
+`test_write_gaps.py`.
+
+Open: a first contact and its limit; "mark all"; what a member sees of an
+unread mark; profile fields other than `bio` and clearing a field; whether a
+read notification leaves the first page of `GET /self/notifications` (in one
+run it did, and came back when marked unread).
+
 ---
 
 ## 6. Discovery: the global leaderboard + scraping any community
@@ -1747,6 +1819,13 @@ category is everything there is. `categories[]` entries are `{id, name}`, e.g.
 Implemented as `SkoolClient.revenue_leaderboard()` / the `get_revenue_leaderboard`
 MCP tool (category by name, `normalize.revenue_row` for dollars and badge).
 
+**Your own standing (measured 2026-12-19).** `pageProps.authStatus` is the
+row of the community the logged-in account owns: `{rank, categoryRank, mrr}`
+(`mrr` in cents), also far below the board (rank 23034 in our case). The tool
+returns it as `me`. An account that is redirected (see below) gets
+`status: "not available"` with the reason instead of an error; that happened
+to an account that owns a community, so owning one is not sufficient.
+
 > **Access:** `skoolers` is gated. A banned/ineligible account gets a `307`
 > redirect (`__N_REDIRECT` → `/skoolers/about`) on every members-only route
 > (`games`, feed, members) — the JSON body is a ~135-byte stub. Eligibility is
@@ -1776,6 +1855,14 @@ GET /_next/data/{buildId}/discovery.json?p={n}     # page 2, 3, …
 > does not work: `?c=money` answers 400, and `?category=…`, `?sort=…`,
 > `?price=…` are ignored (same trending list as page 1). Revenue sorting is not
 > available here — cross-reference §6.1's `mrr` for that. Works without login.
+
+**Search (`q=`).** `discovery.json?q={words}` is the search box of
+skool.com/discovery: `groups[]` are then the hits in Skool's order and
+`numGroups` the number of hits; `p=` pages the same way. Built as
+`SkoolClient.discovery(page, query=...)` / `get_discovery(query=...)`. The
+filter menu next to it (`ty` type, `pr` price, `srt` sort, `lang` language) is
+**not built**: sent together with the values the page code names, Skool
+answered HTTP 400 on 2026-12-19, and the single values were not tried.
 
 ### 6.3 Scraping any community's public profile — `{slug}/about.json`
 
@@ -1949,6 +2036,39 @@ so look the member up first: `set_member_tier` reads the member list, refuses a
 member who pays and reads the tier back after the write. Implemented as
 `SkoolClient.override_member_tier()`, `normalize.member_tier()` and the
 `set_member_tier` MCP tool.
+
+### 6.5b One member's course progress and invoices — admin
+
+> **Status: run live on 2026-12-19 against our own community** (one member
+> each). Both need an admin of the community; anybody else gets 401/403.
+
+```
+GET /groups/{groupId}/member-course-permissions?progression=true&member={memberId}
+GET /members/{memberId}/invoices?limit=10[&offset=10][&product_type=membership|course]
+GET /groups/{groupId}/member-membership-billing-invoice?invoice={invoiceId}
+```
+
+`memberId` is the **membership** id (`users[].member.id`, `member_id` in
+`list_members`), not the user id.
+
+- **Progress:** `{courses: [...]}`, every course of the community with
+  `metadata.num_modules`, `metadata.user_completed` and
+  `metadata.user_has_access` for that member. `normalize.course_progress` →
+  `course_id, title, has_access, lessons, completed, percent`.
+- **Invoices:** `{invoices: [...], has_more}`, newest first. `offset=0` is
+  answered with HTTP 400, so the offset only goes out above zero. A row has
+  `invoice_id`, `invoice_number`, `invoice_created_at` (unix seconds), status,
+  amounts in **cents**, attempts, refund and dispute marks.
+- **One invoice:** the row plus `automatic_attempts`, `manual_attempts`, the
+  decline code and Skool's fees.
+
+**What does not leave the client:** the raw objects carry the card (brand, last
+four digits, expiry), the billed e-mail and, in the detail, the whole member
+and group with their e-mails. `normalize.invoice` returns number, dates,
+status, attempts and amounts (main unit: `7.0` = $7) and nothing else; there is
+no raw view of an invoice. Tools: `get_member_course_progress`,
+`get_member_invoices`. Refunding, retrying a charge and cancelling a
+subscription are on the same admin window and are **not built**.
 
 ### 6.6 ⚠️ Sensitive fields in your OWN account payloads
 
@@ -2373,6 +2493,12 @@ is shown, not worked around. The tools are for a key its owner gave to the user.
 - `importCourse`: what a successful call answers, whether the copy arrives as a draft
   or already published (visible to members), where in the classroom it lands, what
   happens to a key whose course was deleted, and whether a plan is needed.
+
+**Measured 2026-12-19** (a throwaway course in our own community):
+`update-parent` moves a page into a folder of its course and answers empty;
+the page keeps its content and state. `POST /courses/{id}/duplicate` (page or
+folder, §5.14) was run the same day. Everything else in this section is still
+as read from the page code.
 
 ### 7.9 In this repo
 

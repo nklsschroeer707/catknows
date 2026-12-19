@@ -267,7 +267,7 @@ def test_list_chat_channels_tool_has_the_switch_and_never_returns_none():
     out = _with_tool_client(_client(http), m.list_chat_channels, offset=30, limit=10)
     assert http.calls == ["/self/chat-channels?offset=30&limit=10&last=true&unread-only=false"], \
         http.calls
-    assert out["channels"] == [{"id": "ch1"}], out
+    assert [ch["id"] for ch in out["channels"]] == ["ch1"], out
 
 
 # -- 3. categories: feed page by default, labels endpoint on request -----------
