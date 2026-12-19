@@ -52,7 +52,7 @@ server over stdio — this is catknows' primary direction: **the bridge between
 Skool and any MCP-capable tool** (Claude, Codex, Cursor, …). It's a thin wrapper
 over `SkoolClient`; don't duplicate client logic in it.
 
-- The server registers **31 tools** by default and **64 tools** with
+- The server registers **35 tools** by default and **83 tools** with
   `CATKNOWS_ALLOW_WRITE=1`. `test_mcp_tools_doc.py` counts both against the
   running server and fails if this file, the README or the `catknows-update`
   skill says another number.
@@ -77,8 +77,14 @@ over `SkoolClient`; don't duplicate client logic in it.
   `update_calendar_event`, `delete_calendar_event`), the small post actions
   (`vote_post`, `pin_post`, `create_category`, `rename_category`, `delete_category`,
   `update_about_description`, `set_post_comments`, `pin_comment`,
-  `follow_post`) and the chat read marks (`mark_chat_read`,
-  `mark_all_chats_read`): **only registered when `CATKNOWS_ALLOW_WRITE=1`**.
+  `follow_post`, `move_category`, `create_sidebar_link`, `update_sidebar_link`,
+  `delete_sidebar_link`), the chat and notification marks (`mark_chat_read`,
+  `mark_all_chats_read`, `mark_chat_unread`, `mark_notification_read`,
+  `mark_all_notifications_read`, `set_notification_setting`), first contact by
+  DM (`start_dm`), the community's pictures and About media
+  (`set_community_images`, `add_about_media`, `move_about_media`,
+  `remove_about_media`), the own profile (`update_my_profile`) and
+  `duplicate_course_item`: **only registered when `CATKNOWS_ALLOW_WRITE=1`**.
   They're draft-first — `confirm=false` returns the draft without writing;
   `confirm=true` actually writes. Deletes show the title and text that would
   disappear, because an id alone is not something a user can review.

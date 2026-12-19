@@ -666,6 +666,17 @@ class SkoolHTTP:
         """PUT to an api2.skool.com endpoint (updates — docs/API.md §7)."""
         return self._write_api2("put", path_and_query, body)
 
+    def put_api2_text(self, path_and_query: str, text: str) -> dict:
+        """PUT a bare text body to an api2.skool.com endpoint (docs/API.md §5.14).
+
+        Skool's profile fields (``/users/{id}/metadata/{key}``) take the value
+        itself as the body, not JSON. Everything else is the write path of
+        `_write_api2`: spaced, logged, no retry.
+        """
+        if not isinstance(text, str):
+            raise ValueError("text must be text.")
+        return self._write_api2("put", path_and_query, None, text=text)
+
     def delete_api2(self, path_and_query: str, body: dict | None = None) -> dict:
         """DELETE an api2.skool.com resource. Success is usually an empty 200.
 
@@ -675,7 +686,8 @@ class SkoolHTTP:
         """
         return self._write_api2("delete", path_and_query, body)
 
-    def _write_api2(self, method: str, path_and_query: str, body: dict | None) -> dict:
+    def _write_api2(self, method: str, path_and_query: str, body: dict | None, *,
+                    text: str | None = None) -> dict:
         """Every write catknows sends to Skool goes through here.
 
         Which makes it the one place the write-audit log belongs (board D8):
@@ -705,6 +717,11 @@ class SkoolHTTP:
         kwargs: dict = {"headers": self._api2_headers(), "timeout": FETCH_TIMEOUT_S}
         if body is not None:
             kwargs["json"] = body
+        elif text is not None:
+            # A bare text body, as the browser's fetch sends a string.
+            kwargs["data"] = text
+            kwargs["headers"] = {**kwargs["headers"],
+                                 "Content-Type": "text/plain;charset=UTF-8"}
         failed: RequestException | None = None
         with lock:
             last = _last_write_at.get(account)

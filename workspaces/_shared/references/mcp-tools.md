@@ -9,7 +9,7 @@ The only way workspaces touch Skool. Never import the Python client directly.
 |---|---|---|
 | `login_to_skool` | – | call once if other tools report auth errors |
 | `list_my_communities` | – | every community YOUR account is in: slug, display name, your role (owner/admin/moderator/member), member count. **Start here when the job has no slug yet** — every other tool needs one |
-| `list_members` | slug, limit=25, offset=0 | name, handle, role, points, level, last-active (most recently active first) |
+| `list_members` | slug, limit=25, offset=0, filters="", levels="" | name, handle, role, points, level, last-active (most recently active first). `levels="1,2"` keeps only members on those levels. For an admin each row also has `member_id` and, where Skool sends billing marks, `tier`, `pays`, `payment_failed`, `cancelling`, `paid_until`, `lifetime_value`: "whose payment failed?" is `payment_failed` true |
 | `list_posts` | slug, limit=25, sort=activity\|new\|top_day\|top_week\|top_month\|top_year\|top_all, unread_only=false, category="", author="", offset=0 | title, author, likes, comment count, content, **post id**, `category`, `has_new_comments`. **Filter here instead of reading everything:** `unread_only` = only posts you haven't opened, `category` by name ("feedback"), `author` = every post one member created (@handle or full name) — use this, not `search_community`, for "all posts by X" |
 | `search_community` | slug, query, kind=posts\|members, page=1 | Skool's own search in one community: posts (10 per page, `pages`) or members (same fields as list_members + `member_id`; matches name or bio). `search_members` is the quick name lookup |
 | `search_members` | slug, query, limit=7, raw=false | find people by name with Skool's `@mention` search: the same fields as `list_members` (id, handle, name, points, level, bio), **no email or other contact data**. `query` is required (a person search, not a member list). catknows asks Skool for 7 hits and there is no paging (it sends only the request Skool's own page sends); `limit` (1 to 7) only shortens the answer, a larger value is lowered to 7 and a `limit_capped` entry says so, so **narrow the query** to find someone further down. `has_more` comes back only if Skool sends it. For a member's id on a membership (approve, role) use `search_community kind=members`; `role` and `group_id` here are passed on as delivered, and an empty one means "not delivered", not "no role". Names and bios are personal data: use them for the task, do not collect them. Not run live yet (docs/API.md §5.13) |
@@ -19,12 +19,14 @@ The only way workspaces touch Skool. Never import the Python client directly.
 | `get_post_likes` | slug, post_id, limit=10, cursor="", tab="upvotes" | ONE page of the users who liked the post: `likes` (handle, first/last name), `has_more`, `cursor`, `total_upvotes`, `total_downvotes`. **Everyone, not just 10:** call again with `cursor` = the `cursor` of the last answer until `has_more` is false. The website asks for 10; the highest `limit` Skool accepts is not measured |
 | `get_video_transcript` | slug, post_name | spoken transcript of a post's Skool-hosted video(s): full text + timestamped cues. Silent videos return has_transcript=false; embedded YouTube/Loom/Vimeo is NOT covered (see skool-quirks.md) |
 | `get_member_profile` | user_name, slug | bio, socials, stats (user_name = Skool handle) |
+| `get_member_course_progress` | slug, member_id | admin only: per course the lessons, how many this member completed, percent, and whether they have access (`member_id` from `list_members`) |
+| `get_member_invoices` | slug, member_id, invoice_id="", limit=10, offset=0, product_type="" | admin only: this member's invoices in your community: amount, currency, status, charge attempts, dates, refunded/disputed; `invoice_id` adds fees and the decline code. Never card data or e-mail addresses |
 | `get_follows` | user_name, direction=followers\|following, limit=1000, offset=0 | who follows that user / whom they follow: name, handle, bio, location, `you_follow`. Works on any profile, no slug needed. `total` = Skool's count |
-| `get_community_about` | slug | public profile incl. pricing model + `tiers` — works WITHOUT membership (see skool-quirks.md) |
+| `get_community_about` | slug | public profile incl. pricing model + `tiers`, `images` (icon, favicon, cover, cover_small addresses) and `media` (the About strip: attachment_id, kind, url) — works WITHOUT membership (see skool-quirks.md) |
 | `get_community_rules` | slug | the community's rules as Skool sends them: **raw** (through the secret scrub, nothing renamed or filled in). The page reads a `rules` list with a `title` and a `content` per rule, but the answer's shape was **not run live**. It is what every member sees. Archived communities stay readable. Writing rules is not available. Not run live yet (docs/API.md §1.11) |
 | `get_community_levels` | slug | what the community calls its levels, as Skool sends it: **raw**, through the scrub, not reshaped (the Leaderboards page shows `[{number, title, …}]` to every member; that this call answers the same is **not verified**). `get_leaderboard` carries level names with each level's share of members and unlocks too. Renaming a level is not available. Not run live yet (docs/API.md §1.11) |
-| `get_discovery` | page=1 | one page (~30) of Skool's top-1000 board; pages 1–34; filter locally |
-| `get_revenue_leaderboard` | category="", limit=100 | Skool's top-earning communities (the Skoolers "games" board): top 100 overall or top 50 of a category (name like "hobbies"). Global + category rank, community, owner with revenue badge, `mrr_usd`, `mrr_growth_usd`, traffic. Nothing beyond those |
+| `get_discovery` | page=1, query="" | one page (~30) of Skool's top-1000 board; pages 1–34; filter locally. `query` searches like the discovery page's search box |
+| `get_revenue_leaderboard` | category="", limit=100 | Skool's top-earning communities (the Skoolers "games" board): top 100 overall or top 50 of a category (name like "hobbies"). Global + category rank, community, owner with revenue badge, `mrr_usd`, `mrr_growth_usd`, traffic. Nothing beyond those. `me` = your own global and category rank and MRR. Not a member of Skoolers: `status: "not available"` with the reason, no error |
 | `get_leaderboard` | slug, period="all"\|"30d"\|"7d" | a community's points leaderboard as on its Leaderboards page: top 10 (all Skool shows) with rank, handle, name, points in the period, level; `me` = your rank, level, points to the next level (rank null for owners/admins); `levels` = level names, share of members, unlocks. Private communities: members only |
 | `get_discovery_rank` | slug | YOUR community's true overall + category rank (owner only, works beyond top 1000) |
 | `get_classroom` | slug | compact course list: title, description, module count, access (no module detail — see skool-quirks.md) |
@@ -33,10 +35,12 @@ The only way workspaces touch Skool. Never import the Python client directly.
 | `get_admin_metrics` | slug, range="30d" | growth/engagement (members, active, activity series) — owner/admin only; visitors/conversion/sources are in `get_growth` |
 | `list_join_requests` | slug, query="", page=1, reveal_email=false | pending join requests (owner/moderator): name, bio, when, location, source, Skool's `risk_flag`, every answered join question, `member_id`. Email addresses (`email_answer`, email-type answers, any address in an answer) come out **masked** (`a***@example.com`); `reveal_email=true` prints them in full — only when the owner asked for the addresses. `query` searches names and answers as printed, so a masked call finds no address |
 | `get_growth` | slug, charts="signups_by_source,signups_by_day,members" | the admin dashboard, last 30 days: visitors, signups, `conversion_rate`, new MRR, member count + charts (sources, per day, members per month; also retention_members, retention_cohorts, mrr, mrr_cashflow, mrr_unit). Owner/admin only |
-| `list_chat_channels` | offset, limit=30, unread_only=false | your DM channels: participants, last message, unread (limit above 30 is refused). `unread_only=true` = only channels with unread messages; none unread gives an empty `channels` list |
+| `list_chat_channels` | offset, limit=30, unread_only=false | your DM channels: participants, last message, unread (limit above 30 is refused). `unread_only=true` = only channels with unread messages; none unread gives an empty `channels` list. Each channel has `read_receipt`: `read_by_recipient` true/false when your message is the last one (null when they wrote last), `read_at_latest` = the read moment or later |
 | `read_dms` | channel_id, count=30 | full message history of one channel, oldest→newest: who wrote what, when, plus attachment file names + urls. Pages back through the whole conversation — Skool caps a single read at 50, this walks past it |
 | `get_notifications` | limit=30, category="", community_slug="", cursor="" | your bell, newest first: kind, who, when, community slug, text preview, `target` (post_id, comment_id, post_name, url). **"What just happened?" starts here**, then read each target with `get_post` / `get_post_comments`. Does not mark anything read. limit max 30, older via `cursor`; category = mentions\|comments\|following\|requests\|new_posts\|recordings |
 | `pull_to_vault` | slug, vault_dir, include_comments | full community → Obsidian Markdown vault. Stops with an error (in the comments loop: how far it got) on HTTP 401/403/429, a repeated 202 or Skool's security question and requests nothing more: tell the user, don't restart it |
+| `get_notification_settings` | — | the account's own notification switches as `settings` (key → `on`/`off`): `chat-emails`, `new-follower`, `global-likes`. Change one with `set_notification_setting` |
+| `get_sidebar_links` | slug | the community's sidebar links in order: `position` (1-based, what `update_sidebar_link`/`delete_sidebar_link` take), `label`, `url` |
 | `update_catknows` | confirm=false | update the local install from GitHub — draft-first: without confirm it only reports what's new; after an update the human must reconnect their AI client |
 
 On the **hosted** server (mcp.catknows.app) one more read tool appears:
@@ -171,6 +175,30 @@ unread chats. Ids must be real text, not only dots.
 
 Open: what `last` does, whether the other person sees a read mark, and what each call
 answers. Details: docs/API.md §5.13.
+
+### Added 2026-12-19: first contact, notifications, pictures, profile, order
+
+Same draft-first rule: `confirm=false` changes nothing, and where a draft carries a
+`not_verified` text, **show it to the human with the draft.** What was run live and what
+was not stands in docs/API.md §5.14.
+
+| Tool | Args | Does |
+|---|---|---|
+| `start_dm` | slug, user_id, content, confirm | open the chat with ONE member you have no chat with yet, then send `content`. `slug` = a community you both are in. **A first message to a stranger is the riskiest thing an account can do on Skool: a few per day, never in a loop.** HTTP 429 = Skool's limit for new conversations: nothing was sent, stop for the day, do not retry. Returns `channel_id` and `new_conversation` (false = the chat existed, the message went into it). First contact itself is **not run live** |
+| `mark_chat_unread` | channel_id, confirm | mark ONE chat as unread for this account (undo: `mark_chat_read`) |
+| `mark_notification_read` | notification_id, read=true, confirm | mark ONE bell entry as read, or with `read=false` as unread. `notification_id` from `get_notifications`; looked up among the newest 150 |
+| `mark_all_notifications_read` | slug="", category="", confirm | marks EVERY notification as read (all communities, or one `slug`; optional `category` as in `get_notifications`). **Cannot be undone, never run live.** Say so in plain words before confirming |
+| `set_notification_setting` | key, enabled, confirm | one account-wide switch: `chat-emails`, `new-follower`, `global-likes` |
+| `set_community_images` | slug, icon="", cover="", favicon="", cover_small="", confirm | set the community's icon and/or cover. Each is a local file path (uploaded) or an `https://` address Skool already serves. The draft and the result carry the addresses in place before (`current` / `previous`): **keep them, that is the only way back.** `favicon`/`cover_small` only together with `icon`/`cover`, to put back exact old addresses |
+| `add_about_media` | slug, image, confirm | add ONE picture (local file) to the About page's media strip. Videos are not built |
+| `move_about_media` | slug, attachment_id, move=-1, confirm | move one About media item one place: `-1` towards the front, `1` towards the back. `attachment_id` from `get_community_about` → `media` |
+| `remove_about_media` | slug, attachment_id, confirm | remove one About media item (the file stays on Skool's servers, the strip loses it) |
+| `update_my_profile` | bio, location, website, instagram, facebook, linkedin, twitter, youtube, tiktok, myers_briggs, confirm | change the OWN profile: only the fields you pass. Bio at most 150 characters, links must be `https://`. An empty value changes nothing (clearing a field is not built). Result carries `previous`. Name, e-mail, password and payment are out of reach on purpose |
+| `duplicate_course_item` | item_id, confirm | duplicate one page or one folder (with its pages) next to the original; the copy is a **draft** named "(Copy) …". Not for whole courses |
+| `move_category` | slug, category_id, position, confirm | put one category at `position` (1 = first). The draft shows the place it has now. Skool moves one place per request, so several places take several requests of about 15 s each |
+| `create_sidebar_link` | slug, url, label, confirm | add one link to the community's sidebar (at the end) |
+| `update_sidebar_link` | slug, position, url, label, confirm | replace the link at `position` (from `get_sidebar_links`): both url and label are sent |
+| `delete_sidebar_link` | slug, position, confirm | delete the link at `position` (the draft shows its label and address); the ones behind it move up by one, so read `get_sidebar_links` again before the next change |
 
 ## Rules of thumb
 

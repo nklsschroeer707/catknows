@@ -97,6 +97,9 @@ _AUDIT_ARGS = {  # tool argument -> audit field
     "member_id": "member_id",
     "event_id": "calendar_event_id",
     "category_id": "category_id",
+    "user_id": "user_id",
+    "notification_id": "notification_id",
+    "attachment_id": "attachment_id",
 }
 
 
@@ -434,12 +437,19 @@ _MEMBER_FILTER_KWARGS = {
 def list_members(community_slug: str, limit: int = 25, raw: bool = False,
                  lifecycle: str = "", sort: str = "last_active",
                  filters: str = "", tiers: str = "",
-                 course_ids: str = "", offset: int = 0) -> list[dict]:
+                 course_ids: str = "", offset: int = 0,
+                 levels: str = "") -> list[dict]:
     """List members of a Skool community: name, role, points, level, last-active, and more.
 
     community_slug is the part after skool.com/ in the URL. Default order is
     last-active, most recent first. raw=True returns Skool's unmodified JSON
     (large, at most 30 per call).
+
+    Each record has member_id (what get_member_course_progress and
+    get_member_invoices take). As an admin you also get the payment side:
+    tier, pays, payment_failed (the last charge did not go through),
+    cancelling, paid_until, lifetime_value. "Whose payment failed?" = the
+    records with payment_failed true.
 
     One call returns at most 200 members. Check the LAST list entry, it can be a
     note instead of a member:
@@ -460,6 +470,7 @@ def list_members(community_slug: str, limit: int = 25, raw: bool = False,
       calls, merged by you.
     - tiers: comma-separated tier names (e.g. standard,premium,vip), OR.
     - course_ids: comma-separated course ids (from get_classroom), AND.
+    - levels: comma-separated levels 1-9 (e.g. 1,2), OR.
     """
     kwargs: dict = {}
     for name in _csv_arg(filters):
@@ -473,9 +484,11 @@ def list_members(community_slug: str, limit: int = 25, raw: bool = False,
     offset = _offset(offset)
     users = _get_client().members(
         community_slug, limit=offset + effective, lifecycle=lifecycle, sort=sort,
-        tiers=_csv_arg(tiers), course_ids=_csv_arg(course_ids), **kwargs)
+        tiers=_csv_arg(tiers), course_ids=_csv_arg(course_ids),
+        levels=_csv_arg(levels), **kwargs)
     batch = list(users)[offset:]
-    out = _safe_raw(batch) if raw else [_jsonable(normalize.member(u)) for u in batch]
+    out = _safe_raw(batch) if raw else [
+        _jsonable({**normalize.member(u), **normalize.member_billing(u)}) for u in batch]
     # The role cap can end the walk at 30, and a marker claiming 200 next to
     # 30 rows is exactly the dishonesty this marker exists to prevent.
     marker = _batch_marker(capped, len(batch), offset,
@@ -520,6 +533,45 @@ def list_members(community_slug: str, limit: int = 25, raw: bool = False,
             )
         out.append(marker)
     return out
+
+
+@mcp.tool()
+def get_member_course_progress(community_slug: str, member_id: str) -> dict:
+    """How far ONE member is in each course of your community (admin only).
+
+    member_id is the member_id of a list_members record (not skool_id). Per
+    course: title, has_access, lessons, completed (lessons the member ticked
+    off) and percent. Skool answers 401/403 when you are not an admin there.
+    """
+    client = _get_client()
+    data = client.member_course_progress(client.group_id_for(community_slug), member_id)
+    courses = [normalize.course_progress(c) for c in (data or {}).get("courses") or []]
+    return {"member_id": member_id, "count": len(courses), "courses": courses}
+
+
+@mcp.tool()
+def get_member_invoices(community_slug: str, member_id: str, invoice_id: str = "",
+                        limit: int = 10, offset: int = 0, product_type: str = "") -> dict:
+    """One member's invoices and payment attempts in your community (admin only).
+
+    member_id is the member_id of a list_members record. Without invoice_id:
+    the member's invoices, newest first (number, dates, status such as paid /
+    open / uncollectible, amount, tax, currency, attempts, refunded,
+    disputed). With invoice_id: that one invoice in full, with
+    automatic_attempts, manual_attempts, decline_code and fees. Amounts are
+    in the currency's main unit (7.0 = $7). product_type: empty, membership
+    or course. Card data and emails are never returned.
+    """
+    client = _get_client()
+    if invoice_id:
+        gid = client.group_id_for(community_slug)
+        return {"member_id": member_id,
+                "invoice": _jsonable(normalize.invoice(client.member_invoice(gid, invoice_id) or {}))}
+    data = client.member_invoices(member_id, product_type=product_type,
+                                  offset=_offset(offset), limit=limit) or {}
+    rows = [_jsonable(normalize.invoice(i)) for i in data.get("invoices") or []]
+    return {"member_id": member_id, "count": len(rows),
+            "has_more": bool(data.get("has_more")), "invoices": rows}
 
 
 @mcp.tool()
@@ -801,6 +853,10 @@ def get_community_about(community_slug: str, raw: bool = False) -> dict:
         "privacy": md.get("privacy"),  # NOT a visibility flag — public and private groups both return 1, and one group flipped 1->0 within hours (2026-08-16)
         "owner": owner.get("name") if isinstance(owner, dict) else owner,
         "created_by": md.get("createdBy"),
+        "images": {"icon": md.get("logoUrl") or "", "favicon": md.get("faviconUrl") or "",
+                   "cover": md.get("logoBigUrl") or "",
+                   "cover_small": md.get("coverSmallUrl") or ""},
+        "media": normalize.about_media(md.get("lpAttachmentsData")),
     }
 
 
@@ -828,16 +884,20 @@ def get_community_levels(community_slug: str) -> Any:
 
 
 @mcp.tool()
-def get_discovery(page: int = 1) -> dict:
-    """Get one page (~30) of Skool's global discovery board — ranked communities across all categories.
+def get_discovery(page: int = 1, query: str = "") -> dict:
+    """Get one page (~30) of Skool's discovery board, or search it like the discovery page does.
 
-    Returns rank, slug, name, price, members and category-tags per community,
-    plus the list of categories. Skool ranks the top 1000 (page 1–34). Query
-    filters other than page are ignored by Skool, so pull pages and filter
+    Without query: the global ranking, top 1000 (page 1-34). Returns rank,
+    slug, name, price, members and category-tags per community, plus the list
+    of categories. Other filters are not available, so pull pages and filter
     locally. For YOUR own community's true standing (also beyond the top
     1000) use get_discovery_rank.
+
+    query: search words ("chess"), the search box on skool.com/discovery.
+    `rank` is then the position in that search and `total_ranked` the number
+    of hits; page works the same.
     """
-    pp = _get_client().discovery(page)
+    pp = _get_client().discovery(page, query=query)
     cats = [{"slug": c.get("slug"), "name": c.get("name")} for c in (pp.get("categories") or [])]
     groups = []
     for row in pp.get("groups") or []:
@@ -987,15 +1047,29 @@ def get_revenue_leaderboard(category: str = "", limit: int = 100) -> dict:
     "tech", or its id) gives that category's top 50. Nothing beyond that
     exists. Each row: global and category rank, community (slug + name),
     owner with revenue badge (🍀 $3k … 🐐 $1m), mrr_usd and mrr_growth_usd
-    (monthly, whole dollars), traffic. Needs an account that owns a
-    community (Skoolers is gated).
+    (monthly, whole dollars), traffic. `me` is your own community's standing
+    (global_rank, category_rank, mrr_usd), when Skool sends one. Needs an
+    account that is a member of Skoolers; without it you get status
+    "not available" and the reason, no rows.
     """
     from .client import _plain
+    from .http import SkoolHTTPError
 
     client = _get_client()
     category_id, name = "", ""
+    try:
+        first = client.revenue_leaderboard()
+    except SkoolHTTPError as e:
+        if e.status != 307:
+            raise
+        return {"status": "not available",
+                "reason": "Skool sent this account to the Skoolers About page instead "
+                          "of the leaderboard: it is not a member of Skoolers "
+                          "(skool.com/skoolers). Join there first. Nothing is wrong "
+                          "with your login.",
+                "rows": []}
     if category:
-        cats = client.revenue_leaderboard().get("categories") or []
+        cats = first.get("categories") or []
         want = _plain(category)
         hit = next((c for c in cats if category == c.get("id")
                     or want == _plain(c.get("name", ""))), None)
@@ -1003,11 +1077,15 @@ def get_revenue_leaderboard(category: str = "", limit: int = 100) -> dict:
             raise ValueError(f"no category '{category}'; there are: "
                              + ", ".join(c.get("name", "") for c in cats))
         category_id, name = hit["id"], hit.get("name", "")
-    pp = client.revenue_leaderboard(category_id=category_id)
+    pp = client.revenue_leaderboard(category_id=category_id) if category_id else first
     rows = pp.get("rows") or []
     limit = max(1, min(int(limit), 100))
+    mine = pp.get("authStatus") or {}
+    me = {"global_rank": mine.get("rank"), "category_rank": mine.get("categoryRank"),
+          "mrr_usd": round((mine.get("mrr") or 0) / 100)} if mine else None
     return {
         "category": name or "all categories",
+        "me": me,
         "available": len(rows),
         "count": min(limit, len(rows)),
         "categories": [c.get("name", "") for c in pp.get("categories") or []],
@@ -1125,11 +1203,20 @@ def list_chat_channels(offset: int = 0, limit: int = 30, unread_only: bool = Fal
     """List your Skool DM/chat channels (ids, participants, last message). Channel ids are what send_dm needs.
 
     unread_only=true lists only channels with unread messages (an empty `channels` list when there are none).
+
+    Each channel carries `read_receipt`: `last_message_from` ("me" | "them"),
+    `read_by_recipient` (true/false when your message is the last one, null
+    when they wrote last) and `read_at_latest` (the channel's last change once
+    read — the read moment or later; "" when unknown).
     """
     # Channel objects embed the other participant's full metadata (and, on your
     # own entries, afl/payout secrets) — scrub before returning.
-    return _safe_raw(_get_client().chat_channels(offset=offset, limit=limit,
-                                                 unread_only=unread_only))
+    data = _get_client().chat_channels(offset=offset, limit=limit, unread_only=unread_only)
+    receipts = [normalize.chat_read_receipt(ch) for ch in data.get("channels") or []]
+    out = _safe_raw(data)
+    for ch, receipt in zip(out.get("channels") or [], receipts):
+        ch["read_receipt"] = receipt
+    return out
 
 
 @mcp.tool()
@@ -1177,6 +1264,34 @@ def get_notifications(limit: int = 30, category: str = "", community_slug: str =
         "cursor": data.get("cursor") or "",
         "notifications": items,
     }
+
+
+@mcp.tool()
+def get_notification_settings() -> dict:
+    """Get the logged-in account's notification switches (chat e-mails, new follower, likes).
+
+    Returns `settings` as {key: "on" | "off"} for chat-emails, new-follower and
+    global-likes. Change one with set_notification_setting. The switches per
+    community are not covered.
+    """
+    data = _get_client().notification_settings()
+    rows = data.get("prefs") if isinstance(data, dict) else data
+    if isinstance(rows, list):
+        return {"settings": {r.get("key"): r.get("value") for r in rows if isinstance(r, dict)}}
+    return {"settings": _safe_raw(rows if rows is not None else data)}
+
+
+@mcp.tool()
+def get_sidebar_links(community_slug: str) -> dict:
+    """Get a community's sidebar links (the "Links" box next to the feed) in order.
+
+    Each link has its `position` (counted from 1), `label` and `url`. The
+    position is what update_sidebar_link and delete_sidebar_link take, and it
+    shifts when a link before it is deleted.
+    """
+    links = _get_client().sidebar_links(community_slug)
+    return {"links": [{"position": i, "label": l.get("label", ""), "url": l.get("url", "")}
+                      for i, l in enumerate(links, 1) if isinstance(l, dict)]}
 
 
 @mcp.tool()
@@ -2104,11 +2219,11 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         "The current setting is not read first, so the draft cannot show it."
     )
     _NV_MOVE_TO_FOLDER = (
-        "Not verified, not run: where the page lands among the new folder's pages (the "
-        "call sets the parent only; `move_course_item` reorders afterwards); whether "
-        "Skool refuses a parent that is not a folder, or one of another course (catknows "
-        "does not check it, the ids are not read back); what Skool answers. The web "
-        "client moves pages into folders, and never a folder into a folder."
+        "Run live on 2026-12-19: a page moves into a folder of its course, and Skool "
+        "refuses a folder as course_id (HTTP 400, a folder cannot go into a folder). "
+        "Not verified: where the page lands among the new folder's pages (the call "
+        "sets the parent only; `move_course_item` reorders afterwards), and a parent "
+        "in another course."
     )
     _NV_SHARE_KEY = (
         "Not verified, not run: what Skool answers besides `code`, and whether a second "
@@ -2883,6 +2998,481 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         return {"status": "all_chats_marked_read", "answer": _safe_raw(answer)}
 
 
+    # -- the write gaps closed on 2026-12-19 (docs/API.md §5.14) -----------------
+    # First contact by DM, notification marks and switches, the unread mark of a
+    # chat, community pictures, About media, the own profile, duplicating in the
+    # classroom, category order and sidebar links. All were run live against a
+    # test community on 2026-12-19 unless the tool's `not_verified` says otherwise.
+
+    _NV_START_DM = (
+        "Not verified: a FIRST contact. Run live only against a chat that already "
+        "existed (Skool then returns that chat and creates nothing). Writing to "
+        "somebody for the first time is the riskiest thing an account can do on "
+        "Skool: it limits new conversations per day (HTTP 429), and accounts that "
+        "open many get flagged. A few per day at most, each one approved by the user."
+    )
+    _NV_MARK_ALL_NOTIFICATIONS = (
+        "Not verified, never run by catknows: the call is read from Skool's page code "
+        "(the bell's \"Mark all as read\"). It CANNOT be taken back: there is no call "
+        "that marks them unread again in one go, and which ones were unread is lost."
+    )
+    _NV_PROFILE = (
+        "Not verified: every field except bio (bio was run live; location, the links "
+        "and myers_briggs are read from Skool's page code and go out the same way). "
+        "The profile is public on every community of the account."
+    )
+    _NV_ABOUT_MOVE = (
+        "Not verified: move=1 (one place back) is read from Skool's page code; "
+        "move=-1 was run live."
+    )
+
+    @mcp.tool()
+    def start_dm(community_slug: str, user_id: str, content: str,
+                 confirm: bool = False) -> dict:
+        """Send a REAL direct message to a member you may have NO chat with yet (opens the chat first).
+
+        user_id is the member's `id` from list_members or search_members; the
+        community is one you share with them. If a chat exists, the message goes
+        there and `new_conversation` is false; send_dm does the same with a
+        channel_id. FIRST CONTACT IS THE RISKIEST ACTION ON SKOOL: only a few per
+        day, never in bulk. If Skool's limit for new conversations is reached the
+        tool says so: stop for today, do not retry.
+
+        Draft-first: confirm=false sends nothing and opens nothing. Call again with
+        confirm=true only after the user approved this message for this person.
+        """
+        _skool().chat_request_path(user_id, "g")  # a bad id up front
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("content is required: the message text.")
+        if not confirm:
+            return _draft("DRAFT — nothing was sent", "would_send", {
+                "community": community_slug, "user_id": user_id, "content": content,
+                "does": ("open the chat with this member if there is none yet, then send "
+                         "the message"),
+            }, not_verified=_NV_START_DM)
+        from .http import SkoolHTTPError
+
+        client = _get_client()
+        gid = client.group_id_for(community_slug, for_write=True)
+        try:
+            opened = client.open_chat(user_id, gid)
+        except SkoolHTTPError as e:
+            if e.status == 429:
+                raise SkoolHTTPError(
+                    "Skool's limit for new conversations is reached (HTTP 429). Nothing "
+                    "was sent. Do not try again today, with this member or any other.",
+                    429) from e
+            raise
+        channel_id = ((opened or {}).get("channel") or {}).get("id") or ""
+        if not channel_id:
+            raise SkoolHTTPError("Skool opened no chat (no channel id in its answer); "
+                                 "nothing was sent.")
+        sent = client.send_dm(channel_id, content)
+        return {"status": "sent", "channel_id": channel_id,
+                "new_conversation": bool((opened or {}).get("created")),
+                "message": _safe_raw(sent)}
+
+    @mcp.tool()
+    def mark_chat_unread(channel_id: str, confirm: bool = False) -> dict:
+        """Mark ONE chat (DM channel) as unread for the logged-in account, to come back to it later.
+
+        channel_id comes from list_chat_channels. The counterpart of
+        mark_chat_read, which takes the mark away again. The other person sees
+        nothing of it.
+
+        Draft-first: confirm=false sends nothing. Call again with confirm=true once
+        the user approved.
+        """
+        _skool().chat_read_path(channel_id)  # a bad id up front
+        if not confirm:
+            return _draft("DRAFT — nothing was marked as unread", "would_mark_unread",
+                          {"channel_id": channel_id, "does": "mark this chat as unread"},
+                          prose=False)
+        answer = _get_client().mark_chat_unread(channel_id)
+        return {"status": "marked_unread", "channel_id": channel_id,
+                "answer": _safe_raw(answer)}
+
+    @mcp.tool()
+    def mark_notification_read(notification_id: str, read: bool = True,
+                               confirm: bool = False) -> dict:
+        """Mark ONE notification as read, or as unread again with read=false.
+
+        notification_id is the `id` of a get_notifications row. The notification
+        must be among the newest 150 of the account.
+
+        Draft-first: confirm=false sends nothing. Call again with confirm=true once
+        the user approved.
+        """
+        from .client import _id_segment
+
+        _id_segment(notification_id, "notification_id")
+        _skool().check_flag(read, "read")
+        if not confirm:
+            return _draft(
+                "DRAFT — nothing was marked", "would_mark",
+                {"notification_id": notification_id,
+                 "does": f"mark this notification as {'read' if read else 'unread'}"},
+                prose=False)
+        client = _get_client()
+        msg = client.find_notification(notification_id)
+        if not msg:
+            raise ValueError("No notification with that id among the newest 150 of this "
+                             "account; nothing was marked.")
+        answer = client.mark_notification(notification_id, msg.get("created_at"), read=read)
+        return {"status": "marked_read" if read else "marked_unread",
+                "notification_id": notification_id, "answer": _safe_raw(answer)}
+
+    @mcp.tool()
+    def mark_all_notifications_read(community_slug: str = "", category: str = "",
+                                    confirm: bool = False) -> dict:
+        """Mark ALL notifications as read at once: of the whole account, or of one community. NOT reversible.
+
+        Without community_slug it is every notification of the account. category
+        narrows it (mentions, comments, following, requests, new_posts,
+        recordings). For a single one use mark_notification_read.
+
+        Draft-first: confirm=false sends nothing. Before confirm=true tell the
+        user in plain words that this cannot be undone.
+        """
+        if category and category not in _skool().NOTIFICATION_CATEGORIES:
+            raise ValueError("category must be one of "
+                             f"{', '.join(_skool().NOTIFICATION_CATEGORIES)}")
+        if not confirm:
+            scope = (f"all notifications of the community {community_slug}" if community_slug
+                     else "ALL notifications of the logged-in Skool account")
+            return _draft(
+                "DRAFT — nothing was marked as read", "would_mark_all_read",
+                {"scope": scope + (f", category {category}" if category else ""),
+                 "does": "mark every one of them as read. THIS CANNOT BE UNDONE."},
+                prose=False, not_verified=_NV_MARK_ALL_NOTIFICATIONS)
+        answer = _get_client().mark_all_notifications_read(
+            community_slug=community_slug, category=category)
+        return {"status": "all_notifications_marked_read", "answer": _safe_raw(answer)}
+
+    @mcp.tool()
+    def set_notification_setting(key: str, enabled: bool, confirm: bool = False) -> dict:
+        """Switch one notification setting of the logged-in account on or off.
+
+        key is chat-emails, new-follower or global-likes (current values:
+        get_notification_settings). It applies to the whole account.
+
+        Draft-first: confirm=false changes nothing. Call again with confirm=true
+        once the user approved.
+        """
+        if key not in _skool().NOTIFICATION_SETTINGS:
+            raise ValueError(f"key must be one of {', '.join(_skool().NOTIFICATION_SETTINGS)}")
+        _skool().check_flag(enabled, "enabled")
+        if not confirm:
+            return _draft("DRAFT — nothing was changed", "would_set",
+                          {"key": key, "value": "on" if enabled else "off"}, prose=False)
+        answer = _get_client().set_notification_setting(key, enabled)
+        return {"status": "set", "key": key, "value": "on" if enabled else "off",
+                "answer": _safe_raw(answer)}
+
+    def _picture_source(value: str, name: str) -> dict:
+        """A picture argument as the draft shows it: an address, or a local file."""
+        if value.startswith("https://"):
+            return {"address": value}
+        if value.lower().startswith("http://"):
+            raise ValueError(f"{name}: a picture address must start with https://")
+        return _attachment_preview(value)[0]
+
+    @mcp.tool()
+    def set_community_images(community_slug: str, icon: str = "", cover: str = "",
+                             favicon: str = "", cover_small: str = "",
+                             confirm: bool = False) -> dict:
+        """Replace a community's icon (the small square logo) and/or its cover picture. Admins only.
+
+        icon and cover are each a LOCAL FILE PATH of a picture (uploaded on
+        confirm), or a picture address (https://...) to put an earlier picture
+        back. favicon and cover_small take addresses only and are for putting
+        back exactly: pass the four values of `previous`. Left out, they follow
+        icon and cover. Removing a picture is not built.
+
+        Draft-first: confirm=false changes nothing and shows the CURRENT four
+        addresses as `current`: keep them, they are the only way back. The real
+        call returns them again as `previous`.
+        """
+        if not icon and not cover:
+            raise ValueError("Nothing to set: give icon, cover or both.")
+        for name, value in (("favicon", favicon), ("cover_small", cover_small)):
+            if value and not value.startswith("https://"):
+                raise ValueError(f"{name} takes a picture address (https://...) only.")
+        if (favicon and not icon) or (cover_small and not cover):
+            raise ValueError("favicon goes with icon, cover_small with cover.")
+        shown = {name: _picture_source(value, name)
+                 for name, value in (("icon", icon), ("cover", cover)) if value}
+        client = _get_client()
+        current = client.community_images(community_slug)
+        if not confirm:
+            return _draft("DRAFT — nothing was changed", "would_set",
+                          {"community": community_slug, **shown,
+                           **({"favicon": favicon} if favicon else {}),
+                           **({"cover_small": cover_small} if cover_small else {}),
+                           "current": current}, prose=False)
+        client.group_id_for(community_slug, for_write=True)  # archived: stop before uploading
+        addresses = {"favicon": favicon, "cover_small": cover_small}
+        for name, value in (("icon", icon), ("cover", cover)):
+            if not value:
+                continue
+            if value.startswith("https://"):
+                addresses[name] = value
+                continue
+            urls = client.file_urls(client.upload_file(community_slug, value))
+            addresses[name] = urls["original"]
+            if name == "cover" and not cover_small:
+                addresses["cover_small"] = urls["medium"]
+        sent = client.set_community_images(
+            community_slug, icon=addresses.get("icon", ""), favicon=addresses["favicon"],
+            cover=addresses.get("cover", ""), cover_small=addresses["cover_small"])
+        return {"status": "updated", "previous": current, "sent": sent}
+
+    @mcp.tool()
+    def add_about_media(community_slug: str, image: str, confirm: bool = False) -> dict:
+        """Add a picture to the community's public About page (appended at the end). Admins only.
+
+        image is ONE local file path of a picture, uploaded on confirm. Videos
+        are not built. The pictures on the page and their ids: `media` of
+        get_community_about. Reorder with move_about_media.
+
+        Draft-first: confirm=false uploads and changes nothing. Call again with
+        confirm=true once the user approved the picture.
+        """
+        paths = _csv_arg(image)
+        if len(paths) != 1:
+            raise ValueError("image must be exactly one local file path.")
+        preview = _attachment_preview(image)[0]
+        if not confirm:
+            return _draft("DRAFT — nothing was added", "would_add",
+                          {"community": community_slug, "image": preview}, prose=False)
+        client = _get_client()
+        client.group_id_for(community_slug, for_write=True)  # archived: stop before uploading
+        file_obj = client.upload_file(community_slug, paths[0])
+        answer = client.add_about_image(community_slug, file_obj["id"],
+                                        client.file_urls(file_obj))
+        return {"status": "added", "file_id": file_obj["id"], "answer": _safe_raw(answer)}
+
+    @mcp.tool()
+    def move_about_media(community_slug: str, attachment_id: str, move: int = -1,
+                         confirm: bool = False) -> dict:
+        """Move one picture or video of the About page one place: move=-1 forward, move=1 back.
+
+        attachment_id is the `attachment_id` in `media` of get_community_about.
+        One place per call.
+
+        Draft-first: confirm=false changes nothing. Call again with confirm=true
+        once the user approved.
+        """
+        from .client import _id_segment
+
+        _id_segment(attachment_id, "attachment_id")
+        if isinstance(move, bool) or move not in _skool().ABOUT_MEDIA_MOVES:
+            raise ValueError("move must be -1 (one place forward) or 1 (one place back).")
+        if not confirm:
+            return _draft(
+                "DRAFT — nothing was moved", "would_move",
+                {"community": community_slug, "attachment_id": attachment_id,
+                 "does": "move it one place " + ("forward" if move < 0 else "back")},
+                prose=False, not_verified=_NV_ABOUT_MOVE if move > 0 else "")
+        answer = _get_client().move_about_media(community_slug, attachment_id, move)
+        return {"status": "moved", "attachment_id": attachment_id, "move": move,
+                "answer": _safe_raw(answer)}
+
+    @mcp.tool()
+    def remove_about_media(community_slug: str, attachment_id: str,
+                           confirm: bool = False) -> dict:
+        """Remove one picture or video from the community's About page. Admins only.
+
+        attachment_id is the `attachment_id` in `media` of get_community_about;
+        note its address first if the user may want it back (the file itself may
+        be gone afterwards).
+
+        Draft-first: confirm=false changes nothing. Call again with confirm=true
+        once the user approved.
+        """
+        from .client import _id_segment
+
+        _id_segment(attachment_id, "attachment_id")
+        if not confirm:
+            return _draft("DRAFT — nothing was removed", "would_remove",
+                          {"community": community_slug, "attachment_id": attachment_id},
+                          prose=False)
+        answer = _get_client().remove_about_media(community_slug, attachment_id)
+        return {"status": "removed", "attachment_id": attachment_id,
+                "answer": _safe_raw(answer)}
+
+    def _own_profile_fields(client) -> dict:
+        """The editable fields of the own profile as they are now ("" = empty)."""
+        user = client.own_profile() or {}
+        user = user.get("user") if isinstance(user.get("user"), dict) else user
+        md = user.get("metadata") or {}
+        def camel(key: str) -> str:
+            head, *rest = key.split("_")
+            return head + "".join(part.title() for part in rest)
+
+        return {k: md.get(k) or md.get(camel(k)) or "" for k in _skool().PROFILE_FIELDS}
+
+    @mcp.tool()
+    def update_my_profile(bio: str = "", location: str = "", website: str = "",
+                          instagram: str = "", facebook: str = "", linkedin: str = "",
+                          twitter: str = "", youtube: str = "", tiktok: str = "",
+                          myers_briggs: str = "", confirm: bool = False) -> dict:
+        """Change the logged-in user's OWN public profile: bio, location, links. Never anyone else's.
+
+        Give only what should change; an empty argument leaves that field alone
+        (emptying a field is not built). bio has at most 150 characters; the
+        links are full addresses (https://...). Name, e-mail, password, picture
+        and payment are not changed by any catknows tool.
+
+        Draft-first: confirm=false changes nothing. Call again with confirm=true
+        once the user approved the text. The real call returns the old values as
+        `previous`, so it can be put back.
+        """
+        given = {"bio": bio, "location": location, "link_website": website,
+                 "link_instagram": instagram, "link_facebook": facebook,
+                 "link_linkedin": linkedin, "link_twitter": twitter,
+                 "link_youtube": youtube, "link_tiktok": tiktok,
+                 "myers_briggs": myers_briggs}
+        fields = _skool().check_profile_fields({k: v for k, v in given.items() if v})
+        if not confirm:
+            return _draft("DRAFT — nothing was changed", "would_update", fields,
+                          not_verified=_NV_PROFILE)
+        client = _get_client()
+        previous = _own_profile_fields(client)
+        answer = client.update_own_profile(fields)
+        return {"status": "updated", "changed": sorted(fields),
+                "previous": {k: previous.get(k, "") for k in fields},
+                "answer": _safe_raw(answer)}
+
+    @mcp.tool()
+    def duplicate_course_item(item_id: str, confirm: bool = False) -> dict:
+        """Duplicate a classroom page or folder (ids via get_course_tree). The copy is a draft named "(Copy) ...".
+
+        The copy lands next to the original; a folder's copy takes its pages
+        along. Move it with move_course_to_folder / move_course_item, rename and
+        publish it with update_course_item. Do not pass a whole course's id: a
+        course copy can only be deleted on skool.com with an e-mail confirmation.
+
+        Draft-first: confirm=false sends nothing. Call again with confirm=true once
+        the user approved.
+        """
+        _skool().course_action_path(item_id, "duplicate")  # a bad id up front
+        if not confirm:
+            return _draft("DRAFT — nothing was duplicated", "would_duplicate",
+                          {"item_id": item_id,
+                           "does": "create a draft copy of this page or folder next to it"},
+                          prose=False)
+        answer = _get_client().duplicate_course_item(item_id)
+        return {"status": "duplicated", "item_id": item_id,
+                "next_step": "get_course_tree shows the copy and its id.",
+                "answer": _safe_raw(answer)}
+
+    @mcp.tool()
+    def move_category(community_slug: str, category_id: str, position: int,
+                      confirm: bool = False) -> dict:
+        """Move a post category to another place in the community's category list. Admins only.
+
+        category_id is the `category_id` of a list_posts row; position is the new
+        place, counted from 1. The other categories shift. Skool moves one place per
+        request, so a move over several places takes that many requests (about 15
+        seconds each).
+
+        Draft-first: confirm=false changes nothing (it reads the current place).
+        Call again with confirm=true once the user approved.
+        """
+        _skool().category_path(category_id)  # a bad id up front
+        if isinstance(position, bool) or not isinstance(position, int) or position < 1:
+            raise ValueError("position must be the new place in the list, counted from 1.")
+        client = _get_client()
+        old, count = client.category_place(community_slug, category_id)
+        if position > count:
+            raise ValueError(f"position must be 1..{count}: the community has {count} categories.")
+        if position == old:
+            raise ValueError(f"The category already is at place {old}: nothing to move.")
+        if not confirm:
+            return _draft("DRAFT — nothing was moved", "would_move",
+                          {"community": community_slug, "category_id": category_id,
+                           "from_place": old, "to_place": position, "of": count,
+                           "requests": abs(position - old)},
+                          prose=False)
+        answer = client.move_category(community_slug, old, position)
+        return {"status": "moved", "category_id": category_id, "from_place": old,
+                "to_place": position, "answer": _safe_raw(answer)}
+
+    @mcp.tool()
+    def create_sidebar_link(community_slug: str, url: str, label: str,
+                            confirm: bool = False) -> dict:
+        """Add a link to the community's sidebar (the "Links" box), at the end. Admins only.
+
+        url is a full address (https://...), label the text members see.
+
+        Draft-first: confirm=false changes nothing. Call again with confirm=true
+        once the user approved the address and the label.
+        """
+        _skool().check_sidebar_link(url, label)
+        if not confirm:
+            return _draft("DRAFT — nothing was added", "would_add",
+                          {"community": community_slug, "url": url, "label": label},
+                          prose=False)
+        answer = _get_client().create_sidebar_link(community_slug, url, label)
+        return {"status": "added", "answer": _safe_raw(answer)}
+
+    def _link_at(community_slug: str, position: int) -> dict:
+        """The sidebar link at `position` as it is now, or a refusal that names how many there are."""
+        _skool().check_link_position(position)
+        links = _get_client().sidebar_links(community_slug)
+        if position > len(links):
+            raise ValueError(f"position must be 1..{len(links)}: the community has "
+                             f"{len(links)} sidebar links.")
+        link = links[position - 1] or {}
+        return {"label": link.get("label") or "", "url": link.get("url") or ""}
+
+    @mcp.tool()
+    def update_sidebar_link(community_slug: str, position: int, url: str, label: str,
+                            confirm: bool = False) -> dict:
+        """Replace one sidebar link of a community: both its address and its label. Admins only.
+
+        position is the link's place from get_sidebar_links (counted from 1).
+        Read the links first: url and label are both sent, so pass the old value
+        for the one that stays.
+
+        Draft-first: confirm=false changes nothing (it reads the link that is
+        there now and shows it as `current`). Call again with confirm=true once
+        the user approved. The real call returns the old link as `previous`.
+        """
+        _skool().check_sidebar_link(url, label)
+        current = _link_at(community_slug, position)
+        if not confirm:
+            return _draft("DRAFT — nothing was changed", "would_update",
+                          {"community": community_slug, "position": position,
+                           "url": url, "label": label, "current": current}, prose=False)
+        answer = _get_client().update_sidebar_link(community_slug, position, url, label)
+        return {"status": "updated", "position": position, "previous": current,
+                "answer": _safe_raw(answer)}
+
+    @mcp.tool()
+    def delete_sidebar_link(community_slug: str, position: int,
+                            confirm: bool = False) -> dict:
+        """Delete one sidebar link of a community. Admins only.
+
+        position is the link's place from get_sidebar_links (counted from 1).
+        Read the links right before: the places shift with every delete, so
+        never delete two in a row from one reading.
+
+        Draft-first: confirm=false changes nothing and returns the link's label
+        and address, so the user sees WHICH link would go. Call again with
+        confirm=true once they approved. The real call returns it as `deleted`.
+        """
+        link = _link_at(community_slug, position)
+        if not confirm:
+            return _draft("DRAFT — nothing was deleted", "would_delete",
+                          {"community": community_slug, "position": position, **link},
+                          prose=False)
+        answer = _get_client().delete_sidebar_link(community_slug, position)
+        return {"status": "deleted", "position": position, "deleted": link,
+                "answer": _safe_raw(answer)}
+
+
 # -- tool annotations ----------------------------------------------------------
 # Clients (and the Anthropic connector directory) read these hints to decide
 # what needs a confirmation prompt. Everything here talks to Skool, so all tools
@@ -2893,6 +3483,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 # someone lists it here on purpose. Failing closed beats a forgotten annotation.
 
 _READ_ONLY = {
+    "get_member_course_progress", "get_member_invoices",
+    "get_notification_settings", "get_sidebar_links",
     "list_members", "list_posts", "get_post_comments", "get_post_likes",
     "get_member_profile", "get_follows", "get_community_about", "get_discovery",
     "get_discovery_rank", "get_admin_metrics", "get_calendar", "get_classroom",
@@ -2912,6 +3504,10 @@ _DESTRUCTIVE = {
     "update_about_description", "set_post_comments", "pin_comment", "follow_post",
     "mark_chat_read", "mark_all_chats_read",
     "set_course_drip", "move_course_to_folder", "create_course_share_key", "import_course",
+    "start_dm", "mark_chat_unread", "mark_notification_read", "mark_all_notifications_read",
+    "set_notification_setting", "set_community_images", "add_about_media",
+    "move_about_media", "remove_about_media", "update_my_profile", "duplicate_course_item",
+    "move_category", "create_sidebar_link", "update_sidebar_link", "delete_sidebar_link",
 }
 
 # Titles shown in the client's own tool list (Claude's Actions panel, for one).

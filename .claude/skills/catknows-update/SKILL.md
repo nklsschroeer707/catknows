@@ -85,7 +85,7 @@ Also run the pure-stdlib self-check (no network, fast):
 ```bash
 <python> -m catknows.normalize
 ```
-Expect a version line, a tool count (**31 tools**, or **64 tools** with
+Expect a version line, a tool count (**35 tools**, or **83 tools** with
 `CATKNOWS_ALLOW_WRITE=1`), and `normalize self-check OK`. Any traceback → report it
 verbatim and stop; the update left something broken.
 

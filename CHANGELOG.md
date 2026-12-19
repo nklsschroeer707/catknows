@@ -9,6 +9,64 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
+## 2026-12-19
+
+### Added
+- **See whether your DM was read.** `list_chat_channels` now adds
+  `read_receipt` to every chat: `read_by_recipient` (yes/no when your message
+  is the last one) and `read_at_latest` (the read moment or later; Skool has
+  no exact read time). Checked live on 2026-12-19 with two own accounts.
+- **See how far a member is in your courses.** `get_member_course_progress`
+  lists, for one member, every course with access, lessons and lessons done.
+  Admins only. Run live on 2026-12-19.
+- **See a member's invoices and payment attempts.** `get_member_invoices`
+  lists one member's invoices (status, amount, attempts, dates), and one
+  invoice in full with its attempts, decline code and fees. Card data and
+  e-mails are never returned. Admins only. Run live on 2026-12-19.
+- **`list_members` shows who pays and filters by level.** `levels="1,2"` is
+  Skool's level filter. For admins each member row now says `tier`, `pays`,
+  `payment_failed`, `cancelling`, `free_trial`, `paid_until` and
+  `lifetime_value`, and every row carries the `member_id` the two tools above
+  take.
+- **`get_discovery` can search.** `query="chess"` is the search box of
+  skool.com/discovery. The filter menu next to it is not built: Skool refused
+  our requests for it.
+- **`get_revenue_leaderboard` shows your own standing** as `me` (global rank,
+  category rank, monthly revenue), and says "not available" with the reason
+  instead of failing when Skool does not let the account in.
+- **Write a first message to a member.** `start_dm` opens the chat with one
+  member and sends the message. A first message to a stranger is the riskiest
+  thing an account can do on Skool, so keep it to a few per day. When Skool's
+  limit for new conversations is reached the tool says so and sends nothing.
+  **Honest note: we ran it only against a chat that already existed. A real
+  first contact and the limit are untested.**
+- **Notifications:** `mark_notification_read` marks one as read or unread,
+  `get_notification_settings` and `set_notification_setting` read and flip the
+  three account-wide switches. `mark_all_notifications_read` marks everything
+  read; it **cannot be undone and was never run by us**, the draft says so.
+- **`mark_chat_unread`** marks one chat as unread.
+- **Community pictures:** `set_community_images` sets the icon and the cover
+  from a local file. The draft and the result carry the old addresses, the
+  only way back. `get_community_about` now returns them as `images`.
+- **About page media:** `add_about_media` (one picture), `move_about_media`,
+  `remove_about_media`; `get_community_about` lists the strip as `media`.
+  Videos are not built.
+- **Your own profile:** `update_my_profile` changes bio, location and links.
+  Only `bio` was run live. Name, e-mail, password and payment stay out of
+  reach.
+- **Classroom:** `duplicate_course_item` copies a page or a folder with its
+  pages (the copy is a draft named "(Copy) …"). `move_course_to_folder` is now
+  confirmed live.
+- **Categories and sidebar links:** `move_category` puts a category at another
+  place, `get_sidebar_links`, `create_sidebar_link`, `update_sidebar_link` and
+  `delete_sidebar_link` manage the sidebar's links.
+
+### Fixed
+- **`list_members` with `raw=true` no longer returns billing e-mails.** For
+  admins Skool puts a member's billing e-mail and Stripe subscription id into
+  the member list. Both are now removed from every output, like the other
+  secrets, and a test keeps the group's API keys out as well.
+
 ## 2026-12-12
 
 ### Added

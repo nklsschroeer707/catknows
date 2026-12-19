@@ -140,9 +140,24 @@ _MEMBER_LIFECYCLES = ("active", "cancelling", "churned", "banned")
 _MEMBER_FLAGS = ("admin", "online", "trials", "monthly", "annual", "oneTime", "free")
 
 
+# What a member's invoice list can be asked for (docs/API.md §6.5b).
+INVOICE_PRODUCT_TYPES = ("membership", "course")
+
+
+def check_member_level(level) -> int:
+    """A member level for the ``levels`` filter: 1 to 9, as Skool counts them."""
+    try:
+        n = int(str(level).strip())
+    except (TypeError, ValueError):
+        n = 0
+    if not 1 <= n <= 9:
+        raise ValueError(f"level must be a number from 1 to 9, got {level!r}")
+    return n
+
+
 def _members_query(slug: str, page: int, *, sort_type: str, lifecycle: str = "",
                    flags: dict | None = None, tiers: list[str] = (),
-                   course_ids: list[str] = ()) -> str:
+                   course_ids: list[str] = (), levels: list[int] = ()) -> str:
     """The members.json query for one page, in the browser's parameter layout.
 
     Verified live 2026-08-15: page 1 takes only the active filters; follow-up
@@ -153,8 +168,13 @@ def _members_query(slug: str, page: int, *, sort_type: str, lifecycle: str = "",
     ``tiers``/``courseIds``: it is sent raw here, while Skool's page code
     encodes it in the page URL. What the browser sends on this data route is
     not measured (open point).
+
+    ``levels`` (1-9, OR) is the website's "Level" filter, measured live
+    2026-12-19. ``price`` stays empty: Skool takes a billing product id there
+    without an error and returns the unfiltered list (same day).
     """
     flags = flags or {}
+    levels = [str(int(lv)) for lv in levels]
     # Each tier and course id is encoded on its own (the comma between them
     # stays): a value can neither add a parameter nor cut the query off.
     tiers = [quote(str(t), safe="") for t in tiers]
@@ -166,7 +186,7 @@ def _members_query(slug: str, page: int, *, sort_type: str, lifecycle: str = "",
     if page > 1:
         q.append(f"p={page}")
         q.append("online=true" if flags.get("online") else "online=")
-        q.append("levels=")
+        q.append(f"levels={','.join(levels)}")
         q.append("price=")
         q.append(f"courseIds={','.join(course_ids)}")
         for name in ("monthly", "annual", "oneTime", "trials", "free"):
@@ -183,6 +203,8 @@ def _members_query(slug: str, page: int, *, sort_type: str, lifecycle: str = "",
             q.append(f"tiers={','.join(tiers)}")
         if course_ids:
             q.append(f"courseIds={','.join(course_ids)}")
+        if levels:
+            q.append(f"levels={','.join(levels)}")
     q.append(f"group={slug}")
     return f"/{slug}/-/members.json?" + "&".join(q)
 
@@ -199,7 +221,8 @@ class SkoolClient:
                 online: bool = False, trials: bool = False,
                 monthly: bool = False, annual: bool = False,
                 one_time: bool = False, free: bool = False,
-                tiers: list[str] = (), course_ids: list[str] = ()) -> MemberList:
+                tiers: list[str] = (), course_ids: list[str] = (),
+                levels: list[int] = ()) -> MemberList:
         """All members of a community (raw ``pageProps.users[]`` objects).
 
         Sorted by Skool DESC on "last offline" so currently-active members come
@@ -213,7 +236,8 @@ class SkoolClient:
         (active/cancelling/churned/banned; empty = default view). The boolean
         flags and multiple ``course_ids`` combine as AND server-side; multiple
         ``tiers`` combine as OR. There is no native OR across flag families —
-        "annual OR free" needs two calls, unioned by the caller.
+        "annual OR free" needs two calls, unioned by the caller. Several
+        ``levels`` (1-9) combine as OR.
 
         ``limit`` stops paginating once that many unique members are collected
         — callers that need the first N shouldn't walk a 160k community.
@@ -244,6 +268,7 @@ class SkoolClient:
                  "monthly": monthly, "annual": annual, "oneTime": one_time,
                  "free": free}
         tiers, course_ids = list(tiers), list(course_ids)
+        levels = [check_member_level(lv) for lv in levels]
         slug = _id_segment(community_slug, "community_slug")
 
         out = MemberList()
@@ -253,7 +278,8 @@ class SkoolClient:
         while True:
             q = _members_query(slug, page,
                                sort_type=_MEMBER_SORTS[sort], lifecycle=lifecycle,
-                               flags=flags, tiers=tiers, course_ids=course_ids)
+                               flags=flags, tiers=tiers, course_ids=course_ids,
+                               levels=levels)
             data = self.http.get_next(q, slug)
             users = _dig(data, "pageProps", "users") or []
             tp = _dig(data, "pageProps", "totalPages")
@@ -775,17 +801,70 @@ class SkoolClient:
         """Group metadata by UUID (raw api2 response)."""
         return self.http.get_api2(f"/groups/{_id_segment(group_skool_id, 'group_skool_id')}")
 
-    def discovery(self, page: int = 1) -> dict:
+    def member_course_progress(self, group_skool_id: str, member_id: str) -> dict:
+        """One member's course access and progress (admin, docs/API.md §6.5b).
+
+        Raw ``{courses: [...]}``: every course of the community with
+        ``metadata.num_modules``, ``user_completed`` and ``user_has_access``
+        for that member. ``member_id`` is the MEMBERSHIP id
+        (``users[].member.id``), not the user id.
+        """
+        return self.http.get_api2(
+            f"/groups/{_id_segment(group_skool_id, 'group_skool_id')}"
+            f"/member-course-permissions?progression=true"
+            f"&member={_id_segment(member_id, 'member_id')}")
+
+    def member_invoices(self, member_id: str, *, product_type: str = "",
+                        offset: int = 0, limit: int = 10) -> dict:
+        """One member's invoices in the community (admin, docs/API.md §6.5b), raw.
+
+        ``member_id`` is the membership id (``users[].member.id``). Newest
+        first, paged by ``offset``/``limit``. ``product_type`` (one of
+        ``INVOICE_PRODUCT_TYPES``, empty = Skool's default) and ``offset`` only
+        go out when set: Skool answers ``offset=0`` with a 400.
+        """
+        if product_type and product_type not in INVOICE_PRODUCT_TYPES:
+            raise ValueError(
+                f"product_type must be one of {', '.join(INVOICE_PRODUCT_TYPES)}")
+        q = f"limit={max(1, min(int(limit), 50))}"
+        if int(offset) > 0:
+            q += f"&offset={int(offset)}"
+        if product_type:
+            q += f"&product_type={product_type}"
+        return self.http.get_api2(
+            f"/members/{_id_segment(member_id, 'member_id')}/invoices?{q}")
+
+    def member_invoice(self, group_skool_id: str, invoice_id: str) -> dict:
+        """One membership invoice with its payment attempts (admin, §6.5b), raw.
+
+        Carries the card brand and last four digits; ``normalize.invoice``
+        leaves them out.
+        """
+        return self.http.get_api2(
+            f"/groups/{_id_segment(group_skool_id, 'group_skool_id')}"
+            f"/member-membership-billing-invoice"
+            f"?invoice={_id_segment(invoice_id, 'invoice_id')}")
+
+    def discovery(self, page: int = 1, *, query: str = "") -> dict:
         """Skool's global discovery board (docs/API.md §6.2), one page of ~30.
 
         Uses the Next.js ``discovery.json`` route. Returns raw ``pageProps``
         with ``groups[]`` (each ``{group, rank, tags}``), ``numGroups`` (1000),
-        and ``categories[]``. Query params other than ``p`` are ignored
-        server-side; filter/sort locally. For your *own* community's true
-        standing (beyond the top 1000) see :meth:`discovery_rank`.
+        and ``categories[]``. For your *own* community's true standing (beyond
+        the top 1000) see :meth:`discovery_rank`.
+
+        ``query`` is the discovery page's search box (``q=``): the rows are
+        then that search's hits in Skool's order, not the global ranking. The
+        page's filter menu (``ty``, ``pr``, ``srt``, ``lang``) is not sent:
+        with the values its page code names, Skool answered 400 on 2026-12-19.
         """
         self.http.build_id("skool")  # ensure a buildId is cached (any real slug)
-        q = "/discovery.json" if page <= 1 else f"/discovery.json?p={page}"
+        parts = []
+        if str(query or "").strip():
+            parts.append(f"q={quote(str(query).strip(), safe='')}")
+        if page > 1:
+            parts.append(f"p={int(page)}")
+        q = "/discovery.json" + ("?" + "&".join(parts) if parts else "")
         data = self.http.get_next(q, "")
         pp = data.get("pageProps", data)
         # Since ~Aug 2026 Skool ships rank: 0 on every row — the ordinal is
@@ -2297,6 +2376,348 @@ class SkoolClient:
             f"/channels/{_id_segment(channel_id, 'channel_id')}/messages?ct=wdm",
             {"content": content, "attachments": list(attachments)},
         )
+
+    # -- the write gaps closed on 2026-12-19 (docs/API.md §5.14) -----------------
+    # Every call here was run live on 2026-12-19 against a test community, except
+    # where the method says "page code only". Each refuses a bad argument BEFORE
+    # the first request.
+
+    # The profile fields a person edits on their own profile page. Not here on
+    # purpose: e-mail, password, name, payment, picture.
+    PROFILE_FIELDS = ("bio", "location", "link_website", "link_instagram", "link_facebook",
+                      "link_linkedin", "link_twitter", "link_youtube", "link_tiktok",
+                      "myers_briggs")
+    BIO_MAX_CHARS = 150          # the profile form's own limit
+    # The account-wide notification switches (`/self/prefs/nf`), each "on" or "off".
+    NOTIFICATION_SETTINGS = ("chat-emails", "new-follower", "global-likes")
+    ABOUT_MEDIA_MOVES = (-1, 1)  # one place towards the front, one towards the back
+
+    @staticmethod
+    def chat_request_path(user_id: str, group_id: str) -> str:
+        """``/users/{userId}/chat-request?g={groupId}``, both through `_id_segment`."""
+        return (f"/users/{_id_segment(user_id, 'user_id')}/chat-request"
+                f"?g={_id_segment(group_id, 'group_id')}")
+
+    def open_chat(self, user_id: str, group_id: str) -> dict:
+        """Open the chat with one member, or get the one that exists (§5.14).
+
+        ``POST /users/{userId}/chat-request?g={groupId}`` with ``{}``. Answer
+        ``{channel: {id, ...}, created}``: ``created`` false means the chat was
+        there already and nothing new came into being. Run live only against an
+        existing chat; a first contact (``created`` true) and Skool's daily limit
+        for new conversations (HTTP 429, page code) were not.
+        """
+        return self.http.post_api2(self.chat_request_path(user_id, group_id), {})
+
+    def mark_chat_unread(self, channel_id: str) -> dict:
+        """Mark one chat as unread for this account: ``POST /channels/{id}/unread`` (§5.14).
+
+        No body, empty answer. The channel then carries ``metadata.unread: 1``;
+        `mark_chat_read` takes the mark away again.
+        """
+        return self.http.post_api2(
+            f"/channels/{_id_segment(channel_id, 'channel_id')}/unread", None)
+
+    def find_notification(self, notification_id: str, *, max_pages: int = 5) -> dict:
+        """The raw notification with this id from the newest ``max_pages`` pages of 30, or ``{}``."""
+        cursor = ""
+        for _ in range(max_pages):
+            page = self.notifications(limit=30, cursor=cursor)
+            for msg in page.get("messages") or []:
+                if msg.get("id") == notification_id:
+                    return msg
+            cursor = page.get("cursor") or ""
+            if not page.get("has_more") or not cursor:
+                break
+        return {}
+
+    def mark_notification(self, notification_id: str, created_at, *, read: bool = True) -> dict:
+        """Mark ONE notification read or unread (§5.14).
+
+        ``POST /messages/{id}/read`` or ``/unread`` with ``{"created_at": ...}``,
+        the notification's own ``created_at`` exactly as Skool delivered it.
+        """
+        self.check_flag(read, "read")
+        if created_at in (None, ""):
+            raise ValueError("created_at is required: the notification's own created_at.")
+        path = f"/messages/{_id_segment(notification_id, 'notification_id')}/"
+        return self.http.post_api2(path + ("read" if read else "unread"),
+                                   {"created_at": created_at})
+
+    def mark_all_notifications_read(self, *, community_slug: str = "",
+                                    category: str = "") -> dict:
+        """Mark EVERY notification read, of the account or of one community (§5.14).
+
+        ``POST /messages`` with ``{cmd: "read", all, group_id, category}``, as the
+        bell's "Mark all as read" sends it: ``all`` true and an empty ``group_id``
+        without a community, ``all`` false and the group id with one. Page code
+        only, never run by catknows. There is no call that takes it back.
+        """
+        if category and category not in self.NOTIFICATION_CATEGORIES:
+            raise ValueError(f"category must be one of {', '.join(self.NOTIFICATION_CATEGORIES)}")
+        gid = self.group_id_for(community_slug) if community_slug else ""
+        body = {"cmd": "read", "all": not gid, "group_id": gid}
+        if category:
+            body["category"] = category
+        return self.http.post_api2("/messages", body)
+
+    def notification_settings(self) -> dict:
+        """The account's notification switches: ``GET /self/prefs/nf`` (§5.14), raw."""
+        return self.http.get_api2("/self/prefs/nf")
+
+    def set_notification_setting(self, key: str, enabled: bool) -> dict:
+        """Switch one account-wide notification setting (§5.14).
+
+        ``POST /self/prefs/nf`` with a LIST ``[{"key", "value"}]``, value ``on``
+        or ``off``. Only the three keys of `NOTIFICATION_SETTINGS`; the switches
+        per community (``nfg-{groupId}``) are page code only and not sent.
+        """
+        if key not in self.NOTIFICATION_SETTINGS:
+            raise ValueError(f"key must be one of {', '.join(self.NOTIFICATION_SETTINGS)}")
+        self.check_flag(enabled, "enabled")
+        return self.http.post_api2("/self/prefs/nf",
+                                   [{"key": key, "value": "on" if enabled else "off"}])
+
+    def community_images(self, community_slug: str) -> dict:
+        """The four picture addresses of a community, read from its About page.
+
+        ``{icon, favicon, cover, cover_small}`` = ``logoUrl``, ``faviconUrl``,
+        ``logoBigUrl``, ``coverSmallUrl``; "" where the community has none.
+        """
+        data = self.community_about(community_slug)
+        md = ((((data.get("pageProps") or data).get("currentGroup")) or {}).get("metadata")) or {}
+        return {"icon": md.get("logoUrl") or "", "favicon": md.get("faviconUrl") or "",
+                "cover": md.get("logoBigUrl") or "", "cover_small": md.get("coverSmallUrl") or ""}
+
+    def file_urls(self, file_obj: dict) -> dict:
+        """``{original, small, medium}`` picture addresses of an uploaded file.
+
+        Taken from the upload's own answer and, for the resized versions Skool
+        makes afterwards, from one ``GET /files?ids={id}``. A size Skool has not
+        made (yet) falls back to the original, as its page does.
+        """
+        md = dict(file_obj.get("metadata") or {})
+        try:
+            got = self.http.get_api2(f"/files?ids={_id_segment(file_obj.get('id'), 'file_id')}")
+            files = got.get("files") if isinstance(got, dict) else got
+            if files:
+                md.update((files[0] or {}).get("metadata") or {})
+        except SkoolHTTPError as e:
+            if e.status in REJECTED_STATUSES or not e.status:
+                raise
+        original = md.get("read_url") or md.get("src_read_url") or ""
+        if not original:
+            raise SkoolHTTPError("Skool returned no address for the uploaded picture; "
+                                 "nothing was changed.")
+        return {"original": original, "small": md.get("image_sm_url") or original,
+                "medium": md.get("image_md_url") or original}
+
+    def set_community_images(self, community_slug: str, *, icon: str = "", favicon: str = "",
+                             cover: str = "", cover_small: str = "") -> dict:
+        """Set a community's icon and/or cover from picture ADDRESSES (§5.14).
+
+        ``PUT /groups/{gid}``, one call per picture kind, as Skool's settings page
+        sends them: ``{remove_logo: false, remove_logo_big: false, logo, favicon}``
+        for the icon and ``{..., logo_big, cover_small}`` for the cover. The
+        values are addresses, not file ids; a partial body leaves every other
+        field of the community alone. ``favicon`` and ``cover_small`` default to
+        the address of their big sibling. Returns the bodies that were sent.
+        """
+        for name, value in (("icon", icon), ("favicon", favicon), ("cover", cover),
+                            ("cover_small", cover_small)):
+            if value and not (isinstance(value, str) and value.startswith("https://")):
+                raise ValueError(f"{name} must be a picture address starting with https://")
+        if not icon and not cover:
+            raise ValueError("Nothing to set: give icon, cover or both "
+                             "(favicon and cover_small only go along with them).")
+        gid = self.group_id_for(community_slug, for_write=True)
+        path = f"/groups/{_id_segment(gid, 'group_id')}"
+        sent = {}
+        if icon:
+            sent["icon"] = {"remove_logo": False, "remove_logo_big": False,
+                            "logo": icon, "favicon": favicon or icon}
+            self.http.put_api2(path, sent["icon"])
+        if cover:
+            sent["cover"] = {"remove_logo": False, "remove_logo_big": False,
+                             "logo_big": cover, "cover_small": cover_small or cover}
+            self.http.put_api2(path, sent["cover"])
+        return sent
+
+    def add_about_image(self, community_slug: str, file_id: str, urls: dict) -> dict:
+        """Hang an uploaded picture onto the About page (§5.14).
+
+        ``POST /groups/{gid}/add-landing-page-attachment`` with
+        ``{landing_page_attachment_type: 1, image: {file_id, original_url,
+        small_url, big_url}, video: {}}``. Type 1 is a picture; videos (2, 3) are
+        not built. ``urls`` is what `file_urls` returns.
+        """
+        gid = self.group_id_for(community_slug, for_write=True)
+        return self.http.post_api2(
+            f"/groups/{_id_segment(gid, 'group_id')}/add-landing-page-attachment",
+            {"landing_page_attachment_type": 1,
+             "image": {"file_id": file_id if _id_segment(file_id, "file_id") else "",
+                       "original_url": urls["original"], "small_url": urls["small"],
+                       "big_url": urls["medium"]},
+             "video": {}})
+
+    def move_about_media(self, community_slug: str, attachment_id: str, move: int) -> dict:
+        """Move one About picture or video one place (§5.14).
+
+        ``POST /groups/{gid}/update-landing-page-attachment-position?attachment-id=&move=``,
+        no body. ``move`` -1 is one place towards the front (run live), 1 one
+        place towards the back (page code).
+        """
+        if isinstance(move, bool) or move not in self.ABOUT_MEDIA_MOVES:
+            raise ValueError("move must be -1 (one place forward) or 1 (one place back).")
+        gid = self.group_id_for(community_slug, for_write=True)
+        return self.http.post_api2(
+            f"/groups/{_id_segment(gid, 'group_id')}/update-landing-page-attachment-position"
+            f"?attachment-id={_id_segment(attachment_id, 'attachment_id')}&move={move}", None)
+
+    def remove_about_media(self, community_slug: str, attachment_id: str) -> dict:
+        """Take one picture or video off the About page (§5.14).
+
+        ``POST /groups/{gid}/remove-landing-page-attachment?attachment-id=``, no body.
+        """
+        gid = self.group_id_for(community_slug, for_write=True)
+        return self.http.post_api2(
+            f"/groups/{_id_segment(gid, 'group_id')}/remove-landing-page-attachment"
+            f"?attachment-id={_id_segment(attachment_id, 'attachment_id')}", None)
+
+    @classmethod
+    def check_profile_fields(cls, fields: dict) -> dict:
+        """The fields to send, checked: known keys, real text, bio within its limit."""
+        out = {}
+        for key, value in fields.items():
+            if key not in cls.PROFILE_FIELDS:
+                raise ValueError(f"{key} is not a profile field catknows changes "
+                                 f"(only {', '.join(cls.PROFILE_FIELDS)}).")
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{key} must be real text; emptying a field is not built.")
+            if key == "bio" and len(value) > cls.BIO_MAX_CHARS:
+                raise ValueError(f"bio has {len(value)} characters; Skool's profile form "
+                                 f"allows {cls.BIO_MAX_CHARS}.")
+            if key.startswith("link_") and not value.strip().lower().startswith(("http://", "https://")):
+                raise ValueError(f"{key} must be a full address starting with https://")
+            out[key] = value.strip()
+        if not out:
+            raise ValueError("Nothing to change: give at least one profile field.")
+        return out
+
+    def own_profile(self) -> dict:
+        """The logged-in user's own record: ``GET /users/{id}`` (§5.14), raw."""
+        me = self.self_user().get("id") or ""
+        return self.http.get_api2(f"/users/{_id_segment(me, 'user_id')}")
+
+    def update_own_profile(self, fields: dict) -> dict:
+        """Change fields of the logged-in user's OWN profile (§5.14).
+
+        One ``PUT /users/{id}/metadata/{key}?type=string`` per field; the body is
+        the bare text, not JSON. The id is always the session's own user: there
+        is no way to name somebody else. ``bio`` was run live; the other keys
+        come from the page code. Returns ``{key: answer}``.
+        """
+        fields = self.check_profile_fields(fields)
+        me = _id_segment(self.self_user().get("id") or "", "user_id")
+        return {key: self.http.put_api2_text(f"/users/{me}/metadata/{key}?type=string", value)
+                for key, value in fields.items()}
+
+    def duplicate_course_item(self, item_id: str) -> dict:
+        """Duplicate a page or a folder: ``POST /courses/{id}/duplicate`` (§7.8).
+
+        No body, answer ``null``. The copy is called "(Copy) ...", is a draft and
+        sits in the same place; a folder's copy takes its pages along. Run live
+        for pages and folders; a whole course is page code only and its copy
+        could only be deleted with an e-mail confirmation.
+        """
+        return self.http.post_api2(self.course_action_path(item_id, "duplicate"), None) or {}
+
+    def category_place(self, community_slug: str, category_id: str) -> tuple[int, int]:
+        """``(place, count)``: where a category sits in ``GET /groups/{gid}/labels``, from 1.
+
+        Raises ``ValueError`` when the community has no category with that id.
+        """
+        gid = self.group_id_for(community_slug)
+        labels = (self.http.get_api2(f"/groups/{_id_segment(gid, 'group_id')}/labels")
+                  or {}).get("labels") or []
+        ids = [lb.get("id") for lb in labels]
+        if category_id not in ids:
+            raise ValueError("This community has no category with that category_id "
+                             "(ids are the category_id of a list_posts row).")
+        return ids.index(category_id) + 1, len(ids)
+
+    def move_category(self, community_slug: str, old: int, new: int) -> dict:
+        """Move a category to another place in the list, one step at a time (§5.14).
+
+        ``POST /groups/{gid}/move-label`` with ``{old, new}``, both places counted
+        from 1 in the order ``GET /groups/{gid}/labels`` returns. Skool takes
+        neighbouring places only, as its page's up and down arrows send them: a
+        jump (``old=4, new=1``) is answered with HTTP 400 "invalid move" (measured
+        2026-12-19). So a move over several places is that many requests, each
+        through the write gap. If one of them fails, the error says where the
+        category stands now.
+        """
+        for name, value in (("old", old), ("new", new)):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"{name} must be a place in the list, counted from 1.")
+        if old == new:
+            raise ValueError("old and new are the same place: nothing to move.")
+        gid = self.group_id_for(community_slug, for_write=True)
+        path = f"/groups/{_id_segment(gid, 'group_id')}/move-label"
+        step = 1 if new > old else -1
+        answer: dict = {}
+        for place in range(old, new, step):
+            try:
+                answer = self.http.post_api2(path, {"old": place, "new": place + step})
+            except SkoolHTTPError as e:
+                if place == old:
+                    raise
+                raise SkoolHTTPError(f"{e} The category was moved part of the way and now "
+                                     f"stands at place {place}.", e.status) from None
+        return answer
+
+    @staticmethod
+    def check_sidebar_link(url, label) -> None:
+        """A sidebar link needs a full web address and a label of real text."""
+        if not isinstance(url, str) or not url.strip().lower().startswith(("http://", "https://")):
+            raise ValueError("url must be a full address starting with https://")
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError("label must be real text.")
+
+    @staticmethod
+    def check_link_position(position) -> int:
+        """A link's place in the list, counted from 1."""
+        if isinstance(position, bool) or not isinstance(position, int) or position < 1:
+            raise ValueError("position must be the link's place in the list, counted from 1.")
+        return position
+
+    def sidebar_links(self, community_slug: str) -> list[dict]:
+        """The community's sidebar links in order: ``GET /groups/{gid}/links`` (§5.14)."""
+        gid = self.group_id_for(community_slug)
+        data = self.http.get_api2(f"/groups/{_id_segment(gid, 'group_id')}/links")
+        return list((data or {}).get("links") or [])
+
+    def create_sidebar_link(self, community_slug: str, url: str, label: str) -> dict:
+        """Add a sidebar link at the end: ``POST /groups/{gid}/links`` ``{url, label}`` (§5.14)."""
+        self.check_sidebar_link(url, label)
+        gid = self.group_id_for(community_slug, for_write=True)
+        return self.http.post_api2(f"/groups/{_id_segment(gid, 'group_id')}/links",
+                                   {"url": url.strip(), "label": label.strip()})
+
+    def update_sidebar_link(self, community_slug: str, position: int, url: str,
+                            label: str) -> dict:
+        """Replace the link at ``position`` (from 1): ``PUT /groups/{gid}/links/{n}`` (§5.14)."""
+        position = self.check_link_position(position)
+        self.check_sidebar_link(url, label)
+        gid = self.group_id_for(community_slug, for_write=True)
+        return self.http.put_api2(f"/groups/{_id_segment(gid, 'group_id')}/links/{position}",
+                                  {"url": url.strip(), "label": label.strip()})
+
+    def delete_sidebar_link(self, community_slug: str, position: int) -> dict:
+        """Delete the link at ``position`` (from 1): ``DELETE /groups/{gid}/links/{n}`` (§5.14)."""
+        position = self.check_link_position(position)
+        gid = self.group_id_for(community_slug, for_write=True)
+        return self.http.delete_api2(f"/groups/{_id_segment(gid, 'group_id')}/links/{position}")
 
     # -- convenience -----------------------------------------------------------
 
