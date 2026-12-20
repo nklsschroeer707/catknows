@@ -190,8 +190,17 @@ def git_date(path: Path) -> str | None:
     """Date (YYYY-MM-DD) of the last commit that touched `path`, or None.
 
     Used as <lastmod> for the hand-written and legal pages: the date their
-    content last changed, not the date the sitemap was built."""
+    content last changed, not the date the sitemap was built. A file with
+    uncommitted changes counts as changed today, so building before and after
+    the commit gives the same sitemap."""
     try:
+        dirty = subprocess.run(
+            ["git", "status", "--porcelain", "--", path.name],
+            cwd=path.parent, capture_output=True, text=True, timeout=10,
+        ).stdout.strip()
+        if dirty:
+            import datetime
+            return datetime.date.today().isoformat()
         out = subprocess.run(
             ["git", "log", "-1", "--format=%cs", "--", path.name],
             cwd=path.parent, capture_output=True, text=True, timeout=10,
