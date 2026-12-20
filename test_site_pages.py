@@ -260,6 +260,25 @@ ok("SoftwareApplication" in {n["@type"] for n in json.loads(re.search(
     r'<script type="application/ld\+json">\n(.*?)\n</script>', home, re.S)[1])["@graph"]},
    "landing page: no SoftwareApplication")
 
+# -- the full SoftwareApplication only on / and /skool-mcp, facts visible there ---------
+APP = "https://catknows.app/#app"
+for path in ["/", "/faq", "/privacy", "/impressum"] + [f"/{p.slug}" for p in pages]:
+    text = get(path)[2].decode()
+    graph = json.loads(re.search(r'<script type="application/ld\+json">\n(.*?)\n</script>',
+                                 text, re.S)[1])["@graph"]
+    apps = [n for n in graph if n["@type"] == "SoftwareApplication"]
+    if path in ("/", "/skool-mcp"):
+        ok(len(apps) == 1 and apps[0]["@id"] == APP and apps[0].get("offers"),
+           f"{path}: wants the one full SoftwareApplication")
+        seen = bp.visible_text(text)
+        ok("MIT" in seen and "$7" in seen and "$77" in seen,
+           f"{path}: licence and prices in JSON-LD must be visible")
+    else:
+        ok(not apps, f"{path}: repeats the SoftwareApplication, should only point at {APP}")
+        if path.startswith(("/skool-", "/tools")):
+            ok(any(n.get("about") == {"@id": APP} for n in graph),
+               f"{path}: should point at the app by @id (about)")
+
 # -- the landing's live numbers still work ---------------------------------------
 ok('<span data-live="members">4,242</span>' in home, "live numbers not filled in")
 ok('<time data-live="date" datetime="2026-12-01">1 December 2026</time>' in home, "live date")
@@ -358,6 +377,8 @@ refuses(page_src(body="See [x](/no-such-page)."), "dead internal link")
 refuses(page_src(body="See [x](other.md)."), "relative link")
 refuses(page_src(body="The official Skool MCP server."), "official claim")
 refuses(page_src(body="It has 83 tools."), "83 tools without the 35")
+refuses(page_src(slug="skool-mcp", body="No licence named here, $7 or $77."),
+        "the pillar's JSON-LD names MIT, so the page must show it")
 refuses(page_src(extra="color: red\n"), "unknown front matter field")
 refuses(page_src().replace("updated: 2026-12-01", "updated: 2999-01-01"), "future date")
 refuses(page_src().replace("h1: A page\n", ""), "missing h1")

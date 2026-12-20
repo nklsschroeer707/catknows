@@ -561,6 +561,26 @@ def _nice_date(iso: str) -> str:
     return f"{d.day} {d.strftime('%B')} {d.year}"
 
 
+SOFTWARE_PAGES = {"skool-mcp"}   # plus the landing page (handwritten_heads)
+
+
+def visible_text(page_html: str) -> str:
+    """What a reader sees: no head, scripts, styles, comments or tags."""
+    t = re.sub(r"<head>.*?</head>|<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->",
+               " ", page_html, flags=re.S)
+    return html.unescape(re.sub(r"<[^>]+>", " ", t))
+
+
+def check_software_facts(page_html: str, name: str) -> None:
+    """The SoftwareApplication node may only state what the page shows. The
+    licence and both prices are the facts most likely to drift."""
+    seen = visible_text(page_html)
+    for fact, why in (("MIT", "the licence"), ("$7", "the monthly price"),
+                      ("$77", "the yearly price")):
+        if fact not in seen:
+            raise ContentError(f"{name}: JSON-LD states {why} ({fact}), the page never shows it")
+
+
 def _jsonld_nodes(page: Page, crumbs: list[tuple[str, str]]) -> list[dict]:
     url = page.url
     nodes = [site_meta.ORG, site_meta.PERSON, site_meta.WEBSITE]
@@ -575,7 +595,8 @@ def _jsonld_nodes(page: Page, crumbs: list[tuple[str, str]]) -> list[dict]:
             for x in page.faq
         ]
     nodes.append(site_meta.webpage(url, page.title, page.description, modified=page.updated,
-                                   page_type=page_type, about_app=page.schema == "software",
+                                   page_type=page_type,
+                                   about_app=page.schema == "software" or page.slug in SOFTWARE_PAGES,
                                    extra=extra))
     nodes.append(site_meta.breadcrumb(url, crumbs))
     if page.schema in ("article", "howto"):
@@ -596,7 +617,9 @@ def _jsonld_nodes(page: Page, crumbs: list[tuple[str, str]]) -> list[dict]:
             "step": [{"@type": "HowToStep", "position": n, "text": s}
                      for n, s in enumerate(page.body.steps, 1)],
         })
-    if page.schema in ("software", "article", "howto"):
+    # The full SoftwareApplication lives on the landing page and the pillar
+    # only; every other page points at it by @id (about), never repeats it.
+    if page.slug in SOFTWARE_PAGES:
         nodes.append(site_meta.SOFTWARE)
     return nodes
 
@@ -753,6 +776,7 @@ def handwritten_heads() -> dict[Path, str]:
     by hand; this only adds what is derived from them."""
     out = {}
     index = (HERE / "index.html").read_text(encoding="utf-8")
+    check_software_facts(index, "index.html")
     title = _head_value(index, r"<title>(.*?)</title>", "<title>", "index.html")
     desc = _head_value(index, r'<meta name="description" content="([^"]*)"', "description", "index.html")
     home = site_meta.url_for("")
@@ -865,6 +889,8 @@ def build(content: Path = CONTENT) -> dict[Path, str]:
     files: dict[Path, str] = {}
     for p in pages:
         files[p.out] = render(p, by_slug)
+        if p.slug in SOFTWARE_PAGES:
+            check_software_facts(files[p.out], p.source.name)
     check_links(pages, files)
     lm = site_meta.Lastmod(LASTMOD)
     files[HERE / "sitemap.xml"] = sitemap(pages, legacy_lastmod(lm))
