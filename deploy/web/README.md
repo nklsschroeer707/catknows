@@ -13,6 +13,11 @@ Standalone HTML, no dependencies, no build tooling on the host. Upload and done.
 | `header-loop.mp4` | `catknows.app/media/…` | rendered clip, 1920×960 |
 | `header-loop-mobile.mp4` | `catknows.app/media/…` | same clip, 1280×640 |
 | `header-poster.jpg` | `catknows.app/media/…` | its first frame |
+| `pages/<slug>.html` | `catknows.app/<slug>` | `content/**/*.md` via `build-pages.py` |
+| `sitemap.xml`, `llms.txt` | `catknows.app/…` | `build-pages.py` (never by hand) |
+| `robots.txt` | `catknows.app/robots.txt` | hand-written |
+| `favicon.ico/.svg`, `apple-touch-icon.png`, `icon-512.png` | `catknows.app/…` | `build-assets.py` |
+| `og-image.jpg` | `catknows.app/media/og-image.jpg` | `build-assets.py`, from the poster |
 
 `index.html` is the landing page: the hero is one screen (the `.fold` wrapper
 pins it to `100dvh`), with the clip running full-bleed behind the copy; below
@@ -53,6 +58,80 @@ one is the subtler failure — a subtitle written as `&mdash;` gets escaped on t
 way out and reaches the reader as the literal text `&mdash;`, which greps clean
 and only shows up in a screenshot. Write literal characters in `PAGES`.
 
+## Content pages (`content/` → `pages/`)
+
+Guides, the `/skool-mcp` pillar and anything else with its own address are
+Markdown files under `content/`, turned into static HTML by:
+
+```bash
+python3 deploy/web/build-pages.py           # writes pages/, sitemap.xml, llms.txt,
+                                            # and the <head> block of index.html + impressum.html
+python3 deploy/web/build-pages.py --check   # fails if anything on disk is out of date
+```
+
+No dependencies, Python 3.10+. The build **refuses** a file that breaks the
+contract below and names file and rule; nothing is half-written. Run
+`build-legal.py` first when the legal Markdown changed, then `build-pages.py`.
+
+### The contract for a content file
+
+```markdown
+---
+slug: skool-mcp/claude          # address: catknows.app/skool-mcp/claude
+title: "Connect Skool to Claude with MCP | catknows"   # <title>, max 60 chars
+description: "…"                # meta description, max 155 chars, unique
+h1: Connect Skool to Claude     # the page's only H1
+updated: 2026-12-20             # YYYY-MM-DD: "Last updated", dateModified, <lastmod>
+schema: howto                   # article | howto | software | faq | none
+label: Claude                   # optional: short name in breadcrumbs (default: h1)
+published: 2026-12-20           # optional: datePublished
+noindex: true                   # optional: not in sitemap/llms.txt, robots noindex
+faq:                            # optional; required for schema: faq
+  - q: Does it work on the free Claude plan?
+    a: "Answer, plain text or inline Markdown."
+---
+
+Body in Markdown. Start at `##`; the H1 comes from `h1`.
+```
+
+- **slug**: lowercase words joined by `-`, segments by `/`; no leading or
+  trailing slash, no dots, max 90 characters, unique. The first segment may not
+  be a route that exists already (`faq`, `privacy`, `dpa`, `legal`,
+  `impressum`, `auth`, `connect`, `media`, `session`, `index`, …). The file name
+  does not matter, the slug does. A slug `a/b` gets `a` as a breadcrumb parent
+  if a page with slug `a` exists.
+- **title / description**: unique across all pages; the description may not
+  repeat the title. Values with `:` or `#` need quotes.
+- **schema**: `article` → TechArticle; `howto` → TechArticle + HowTo, whose
+  steps are the first numbered list in the body (required); `software` → the
+  SoftwareApplication from `site_meta.py`; `faq` → FAQPage from the `faq:`
+  list; `none` → only the base graph. Every page also gets Organization,
+  Person (Niklas Schröer as author), WebSite, WebPage with `dateModified` and a
+  BreadcrumbList.
+- **Body**: `##`–`######` headings (they get ids for `#anchors`), paragraphs,
+  lists (nest by indenting), tables with a `|---|` row, fenced code blocks,
+  `>` quotes, `---` rules, `[links](…)`, `![images](/media/…)`, `**bold**`,
+  `*italic*`, `` `code` ``. Raw HTML is shown as text, never rendered.
+  `<!-- comments -->` are dropped (notes for editors).
+- **Links** are absolute (`/skool-mcp`, `/faq#cost`, `https://…`) or anchors
+  (`#setup`). An internal link to a page that does not exist fails the build.
+- **House rules the build checks**: no "official" (only "not official" /
+  "unofficial"); "83 tools" only together with the 35 that are on without
+  `CATKNOWS_ALLOW_WRITE`; no `TODO`. It cannot check competitor names or made-up
+  numbers; that stays a review job.
+
+Every generated page carries: title, description, canonical
+`https://catknows.app/<slug>`, Open Graph and Twitter card (`og-image.jpg`),
+JSON-LD, visible breadcrumbs, "Last updated … by Niklas Schröer", links to
+`/` and `/skool-mcp`, and the legal footer. The shared head and JSON-LD live
+in `site_meta.py`; the legal pages and the landing use the same module, so a
+fact (price, licence) changes in one place.
+
+`index.html` and `impressum.html` are still written by hand. `build-pages.py`
+only rewrites the block between `<!-- seo:begin … -->` and `<!-- seo:end -->`
+in their `<head>`, taking title and description from the page itself, so a new
+landing title means: edit `index.html`, re-run the build.
+
 ## Why HTML pages and not just the Markdown in the repo
 
 Both the GDPR (art. 12(1): "easily accessible") and §5 DDG want these reachable
@@ -87,10 +166,21 @@ so each link between the legal pages dead-ended on the live site while working
 fine when opened from disk. The generator now asserts that no internal link
 carries `.html` and that every page links home, so it cannot come back quietly.
 
+Generated pages need no allowlist entry: `static_page` serves
+`pages/<slug>.html` for any path matching the slug pattern (lowercase, `-`,
+`/`, no dots), after checking the resolved file sits inside `pages/`. A path
+with a trailing slash redirects (301) to the one without. `robots.txt`,
+`sitemap.xml`, `llms.txt` and the icons are served by exact name from
+`MACHINE_FILES`. The IndexNow key file `/<key>.txt` answers only when
+`CATKNOWS_INDEXNOW_KEY` is set in `/etc/catknows/env` (8–128 of `a-zA-Z0-9-`);
+the key never goes into the repo.
+
 Two consequences when adding a page:
 
-- a new legal page needs its name in the page allowlist in `dashboard.py`, and
-  a new asset needs its filename in `LANDING_MEDIA` — otherwise it 404s;
+- a new *legal* page needs its name in `LEGAL_PAGES` in `dashboard.py`, a new
+  machine file its name in `MACHINE_FILES`, and a new asset its filename in
+  `LANDING_MEDIA` — otherwise it 404s; a new content page needs nothing but the
+  build;
 - `catknows/*.py` changes need `systemctl restart catknows-dashboard` on the
   box. Changing only files in this directory needs just a `git pull`.
 
