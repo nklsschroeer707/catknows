@@ -3,9 +3,11 @@
 Skool's pricing form saves the lines of a paid tier with
 PUT /groups/{gid}/membership-products/{product_id} {"benefits": ...} and those
 of the free tier with PUT /groups/{gid} {"free_benefits": ...} (docs/API.md
-§6.5c, read from Skool's page code, not watched live). Whether Skool wants the
-lines as a list or as one JSON text is not known: `SkoolClient.BENEFITS_WIRE`
-switches it in one place, and the tool reads the tier back after the write.
+§6.5c). The paid call with the lines as a list is verified live (2026-12-20);
+the free one is Skool's general group update and not yet verified live, so the
+tool compares the community before and after it. `SkoolClient.BENEFITS_WIRE`
+switches the line form in one place, and the tool reads the tier back after
+the write; a failed read-back is reported, never raised.
 Lines travel as Skool stores them: each ends in "\n", some in "\n\n" (an empty
 line after it on the card), and that ending must survive a round trip.
 
@@ -34,7 +36,8 @@ def _about(model=3):
     """An about payload like Skool's: lines stored as a JSON string, each ending in \\n."""
     return {"pageProps": {
         "currentGroup": {"id": GID, "name": SLUG, "metadata": {
-            "membershipModel": model,
+            "membershipModel": model, "displayName": "Some Group", "privacy": 1,
+            "description": "About us.",
             "freeBenefits": json.dumps(["The community.\n", "Ask us.\n"]),
         }},
         "groupMembershipProducts": [
@@ -42,7 +45,7 @@ def _about(model=3):
              "deactivatedAt": "2026-06-01T00:00:00Z",
              "metadata": {"benefits": json.dumps(["old price\n"])}},
             {"id": PREMIUM, "tier": "premium", "activatedAt": "2026-06-01T00:00:00Z",
-             "deactivatedAt": None,
+             "deactivatedAt": None, "monthlyBpId": "bp-m", "annualBpId": "bp-y",
              "metadata": {"benefits": json.dumps(["Hosted.\n", "$7 a month.\n"])}},
             {"id": VIP, "tier": "vip", "activatedAt": "2026-06-01T00:00:00Z",
              "metadata": {"benefits": json.dumps(["Support.\n"])}},
@@ -54,13 +57,16 @@ class _FakeHTTP:
     """Serves the about page and the group; a benefits write lands in the page
     the way Skool would store it (a JSON string), unless write_sticks is False."""
 
-    def __init__(self, about, *, write_sticks=True, archived=False, strip_endings=False):
+    def __init__(self, about, *, write_sticks=True, archived=False, strip_endings=False,
+                 read_back_fails=None, drift=None):
         self.about, self.write_sticks, self.archived = about, write_sticks, archived
-        self.strip_endings = strip_endings
+        self.strip_endings, self.read_back_fails, self.drift = strip_endings, read_back_fails, drift
         self.gets, self.writes = [], []
 
     def get_next(self, q, slug):
         self.gets.append(q)
+        if self.writes and self.read_back_fails:
+            raise self.read_back_fails
         return copy.deepcopy(self.about)
 
     def get_api2(self, q):
@@ -72,6 +78,8 @@ class _FakeHTTP:
         if not self.write_sticks:
             return {}
         pp = self.about["pageProps"]
+        if self.drift:  # Skool reset other fields of the community too
+            pp["currentGroup"]["metadata"].update(self.drift)
         value = body.get("benefits", body.get("free_benefits"))
         if self.strip_endings:
             value = [v.rstrip("\n") for v in value]
@@ -129,6 +137,15 @@ def test_limits_are_skool_s():
     _refused(lambda: SkoolClient.check_tier_benefits("one line"))
     _refused(lambda: SkoolClient.check_tier_benefits([3]))
     _refused(lambda: SkoolClient.check_tier_benefits(["\n\n"]))
+    # control characters and broken text, wherever they sit in the line
+    for bad in ("a\x00", "a\tb", "\x1b[31mred", "a\u2028b", "a\u2029", "a\x0b", "a\x7f",
+                "a\x85", "a\r\n", "\ud800", " a\t"):
+        _refused(lambda: SkoolClient.check_tier_benefits([bad]))
+    # at most two newlines at the end: "\n" ends the line, "\n\n" adds one empty line
+    _refused(lambda: SkoolClient.check_tier_benefits(["x\n\n\n"]))
+    _refused(lambda: SkoolClient.check_tier_benefits(["x" + "\n" * 500]))
+    assert SkoolClient.check_tier_benefits(["Zero\u200bwidth"]) == ["Zero\u200bwidth\n"], \
+        "only control characters are refused, not every invisible one"
     # trailing newlines do not count against the 88, and they stay: "\n\n" is
     # an empty line after the text on the card
     assert SkoolClient.check_tier_benefits([" " + "x" * 88 + "\n"]) == ["x" * 88 + "\n"]
@@ -231,9 +248,12 @@ def test_the_draft_changes_nothing():
     would = out["would_set_benefits"]
     assert would["benefits_now"] == ["Hosted.\n", "$7 a month.\n"], would
     assert would["benefits_new"] == NEW_STORED and would["tier"] == "premium", would
-    assert "not_verified" in out and "list" in out["not_verified"], out
+    assert "not_verified" not in out, "the paid call is verified live"
     assert "before_you_show_this" in out, "public text: the humanizer pass applies"
     assert c.http.about == _about(), "the page is as it was"
+    free = _set(c, "free", NEW)
+    assert "DRAFT" in free["status"] and c.http.writes == [], free
+    assert "general group update" in free["not_verified"], free
 
 
 def test_confirm_sends_exactly_one_put_and_reads_back():
@@ -257,6 +277,7 @@ def test_the_free_tier_goes_to_the_group():
         c.http.writes
     assert out["status"] == "benefits set", out
     assert out["benefits_read_back"] == ["Everything free.\n"], out
+    assert "group_changes" not in out, out
     paid = _client(model=4)
     out = _set(paid, "free", ["x"], confirm=True)
     assert "REFUSED" in out["status"] and "no free tier" in out["status"], out
@@ -311,6 +332,61 @@ def test_other_line_endings_are_named():
     out = _set(c, "vip", NEW, confirm=True)
     assert "other line endings" in out["status"], out
     assert out["benefits_read_back"] == NEW, out
+
+
+def test_a_free_write_that_changes_the_group_says_so():
+    c = _client(drift={"displayName": "", "membershipModel": 1, "privacy": 0})
+    out = _set(c, "free", ["Everything free."], confirm=True)
+    assert len(c.http.writes) == 1, c.http.writes
+    assert out["status"].startswith("SENT, CHECK GROUP"), out
+    assert out["group_changes"] == {
+        "displayName": {"before": "Some Group", "after": ""},
+        "membershipModel": {"before": 3, "after": 1},
+        "privacy": {"before": 1, "after": 0},
+    }, out["group_changes"]
+    # a product's billing id that moves is a change too
+    before = _about()
+    after = _about()
+    after["pageProps"]["groupMembershipProducts"][1]["monthlyBpId"] = "bp-new"
+    assert list(normalize.group_changes(before, after)) == ["products"]
+    # benefit lines are what changes: they never count
+    after = _about()
+    after["pageProps"]["currentGroup"]["metadata"]["freeBenefits"] = "[]"
+    after["pageProps"]["groupMembershipProducts"][2]["metadata"]["benefits"] = "[]"
+    assert normalize.group_changes(before, after) == {}
+
+
+def test_a_failed_read_back_is_reported_not_raised():
+    from catknows.http import SkoolHTTPError, SkoolSecurityChallenge
+    for error in (SkoolHTTPError("HTTP 500 on /about", 500), ConnectionError("network down"),
+                  KeyError("pageProps")):
+        c = _client(read_back_fails=error)
+        out = _set(c, "vip", NEW, confirm=True)
+        assert len(c.http.writes) == 1, "the write went out"
+        assert out["status"].startswith("SENT, NOT CONFIRMED — reading back failed"), out
+        assert type(error).__name__ in out["status"] and out["benefits_read_back"] is None, out
+    # Skool's security question is never swallowed (AGENTS.md guardrails)
+    c = _client(read_back_fails=SkoolSecurityChallenge("AUTH-SEC-501", "GET", "/about"))
+    try:
+        _set(c, "vip", NEW, confirm=True)
+    except SkoolSecurityChallenge:
+        pass
+    else:
+        raise AssertionError("the security question was swallowed")
+
+
+def test_an_archived_community_stops_at_the_tool():
+    c = _client(archived=True)
+    out = _set(c, "vip", NEW)
+    assert "DRAFT" in out["status"], "archived communities stay readable: the draft works"
+    for tier in ("vip", "free"):
+        try:
+            _set(c, tier, NEW, confirm=True)
+        except ValueError as e:
+            assert "archived" in str(e), e
+        else:
+            raise AssertionError(f"{tier}: an archived community was written to")
+    assert c.http.writes == [], c.http.writes
 
 
 def test_the_tool_is_annotated():

@@ -867,6 +867,35 @@ def benefit_lines(value) -> list[str]:
     return [b for b in value if isinstance(b, str)]
 
 
+_GROUP_GUARD_FIELDS = ("displayName", "description", "membershipModel", "privacy",
+                       "displayPrice", "freeTrialEnabled", "logoUrl")
+_PRODUCT_GUARD_FIELDS = ("id", "tier", "monthlyBpId", "annualBpId", "oneTimeBpId",
+                         "activatedAt", "deactivatedAt")
+
+
+def group_guard(data: dict) -> dict:
+    """What a benefits write must leave alone, from a raw about payload.
+
+    The community's name, display name, description, pricing model, privacy,
+    entry price, trial switch, icon, and per product its id, tier, billing ids
+    and on/off dates. Benefit lines are left out: they are what changes.
+    """
+    pp = data.get("pageProps") or {}
+    group = pp.get("currentGroup") or {}
+    md = group.get("metadata") or {}
+    out = {"name": group.get("name")}
+    out.update({f: md.get(f) for f in _GROUP_GUARD_FIELDS})
+    out["products"] = [{f: p.get(f) for f in _PRODUCT_GUARD_FIELDS}
+                       for p in pp.get("groupMembershipProducts") or []]
+    return out
+
+
+def group_changes(before: dict, after: dict) -> dict:
+    """``{field: {"before", "after"}}`` for every `group_guard` field that differs."""
+    b, a = group_guard(before), group_guard(after)
+    return {k: {"before": b[k], "after": a.get(k)} for k in b if b[k] != a.get(k)}
+
+
 def tier_benefits(data: dict, tier: str) -> dict:
     """The benefit lines one tier shows now, and where they are written.
 

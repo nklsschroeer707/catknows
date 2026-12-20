@@ -20,6 +20,7 @@ import os
 import pathlib
 import re
 import time
+import unicodedata
 from typing import Iterator
 from urllib.parse import quote, urlsplit
 
@@ -979,29 +980,32 @@ class SkoolClient:
     BENEFIT_TIERS = ("free", "standard", "premium", "vip")
     BENEFITS_MAX = 6
     BENEFIT_CHARS = 88
-    # How the lines go out. NOT VERIFIED against Skool: "list" sends a JSON
-    # array of strings, "json" one string holding that array (the form the
-    # about payload stores them in). Every line ends with "\n" either way
-    # (`check_tier_benefits`), as stored. The one switch for both calls; the read-back after a write shows
-    # whether Skool took the form.
+    # How the lines go out: "list" sends a JSON array of strings, "json" one
+    # string holding that array (the form the about payload stores them in).
+    # "list" is verified live for paid tiers (2026-12-20: premium and vip set,
+    # read back exactly, product and billing ids unchanged); the free tier's
+    # call is not yet verified live. Every line ends with "\n" either way
+    # (`check_tier_benefits`), as stored. The one switch for both calls.
     BENEFITS_WIRE = "list"
+    BENEFIT_ENDING_MAX = 2  # "\n" ends a line, "\n\n" adds an empty line after it
 
     @staticmethod
     def benefit_length(line: str) -> int:
         """A line's length as Skool's form counts it: JavaScript's ``.length``,
         UTF-16 code units, so an emoji counts 2."""
-        return len(line.encode("utf-16-le")) // 2
+        return len(line.encode("utf-16-le", "surrogatepass")) // 2
 
     @classmethod
     def check_tier_benefits(cls, benefits) -> list[str]:
         """The new lines of one tier, as Skool stores them: 0 to 6 one-line texts.
 
-        Each line ends in ``"\n"`` (added when missing). Newlines the caller put
-        at the END stay, so ``"text\n\n"`` keeps its empty line after it, as
-        read back from Skool. Spaces around the text are dropped. A blank line, a
-        line break inside the text or a text over 88 characters
-        (`benefit_length`, trailing newlines not counted) is refused with
-        ``ValueError``.
+        Each line ends in ``"\\n"`` (added when missing). Up to two newlines the
+        caller put at the END stay, so ``"text\\n\\n"`` keeps its empty line
+        after it, as read back from Skool. Spaces around the text are dropped.
+        Refused with ``ValueError``: a blank line, more than two newlines at the
+        end, a control character in the text (line breaks, tabs, U+2028/2029
+        and the like), a broken character, a text over 88 characters
+        (`benefit_length`, trailing newlines not counted).
         """
         if isinstance(benefits, str) or not isinstance(benefits, (list, tuple)):
             raise ValueError("benefits must be a list of lines.")
@@ -1014,9 +1018,17 @@ class SkoolClient:
                 raise ValueError(f"benefit {i} is blank.")
             text = line.rstrip("\n")
             ending = line[len(text):] or "\n"
+            if len(ending) > cls.BENEFIT_ENDING_MAX:
+                raise ValueError(f"benefit {i} ends in {len(ending)} line breaks, at most "
+                                 f"{cls.BENEFIT_ENDING_MAX}.")
+            for ch in text:  # before the strip, which would drop some of them unseen
+                kind = unicodedata.category(ch)
+                if kind == "Cs":
+                    raise ValueError(f"benefit {i} has a broken character (a lone surrogate).")
+                if kind == "Cc" or ch in "\u2028\u2029":  # line and paragraph separator (Zl, Zp)
+                    raise ValueError(f"benefit {i} has a control character ({ord(ch):#06x}); "
+                                     "one plain line each.")
             text = text.strip()
-            if "\n" in text or "\r" in text:
-                raise ValueError(f"benefit {i} has a line break inside; one line each.")
             size = cls.benefit_length(text)
             if size > cls.BENEFIT_CHARS:
                 raise ValueError(f"benefit {i} has {size} characters, at most "
@@ -1041,9 +1053,11 @@ class SkoolClient:
         ``PUT /groups/{gid}/membership-products/{product_id}``
         ``{"benefits": ...}``, where ``product_id`` is that tier's ACTIVE
         product (`normalize.tier_benefits` finds it). Nothing else goes out: no
-        price, no new product, no switching on or off. Read from Skool's page
-        code, not watched live; the line form is `BENEFITS_WIRE`. An archived
-        community is refused.
+        price, no new product, no switching on or off. The paid call is
+        verified live (2026-12-20); the free tier's ``PUT /groups/{gid}`` is
+        Skool's general group update and NOT yet verified live, so the MCP
+        tool compares the group before and after it. The line form is
+        `BENEFITS_WIRE`. An archived community is refused.
         """
         if tier not in self.BENEFIT_TIERS:
             raise ValueError(f"tier must be one of: {', '.join(self.BENEFIT_TIERS)}")

@@ -62,13 +62,16 @@ gifted tier back. One member per call, and never a whole list in one go.
 `set_tier_benefits(slug, tier, benefits)` REPLACES the lines one tier shows on
 the pricing cards (`free`, `standard`, `premium`, `vip`; admin with billing
 rights). `benefits` is the whole new list: at most 6 lines, each at most 88
-characters (an emoji counts 2), no line breaks inside. Lines come back and go
+characters (an emoji counts 2), no line breaks or other control characters inside. Lines come back and go
 out as Skool stores them, ending in `\n`; one ending in `\n\n` has an empty line
 after it on the card, so keep that ending when you copy it. Only the tier's ACTIVE product
 is changed; never a price, never a new product. Draft-first: the draft shows
 `benefits_now` and `benefits_new`. After `confirm=true` it reads the tier back:
-`benefits set`, or `SENT, NOT CONFIRMED` with `benefits_read_back`. Whether
-Skool wants the lines as a list or one JSON text is not verified (docs/API.md §6.5c).
+`benefits set`, or `SENT, NOT CONFIRMED` with `benefits_read_back`. Paid tiers
+are verified live (2026-12-20); the free tier is not yet, and goes through
+Skool's general group update: the tool compares the community before and after,
+and `SENT, CHECK GROUP` with `group_changes` means other settings changed: tell
+the human at once (docs/API.md §6.5c).
 
 `create_comment(slug, post_id, content, parent_comment_id="")` covers both
 cases: leave `parent_comment_id` empty to comment under the post, set it to a

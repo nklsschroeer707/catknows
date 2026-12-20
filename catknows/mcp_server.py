@@ -2344,10 +2344,11 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         "description. Skool's editor allows 1000 plain characters; a longer text is "
         "probably refused."
     )
-    _NV_BENEFITS = (
-        "Not verified: whether Skool takes the lines as a list or as one JSON text "
-        "(catknows sends a list); the read-back after the write tells. This REPLACES "
-        "every line of this tier on the public pricing cards. Prices stay as they are."
+    _NV_BENEFITS_FREE = (
+        "Not verified live: the free tier's lines go through Skool's general group "
+        "update. catknows sends only the lines, then compares name, description, "
+        "pricing model, privacy, prices and products before and after, and says "
+        "SENT, CHECK GROUP if anything else changed. This REPLACES every free line."
     )
     _NV_COMMENTS = (
         "Not verified: who the server lets switch comments (the web client offers it to "
@@ -2530,7 +2531,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         keeps the empty line after it, as get_community_about shows. Prices
         and members stay as they are. Draft-first: confirm=false shows the lines now and the new
         ones and changes nothing. Call again with confirm=true once the user
-        approved them; the answer says whether Skool shows them after.
+        approved them; the answer says whether Skool shows them after
+        (and, for free, whether other settings of the community changed).
         """
         skool = _skool()
         if tier not in skool.BENEFIT_TIERS:
@@ -2539,9 +2541,12 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             lines = skool.check_tier_benefits(benefits)
         except ValueError as e:
             return {"status": f"REFUSED — {e} Nothing was changed."}
+        from .http import SkoolSecurityChallenge
+
         client = _get_client()
+        before = client.community_about(community_slug)
         try:
-            now = normalize.tier_benefits(client.community_about(community_slug), tier)
+            now = normalize.tier_benefits(before, tier)
         except ValueError as e:
             return {"status": f"REFUSED — {e}; nothing was changed."}
         shown = {"community": community_slug, "tier": tier,
@@ -2549,23 +2554,38 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         if now["benefits"] == lines:
             return {"status": "unchanged — the tier shows these lines already", **shown}
         if not confirm:
+            # The paid call is verified live (2026-12-20), the free one is not.
             return _draft("DRAFT — nothing was changed", "would_set_benefits", shown,
-                          not_verified=_NV_BENEFITS)
+                          not_verified=_NV_BENEFITS_FREE if tier == "free" else "")
         client.set_tier_benefits(community_slug, tier, lines, product_id=now["product_id"])
-        # The write emptied the read cache: this is Skool's own state.
+        # The write is out. From here nothing raises except Skool's security
+        # question: a failed read-back is reported, not thrown. The write emptied
+        # the read cache, so this is Skool's own state.
+        after, seen = None, None
         try:
-            seen = normalize.tier_benefits(client.community_about(community_slug), tier)["benefits"]
-        except ValueError as e:
-            seen, why = None, str(e)
-        else:
+            after = client.community_about(community_slug)
+            seen = normalize.tier_benefits(after, tier)["benefits"]
             why = "Skool's About page shows other lines"
-        if seen == lines:
+        except SkoolSecurityChallenge:
+            raise
+        except Exception as e:  # noqa: BLE001 — the write already went out
+            why = f"reading back failed ({type(e).__name__}: {e})"
+        # The free tier goes through Skool's general group update: everything
+        # else about the community must look exactly as before.
+        changed = normalize.group_changes(before, after) if after is not None else {}
+        if changed:
+            status = ("SENT, CHECK GROUP — other settings of the community look different "
+                      "after the write; see group_changes and fix them in Skool")
+        elif seen == lines:
             status = "benefits set"
         elif seen and [s.rstrip("\n") for s in seen] == [s.rstrip("\n") for s in lines]:
             status = "benefits set, but Skool keeps other line endings; compare benefits_read_back"
         else:
             status = f"SENT, NOT CONFIRMED — {why}; compare benefits_read_back"
-        return {"status": status, **shown, "benefits_read_back": seen}
+        out = {"status": status, **shown, "benefits_read_back": seen}
+        if changed:
+            out["group_changes"] = changed
+        return out
 
     @mcp.tool()
     def set_post_comments(community_slug: str, post_id: str, enabled: bool,

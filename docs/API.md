@@ -2073,13 +2073,17 @@ subscription are on the same admin window and are **not built**.
 
 ### 6.5c Tier benefits (the lines on the pricing cards) — admin
 
-> **Status: read from Skool's own page code (Nov 2026), never run against Skool
-> by catknows.** One thing is open: whether the write wants the lines as a JSON
-> **array** or as one JSON **string** holding that array (the form the about
-> payload stores). catknows sends an array; `SkoolClient.BENEFITS_WIRE`
-> (`"list"` or `"json"`) switches both calls in one place, and the tool reads
-> the tier back after every write, so a form Skool ignores shows up as
-> "SENT, NOT CONFIRMED".
+> **Status: paid tiers live verified 2026-12-20, list format.** Premium and VIP
+> of a freemium community were set with the lines as a JSON **array**; the read
+> back matched exactly, and the product ids and billing ids stayed the same.
+> **The free tier is not yet verified live.** Its call is Skool's general group
+> update (`PUT /groups/{gid}`), so the tool reads the community before and
+> after it and compares name, display name, description, pricing model,
+> privacy, entry price, trial switch, icon and every product's ids: anything
+> else that changed comes back as "SENT, CHECK GROUP" with `group_changes`.
+> `SkoolClient.BENEFITS_WIRE` stays `"list"`; `"json"` (one JSON **string**
+> holding the array, the form the about payload stores) is the switch should
+> the free call want that form.
 
 **Reading** (public, `about.json`, §6.3):
 
@@ -2091,7 +2095,10 @@ subscription are on the same admin window and are **not built**.
   an empty `deactivatedAt` (or Go's zero time `0001-01-01…`) is on sale.
 - Free tier: `pageProps.currentGroup.metadata.freeBenefits`, same JSON string.
   catknows treats it as shown for free (1) and freemium (3) communities; a
-  tiers (4) community carries it too, as a leftover nobody sees.
+  tiers (4) community carries it too, as a leftover nobody sees. Without a
+  `membershipModel` (many plain free communities) there is no pricing card:
+  `get_community_about` lists no free entry and `set_tier_benefits` refuses
+  `free` ("no free tier (pricing model: None)").
 
 **Writing** (Settings → Pricing, billing admins):
 
@@ -2111,12 +2118,17 @@ JavaScript counts them (UTF-16 code units, so an emoji counts 2).
 **Line endings matter.** Every stored line ends in `"\n"`; one ending in
 `"\n\n"` carries an empty line after it on the card (seen live on a premium
 card, 2026-12-20). catknows compares and writes lines in that stored form: it
-adds a missing `"\n"`, keeps the newlines a caller put at the end, and leaves
-them out of the 88.
+adds a missing `"\n"`, keeps up to two newlines a caller put at the end, and
+leaves them out of the 88. Control characters inside a line (tab, escape,
+U+2028/2029 and the like) and lone surrogates are refused. Whether Skool's
+server takes a line of exactly 88 characters plus its `"\n"` is not tested
+live (the limit comes from the form).
 
 Implemented as `normalize.tier_benefits()` (finds the one active product of a
 tier, refuses none or two), `SkoolClient.set_tier_benefits()` and the
-`set_tier_benefits` MCP tool (draft-first, reads the tier back).
+`set_tier_benefits` MCP tool (draft-first, reads the tier back; a read-back
+that fails is reported as "SENT, NOT CONFIRMED", never raised, except Skool's
+security question, §3).
 `get_community_about` lists every product with `active` and, for free and
 freemium communities, a last `tier: "free"` entry.
 
