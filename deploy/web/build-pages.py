@@ -222,7 +222,12 @@ class Markdown:
         def link(m: re.Match) -> str:
             href = _check_href(m.group(2), self.where)
             self.out.links.append(href)
-            label = self.inline(m.group(1))
+            # The label may already hold slots (`code` is stashed first), so it
+            # is formatted here rather than by a fresh inline() with its own
+            # slots; the loop at the end resolves the nested ones.
+            label = html.escape(m.group(1), quote=False)
+            label = _BOLD.sub(r"<strong>\1</strong>", label)
+            label = _ITALIC.sub(lambda i: f"<em>{i.group(1) or i.group(2)}</em>", label)
             return stash(f'<a href="{html.escape(href)}">{label}</a>')
 
         text = _LINK.sub(link, text)

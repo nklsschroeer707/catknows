@@ -271,12 +271,13 @@ def refuses(src: str, why: str, *more: str):
 
 with tempfile.TemporaryDirectory() as d:   # the good one builds
     Path(d, "a.md").write_text(page_src(extra="faq:\n  - q: Is it free?\n    a: Yes, **on your computer**.\n",
-                                        body="## Steps\n\n1. One\n2. Two\n\n| a | b |\n|---|---|\n| `x<y` | [faq](/faq#cost) |\n\n```bash\necho '<b>'\n```\n\n<script>alert(1)</script>"))
+                                        body="## Steps\n\n1. One\n2. Two\n\n| a | b |\n|---|---|\n| `x<y` | [faq](/faq#cost) |\n\nSee [`get_x` **tool**](/faq).\n\n```bash\necho '<b>'\n```\n\n<script>alert(1)</script>"))
     built = bp.build(Path(d))
     out = built[bp.PAGES_OUT / "test-page.html"]
     ok("<script>alert" not in out and "&lt;script&gt;" in out, "raw HTML must be escaped")
     ok("<code>x&lt;y</code>" in out and "echo &#x27;&lt;b&gt;&#x27;" in out, "code escaped")
     ok('<a href="/faq#cost">faq</a>' in out, "internal link with anchor")
+    ok('<a href="/faq"><code>get_x</code> <strong>tool</strong></a>' in out, "code inside a link label")
     ok('<h2 id="steps">Steps</h2>' in out, "heading ids")
     ok("<strong>on your computer</strong>" in out and "Is it free?" in out, "faq visible")
     sm = built[bp.HERE / "sitemap.xml"]
