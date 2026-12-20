@@ -9,6 +9,12 @@ Author: Niklas Schröer. Source code: https://github.com/nklsschroeer707/catknow
 - [FAQ](https://catknows.app/faq): what to ask, what it can't do, what it costs, where your password goes
 
 ## Guides
+- [Skool API: does Skool have one, and how to get a key](https://catknows.app/skool-api): Skool has no public API. Here is what exists, how to get the Zapier API key, and how to reach your Skool data from Claude, ChatGPT or Python instead.
+- [Skool MCP for ChatGPT: add Skool as a custom MCP server](https://catknows.app/skool-mcp/chatgpt): Connect Skool to ChatGPT by hand: which plans can add a custom MCP server, the exact clicks, the @ mention trick, and why the free plan gets stuck.
+- [Skool MCP for Claude: connect Skool by hand](https://catknows.app/skool-mcp/claude): Add Skool to Claude by hand: a custom connector in the Claude app, a config entry in Claude Desktop, or one command in Claude Code. Plus fixes.
+- [Skool MCP for Cursor: mcp.json setup (now Grok Build)](https://catknows.app/skool-mcp/cursor): Put Skool into Cursor's mcp.json: global or per project, read-only or with writing, and pull a whole community into Markdown files in your repo.
+- [Free Skool MCP: open source, MIT, runs on your computer](https://catknows.app/skool-mcp/free-open-source): Install the free Skool MCP server with pip, test it without any AI, see what stays on your machine, and when hosted is worth $7.
+- [Skool MCP: does Skool have one? Setup, tools, price](https://catknows.app/skool-mcp): What a Skool MCP is, whether Skool has one, and how to connect Skool to Claude or ChatGPT. Open source, free to self-host or $7 a month hosted.
 - [Create Skool calendar events from your AI chat](https://catknows.app/tools/create-calendar-event): create_calendar_event drafts a Skool event with time zone, place, reminder, access and repeats. You approve the draft, then it lands in your calendar.
 - [Write a Skool post from Claude or ChatGPT: create_post](https://catknows.app/tools/create-post): create_post drafts a real Skool post with your AI: text, category, polls, images, video links. You approve the draft first. Never on a schedule.
 - [Skool admin metrics in Claude: get_admin_metrics](https://catknows.app/tools/get-admin-metrics): get_admin_metrics reads the numbers behind your Skool admin dashboard: total and active members over 30 days, plus a year of daily activity.

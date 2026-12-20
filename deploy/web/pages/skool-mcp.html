@@ -3,10 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Skool MCP server: connect Skool to your AI | catknows</title>
-<meta name="description" content="Draft. The full guide to the catknows Skool MCP server is being written: what it does, how to connect it, what it costs.">
+<title>Skool MCP: does Skool have one? Setup, tools, price</title>
+<meta name="description" content="What a Skool MCP is, whether Skool has one, and how to connect Skool to Claude or ChatGPT. Open source, free to self-host or $7 a month hosted.">
 <link rel="canonical" href="https://catknows.app/skool-mcp">
-<meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -14,8 +13,8 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="catknows">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Skool MCP server: connect Skool to your AI | catknows">
-<meta property="og:description" content="Draft. The full guide to the catknows Skool MCP server is being written: what it does, how to connect it, what it costs.">
+<meta property="og:title" content="Skool MCP: does Skool have one? Setup, tools, price">
+<meta property="og:description" content="What a Skool MCP is, whether Skool has one, and how to connect Skool to Claude or ChatGPT. Open source, free to self-host or $7 a month hosted.">
 <meta property="og:url" content="https://catknows.app/skool-mcp">
 <meta property="og:image" content="https://catknows.app/media/og-image.jpg">
 <meta property="og:image:width" content="1200">
@@ -23,11 +22,11 @@
 <meta property="og:image:alt" content="catknows: a Skool community answered inside an AI chat">
 <meta property="article:modified_time" content="2026-12-20">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Skool MCP server: connect Skool to your AI | catknows">
-<meta name="twitter:description" content="Draft. The full guide to the catknows Skool MCP server is being written: what it does, how to connect it, what it costs.">
+<meta name="twitter:title" content="Skool MCP: does Skool have one? Setup, tools, price">
+<meta name="twitter:description" content="What a Skool MCP is, whether Skool has one, and how to connect Skool to Claude or ChatGPT. Open source, free to self-host or $7 a month hosted.">
 <meta name="twitter:image" content="https://catknows.app/media/og-image.jpg">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://catknows.app/#org","name":"catknows","url":"https://catknows.app/","logo":{"@type":"ImageObject","url":"https://catknows.app/icon-512.png","width":512,"height":512},"founder":{"@id":"https://catknows.app/#niklas"},"sameAs":["https://github.com/nklsschroeer707/catknows","https://www.skool.com/cat-knows-1423/about"]},{"@type":"Person","@id":"https://catknows.app/#niklas","name":"Niklas Schröer","url":"https://catknows.app/impressum","sameAs":["https://github.com/nklsschroeer707"],"worksFor":{"@id":"https://catknows.app/#org"}},{"@type":"WebSite","@id":"https://catknows.app/#site","url":"https://catknows.app/","name":"catknows","inLanguage":"en","publisher":{"@id":"https://catknows.app/#org"}},{"@type":"WebPage","@id":"https://catknows.app/skool-mcp#page","url":"https://catknows.app/skool-mcp","name":"Skool MCP server: connect Skool to your AI | catknows","description":"Draft. The full guide to the catknows Skool MCP server is being written: what it does, how to connect it, what it costs.","inLanguage":"en","isPartOf":{"@id":"https://catknows.app/#site"},"publisher":{"@id":"https://catknows.app/#org"},"dateModified":"2026-12-20","about":{"@id":"https://catknows.app/#app"},"breadcrumb":{"@id":"https://catknows.app/skool-mcp#breadcrumb"},"author":{"@id":"https://catknows.app/#niklas"}},{"@type":"BreadcrumbList","@id":"https://catknows.app/skool-mcp#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"catknows","item":"https://catknows.app/"},{"@type":"ListItem","position":2,"name":"Skool MCP","item":"https://catknows.app/skool-mcp"}]},{"@type":"SoftwareApplication","@id":"https://catknows.app/#app","name":"catknows","alternateName":"catknows Skool MCP server","description":"catknows is an open-source MCP server that connects your Skool account to AI apps such as Claude, ChatGPT, Gemini and Meta AI, so you can ask about your communities, members, posts and DMs. Free on your own computer, or $7 a month hosted in Germany.","applicationCategory":"BusinessApplication","operatingSystem":"Any (hosted); macOS, Windows, Linux (self-hosted)","url":"https://catknows.app/","codeRepository":"https://github.com/nklsschroeer707/catknows","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"author":{"@id":"https://catknows.app/#niklas"},"publisher":{"@id":"https://catknows.app/#org"},"offers":[{"@type":"Offer","name":"Self-hosted","price":"0","priceCurrency":"USD"},{"@type":"Offer","name":"Hosted, monthly","price":"7","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"7","priceCurrency":"USD","billingDuration":"P1M","unitCode":"MON"}},{"@type":"Offer","name":"Hosted, yearly","price":"77","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"77","priceCurrency":"USD","billingDuration":"P1Y","unitCode":"ANN"}}]}]}
+{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://catknows.app/#org","name":"catknows","url":"https://catknows.app/","logo":{"@type":"ImageObject","url":"https://catknows.app/icon-512.png","width":512,"height":512},"founder":{"@id":"https://catknows.app/#niklas"},"sameAs":["https://github.com/nklsschroeer707/catknows","https://www.skool.com/cat-knows-1423/about"]},{"@type":"Person","@id":"https://catknows.app/#niklas","name":"Niklas Schröer","url":"https://catknows.app/impressum","sameAs":["https://github.com/nklsschroeer707"],"worksFor":{"@id":"https://catknows.app/#org"}},{"@type":"WebSite","@id":"https://catknows.app/#site","url":"https://catknows.app/","name":"catknows","inLanguage":"en","publisher":{"@id":"https://catknows.app/#org"}},{"@type":"WebPage","@id":"https://catknows.app/skool-mcp#page","url":"https://catknows.app/skool-mcp","name":"Skool MCP: does Skool have one? Setup, tools, price","description":"What a Skool MCP is, whether Skool has one, and how to connect Skool to Claude or ChatGPT. Open source, free to self-host or $7 a month hosted.","inLanguage":"en","isPartOf":{"@id":"https://catknows.app/#site"},"publisher":{"@id":"https://catknows.app/#org"},"dateModified":"2026-12-20","breadcrumb":{"@id":"https://catknows.app/skool-mcp#breadcrumb"},"author":{"@id":"https://catknows.app/#niklas"}},{"@type":"BreadcrumbList","@id":"https://catknows.app/skool-mcp#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"catknows","item":"https://catknows.app/"},{"@type":"ListItem","position":2,"name":"Skool MCP: connect your Skool community to your AI","item":"https://catknows.app/skool-mcp"}]},{"@type":"TechArticle","@id":"https://catknows.app/skool-mcp#article","headline":"Skool MCP: connect your Skool community to your AI","description":"What a Skool MCP is, whether Skool has one, and how to connect Skool to Claude or ChatGPT. Open source, free to self-host or $7 a month hosted.","inLanguage":"en","author":{"@id":"https://catknows.app/#niklas"},"publisher":{"@id":"https://catknows.app/#org"},"dateModified":"2026-12-20","mainEntityOfPage":{"@id":"https://catknows.app/skool-mcp#page"},"image":"https://catknows.app/media/og-image.jpg","about":{"@id":"https://catknows.app/#app"}},{"@type":"SoftwareApplication","@id":"https://catknows.app/#app","name":"catknows","alternateName":"catknows Skool MCP server","description":"catknows is an open-source MCP server that connects your Skool account to AI apps such as Claude, ChatGPT, Gemini and Meta AI, so you can ask about your communities, members, posts and DMs. Free on your own computer, or $7 a month hosted in Germany.","applicationCategory":"BusinessApplication","operatingSystem":"Any (hosted); macOS, Windows, Linux (self-hosted)","url":"https://catknows.app/","codeRepository":"https://github.com/nklsschroeer707/catknows","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"author":{"@id":"https://catknows.app/#niklas"},"publisher":{"@id":"https://catknows.app/#org"},"offers":[{"@type":"Offer","name":"Self-hosted","price":"0","priceCurrency":"USD"},{"@type":"Offer","name":"Hosted, monthly","price":"7","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"7","priceCurrency":"USD","billingDuration":"P1M","unitCode":"MON"}},{"@type":"Offer","name":"Hosted, yearly","price":"77","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"77","priceCurrency":"USD","billingDuration":"P1Y","unitCode":"ANN"}}]}]}
 </script>
 <style>
 :root {
@@ -127,14 +126,115 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
     </a>
     <a class="home" href="/">&larr; Back to catknows.app</a>
   </div>
-  <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">catknows</a></li><li aria-current="page">Skool MCP</li></ol></nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">catknows</a></li><li aria-current="page">Skool MCP: connect your Skool community to your AI</li></ol></nav>
   <div class="header">
-    <h1>Skool MCP server</h1>
+    <h1>Skool MCP: connect your Skool community to your AI</h1>
     <p>Last updated <time datetime="2026-12-20">20 December 2026</time> &middot; by Niklas Schröer</p>
   </div>
   <article class="card">
-<p>Draft. This page is being written and is not published for search yet. Until then, the <a href="/">catknows home page</a> and the <a href="/faq">FAQ</a> have the details.</p>
+<p><em>By <a href="https://github.com/nklsschroeer707">Niklas Schröer</a>, who builds catknows. Last updated 20 December 2026.</em></p>
+<p>Skool has no official MCP server and no public API, so every Skool MCP server is built outside Skool. catknows is one, and I built it. You connect your own Skool login once, then ask Claude, ChatGPT or any AI that speaks MCP about your members, posts, comments and DMs. Free on your own computer, $7 a month on my server in Germany.</p>
+<p>Some paid Skool tools charge $99 a month or more.  Hosted catknows is $7 a month. Self-hosted is free.</p>
+<h2 id="what-is-a-skool-mcp">What is a Skool MCP?</h2>
+<p>MCP stands for Model Context Protocol. It's an open standard that lets AI apps use outside tools (<a href="https://modelcontextprotocol.io">modelcontextprotocol.io</a>). An MCP server is the part that offers those tools. A Skool MCP server offers tools for Skool: list your members, read posts and comments, read your DMs, check your Discovery rank.</p>
+<p>You never call a tool yourself. You ask in normal words, like "Who joined this month but never posted?", and your AI picks the tools it needs. catknows asks Skool with your login, and the answer lands in your chat.</p>
+<p>Skool shows members, posts and DMs on separate pages. Your AI can look at all three at once.</p>
+<h2 id="does-skool-have-an-mcp-server">Does Skool have an MCP server?</h2>
+<p>No. Skool has no official MCP server.  catknows is independent and unofficial, not affiliated with Skool. It talks to the same private endpoints skool.com's own website uses, through your own logged-in session. So it sees what you see when you log in to Skool, and nothing more.</p>
+<p>You can check everything yourself:</p>
+<ul><li>The code is open source under the MIT licence, on <a href="https://github.com/nklsschroeer707/catknows">GitHub</a>. The hosted service runs the code you can read.</li><li>It's on PyPI as <code>skool-mcp-server</code> (and <code>catknows</code>), version 0.2.1.</li><li>It's listed in the MCP Registry at registry.modelcontextprotocol.io as <code>io.github.nklsschroeer707/catknows</code>.</li></ul>
+<h2 id="is-there-a-skool-api-behind-it">Is there a Skool API behind it?</h2>
+<p>Only a private one: Skool's website runs on an undocumented API, and catknows uses it through your login, so you don't need an API key. What exists from Skool itself, and how to get its Zapier key, is on my <a href="/skool-api">Skool API page</a>.</p>
+<h2 id="what-can-you-ask-a-skool-mcp">What can you ask a Skool MCP?</h2>
+<p>Anything your Skool login can see. Start with this one:</p>
+<pre><code class="language-text">Which Skool communities am I in?</code></pre>
+<p>If you get a list with your roles and member counts, it works. Then ask what a dashboard can't answer:</p>
+<ul><li>Who joined this month but never posted?</li><li>Who pays me but has gone quiet since last month?</li><li>Read the last 50 posts. What do my members actually struggle with?</li><li>Which questions were asked twice and never answered?</li><li>Summarize my unread DMs and draft replies to the urgent ones.</li><li>Which communities rank above mine on Discovery, and what do they charge?</li><li>Write my monthly report: growth, top posts, who needs a check-in.</li></ul>
+<h3 id="is-skool-a-crm">Is Skool a CRM?</h3>
+<p>Not really. Skool keeps your members, their join answers and who pays, spread over several pages. With a Skool MCP your AI reads all of it at once, so you can sort members, spot who went quiet and draft check-ins like you would in a CRM.</p>
+<h3 id="can-you-dm-people-on-skool">Can you DM people on Skool?</h3>
+<p>Yes, and your AI can help. With writing on, catknows lets your AI draft a DM and send it after you say yes. Every write shows you the exact text first.</p>
+<h2 id="how-to-set-up-a-skool-mcp">How to set up a Skool MCP</h2>
+<p>There are two ways. Same code, it just runs in a different place.</p>
+<div class="tablewrap"><table><thead><tr><th></th><th>On my server (hosted)</th><th>On your computer (self-hosted)</th></tr></thead><tbody><tr><td>Price</td><td>$7 a month or $77 a year</td><td>Free. I have no plans to charge for it.</td></tr><tr><td>You install</td><td>Nothing</td><td>Python 3.10 or newer, in a terminal</td></tr><tr><td>Your phone</td><td>Works in the Claude app after setup on a computer</td><td>Your computer must be on</td></tr><tr><td>Writing (posts, DMs, courses)</td><td>On, every write is draft first</td><td>Off until you switch it on</td></tr><tr><td>Export to an Obsidian vault</td><td>No</td><td>Yes</td></tr></tbody></table></div>
+<p>Step by step for each app:</p>
+<ul><li><a href="/skool-mcp/claude">Skool MCP for Claude</a>: the Claude app, Claude Desktop and Claude Code</li><li><a href="/skool-mcp/chatgpt">Skool MCP for ChatGPT</a>: which plans can add it, and the clicks</li><li><a href="/skool-mcp/cursor">Skool MCP for Cursor</a>: one entry in mcp.json</li><li><a href="/skool-mcp/openclaw">Skool MCP for OpenClaw</a>: one command, then a probe</li><li><a href="/skool-mcp/free-open-source">Free Skool MCP</a>: install catknows on your own computer</li></ul>
+<h3 id="hosted-no-install">Hosted: no install</h3>
+<ol><li>Create an account on <a href="/">catknows.app</a> and confirm your email.</li><li>Click Connect Skool. Skool's normal login page opens, streamed from my server. Log in like always, with email and password or Google or Apple.</li><li>Add this address to your AI:</li></ol>
+<pre><code class="language-text">https://mcp.catknows.app/mcp</code></pre>
+<p>In Claude: on claude.ai, click your name at the bottom left, then Settings, Connectors and Add custom connector. Name it catknows, paste the address, click Add and Connect, then log in with your catknows account.</p>
+<p>In ChatGPT: go to <a href="https://chatgpt.com/plugins">chatgpt.com/plugins</a>, click the plus button and pick "Add custom MCP server". Name it catknows, paste the address and log in with your catknows account. You don't need Developer Mode for this. As of December 2026, OpenAI lists custom MCP servers for Business and Enterprise/Edu, in the browser only. If you don't see the button, your plan can't do it.</p>
+<p>Do it once on a computer. After that, catknows is also there in the Claude phone app. Other AI apps that speak MCP can use the same address.</p>
+<p>You pay for hosted with Premium in <a href="https://www.skool.com/cat-knows-1423/about">catnose</a>, my Skool community. Use the same Skool account you connected to catknows. Skool takes the payment, so I never see your card.</p>
+<h3 id="self-hosted-free-with-pip">Self-hosted: free, with pip</h3>
+<p>You need Python 3.10 or newer.  Works on macOS, Linux and Windows. On macOS or Linux:</p>
+<pre><code class="language-bash">python3 -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install skool-mcp-server
+playwright install chromium          # on Linux: playwright install --with-deps chromium</code></pre>
+<p>On Windows (PowerShell):</p>
+<pre><code class="language-powershell">py -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install skool-mcp-server
+playwright install chromium</code></pre>
+<p>Then tell your AI where the server is. In Claude Code:</p>
+<pre><code class="language-bash">claude mcp add catknows -- /absolute/path/to/.venv/bin/skool-mcp-server</code></pre>
+<p>In Claude Desktop (Settings, Developer, Edit Config), Cursor or any other MCP app, register it as a stdio server and point it at the command inside your venv:</p>
+<pre><code class="language-json">&quot;catknows&quot;: {
+  &quot;command&quot;: &quot;/absolute/path/to/.venv/bin/skool-mcp-server&quot;
+}</code></pre>
+<p>On Windows the command is <code>.venv\Scripts\skool-mcp-server.exe</code>. Use the absolute path, because your AI app doesn't activate the venv for you.</p>
+<p>The first time your AI uses catknows, a browser window opens once for the Skool login. After that the session is reused. On a machine without a screen, set <code>CATKNOWS_COOKIE</code> to your Cookie header instead.</p>
+<p>Want your AI to write too? Add one line to the config:</p>
+<pre><code class="language-json">&quot;catknows&quot;: {
+  &quot;command&quot;: &quot;/absolute/path/to/.venv/bin/skool-mcp-server&quot;,
+  &quot;env&quot;: { &quot;CATKNOWS_ALLOW_WRITE&quot;: &quot;1&quot; }
+}</code></pre>
+<p>Updating is <code>pip install -U skool-mcp-server</code>, or just tell your AI "update catknows". Reconnect your AI app once afterwards.</p>
+<h2 id="which-tools-does-the-skool-mcp-have">Which tools does the Skool MCP have?</h2>
+<p>Run it yourself and catknows has 83 tools. Out of the box only the 35 reading tools are on. The 48 writing tools show up when you switch writing on, and until then your AI can't even see them.</p>
+<div class="tablewrap"><table><thead><tr><th>Area</th><th>Read (always on)</th><th>Write (with the switch)</th></tr></thead><tbody><tr><td>Members</td><td><a href="/tools/list-members"><code>list_members</code></a>, <a href="/tools/search-members"><code>search_members</code></a>, <code>get_member_profile</code>, <a href="/tools/get-member-course-progress"><code>get_member_course_progress</code></a>, <a href="/tools/get-member-invoices"><code>get_member_invoices</code></a>, <a href="/tools/list-join-requests"><code>list_join_requests</code></a>, <code>get_follows</code></td><td><a href="/tools/review-join-request"><code>review_join_request</code></a>, <code>set_member_tier</code></td></tr><tr><td>Posts and comments</td><td><a href="/tools/list-posts"><code>list_posts</code></a>, <code>get_post</code>, <a href="/tools/get-post-comments"><code>get_post_comments</code></a>, <code>get_post_likes</code>, <code>search_community</code>, <code>get_file_download_url</code>, <a href="/tools/get-video-transcript"><code>get_video_transcript</code></a></td><td><a href="/tools/create-post"><code>create_post</code></a>, <code>edit_post</code>, <code>delete_post</code>, <code>create_comment</code>, <code>edit_comment</code>, <code>delete_comment</code>, <code>vote_post</code>, <code>pin_post</code>, <code>pin_comment</code>, <code>set_post_comments</code>, <code>follow_post</code></td></tr><tr><td>DMs and chat</td><td><a href="/tools/list-chat-channels"><code>list_chat_channels</code></a>, <a href="/tools/read-dms"><code>read_dms</code></a></td><td><a href="/tools/send-dm"><code>send_dm</code></a>, <a href="/tools/start-dm"><code>start_dm</code></a>, <code>mark_chat_read</code>, <code>mark_chat_unread</code>, <code>mark_all_chats_read</code></td></tr><tr><td>Classroom</td><td><a href="/tools/get-classroom"><code>get_classroom</code></a>, <a href="/tools/get-course-tree"><code>get_course_tree</code></a></td><td><code>create_course</code>, <code>create_course_item</code>, <code>update_course_item</code>, <code>duplicate_course_item</code>, <code>move_course_item</code>, <code>delete_course_item</code>, <code>publish_course</code>, <code>set_course_drip</code>, <code>move_course_to_folder</code>, <code>create_course_share_key</code>, <code>import_course</code></td></tr><tr><td>Calendar</td><td><a href="/tools/get-calendar"><code>get_calendar</code></a></td><td><a href="/tools/create-calendar-event"><code>create_calendar_event</code></a>, <code>update_calendar_event</code>, <code>delete_calendar_event</code></td></tr><tr><td>Community setup</td><td><code>get_community_about</code>, <code>get_community_rules</code>, <code>get_community_levels</code>, <code>get_sidebar_links</code></td><td><code>update_about_description</code>, <code>set_community_images</code>, <code>add_about_media</code>, <code>move_about_media</code>, <code>remove_about_media</code>, <code>create_category</code>, <code>rename_category</code>, <code>move_category</code>, <code>delete_category</code>, <code>create_sidebar_link</code>, <code>update_sidebar_link</code>, <code>delete_sidebar_link</code></td></tr><tr><td>Numbers and Discovery</td><td><a href="/tools/get-admin-metrics"><code>get_admin_metrics</code></a>, <a href="/tools/get-growth"><code>get_growth</code></a>, <a href="/tools/get-leaderboard"><code>get_leaderboard</code></a>, <a href="/tools/get-discovery"><code>get_discovery</code></a>, <a href="/tools/get-discovery-rank"><code>get_discovery_rank</code></a>, <a href="/tools/get-revenue-leaderboard"><code>get_revenue_leaderboard</code></a></td><td></td></tr><tr><td>Notifications</td><td><code>get_notifications</code>, <code>get_notification_settings</code></td><td><code>mark_notification_read</code>, <code>mark_all_notifications_read</code>, <code>set_notification_setting</code></td></tr><tr><td>You and catknows</td><td><code>login_to_skool</code>, <code>list_my_communities</code>, <code>update_catknows</code> (self-hosted), <a href="/tools/pull-to-vault"><code>pull_to_vault</code></a> (self-hosted)</td><td><code>update_my_profile</code></td></tr></tbody></table></div>
+<p>The hosted version has no vault export, because my server isn't allowed to write to your disk. It has a tool that makes it forget your Skool login instead, so it's 83 there too.  Every tool with what it does is on the <a href="/tools">tools page</a>.</p>
+<h3 id="how-writing-stays-safe">How writing stays safe</h3>
+<p>With writing on, three guards stay. Most AI apps ask your permission before every tool call. The writing tools are draft first: your AI shows you the exact text, and only after your yes does it call again to post. Emailing all members of a community is a separate switch on top.</p>
+<p>Test writing in a private community first. These posts and DMs go out as you.</p>
+<h2 id="what-does-a-skool-mcp-cost">What does a Skool MCP cost?</h2>
+<div class="tablewrap"><table><thead><tr><th>Way</th><th>Price</th></tr></thead><tbody><tr><td>On your own computer</td><td>$0. I have no plans to charge for it.</td></tr><tr><td>On my server (hosted)</td><td>$7 a month or $77 a year, paid as Premium in catnose</td></tr><tr><td>VIP in catnose</td><td>$67 a month, with nothing extra on purpose</td></tr></tbody></table></div>
+<p>As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month.  VIP is for people who want to chip in so everyone else doesn't have to.</p>
+<p>Made your catknows account before 18 November 2026, 9am Berlin time? Then hosted is free for you.  If you cancel, hosted keeps working until your paid period ends. Then the tools pause and you get one email. Your account and your Skool connection stay, and nothing gets deleted.</p>
+<h2 id="is-a-skool-mcp-safe">Is a Skool MCP safe?</h2>
+<p>Here is what happens with your data on the hosted version:</p>
+<ul><li>You type your Skool password on Skool's own login page, in a browser on my server that is streamed to your screen. I never store it.</li><li>I keep only the session that login creates, encrypted.</li><li>Your Skool data isn't stored. It's fetched when you ask, used for the answer, and gone. The server keeps your account email, your encrypted Skool session and 30 days of technical usage records.</li><li>The server is in Nürnberg, Germany, under GDPR, with a signed processing agreement with the hoster. Details are in the <a href="/privacy">privacy policy</a> and the <a href="/dpa">processing agreement</a>.</li><li>You can disconnect any time, which deletes your stored session. Logging out of all devices on Skool kills every copy of the session anywhere, including mine.</li></ul>
+<p>Self-hosted, nothing goes through my server at all.</p>
+<p>catknows uses Skool's private endpoints. It reads only what your account can see and pauses between requests. Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in <a href="https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md">LEGAL.md</a>. More answers are in the <a href="/faq">FAQ</a>.</p>
+<h2 id="who-uses-it">Who uses it?</h2>
+<p>These numbers come from my own server and my own community:</p>
+<ul><li>89 confirmed accounts on the hosted version, 63 of them with Skool connected, on 19 December 2026.</li><li>16,147 tool calls on my server in 30 days, from 20 November to 19 December 2026.</li><li>By app in the same 30 days: Claude Cowork 5,788, Claude Code 3,594, ChatGPT 2,894, Codex 1,598, plus smaller clients and my own testing.</li><li><a href="https://www.skool.com/cat-knows-1423/about">catnose</a>, where people share what they build with catknows, had 159 members on 20 December 2026.</li></ul>
+<p>In catnose, the owner of a Skool community with 2,600+ members wrote on 17 August 2026: "Got catknows connected to Claude in a couple of minutes. … The part I appreciate most is that it's draft-first: it shows me the exact post before anything goes live."</p>
+<h2 id="what-a-skool-mcp-can-t-do">What a Skool MCP can't do</h2>
+<ul><li>It only sees what you see. Communities you never joined show only what Skool shows everyone: the About page and the Discovery listing.</li><li>Video transcripts work for videos hosted on Skool. Videos from YouTube, Loom or Vimeo have no transcript to fetch.</li><li>Answers are cached for up to ten minutes, so a number you just changed can lag a little. Any write clears the cache.</li><li>One call returns at most a few hundred rows. When a list was cut short, the result says so.</li><li>The streamed Skool login works best in a desktop browser. Everything after that works wherever your AI does.</li></ul>
+<h2 id="about-the-author">About the author</h2>
+<p>I'm Niklas Schröer. I build catknows on my own and run <a href="https://www.skool.com/cat-knows-1423/about">catnose</a>, my Skool community, where I use catknows every day. If you try it, tell me in catnose what you asked your AI first, I'm curious :) You find me on <a href="https://github.com/nklsschroeer707">GitHub</a> and on <a href="https://www.skool.com/@niklas">Skool</a>.</p>
+<p><a href="/auth/login?register=1">Create my account</a></p>
+<p><a href="https://www.skool.com/cat-knows-1423/about">Join catnose on Skool</a></p>
   </article>
+  <section class="card" aria-labelledby="questions">
+<h2 id="questions">Questions</h2>
+<h3 id="does-skool-have-an-mcp-server">Does Skool have an MCP server?</h3>
+<p>Not an official one. Skool has no public API, so every Skool MCP server is built outside Skool. catknows is an independent, open-source one that works through your own Skool login.</p>
+<h3 id="is-there-a-skool-mcp-for-claude">Is there a Skool MCP for Claude?</h3>
+<p>Yes. Add https://mcp.catknows.app/mcp as a custom connector in Claude, or install catknows on your computer with pip install skool-mcp-server and register it in Claude Desktop or Claude Code.</p>
+<h3 id="can-i-use-a-skool-mcp-with-chatgpt">Can I use a Skool MCP with ChatGPT?</h3>
+<p>Yes, if your plan lets you add a custom MCP server. Go to chatgpt.com/plugins, click the plus button, pick Add custom MCP server and paste https://mcp.catknows.app/mcp. As of December 2026, OpenAI lists this for Business and Enterprise/Edu, in the browser only.</p>
+<h3 id="is-there-a-free-skool-mcp">Is there a free Skool MCP?</h3>
+<p>catknows is free when you run it on your own computer, and I have no plans to charge for that. The hosted version on my server costs $7 a month or $77 a year.</p>
+<h3 id="where-is-the-skool-mcp-on-github">Where is the Skool MCP on GitHub?</h3>
+<p>The code is at github.com/nklsschroeer707/catknows under the MIT licence. The hosted service runs the same code.</p>
+<h3 id="is-skool-a-crm">Is Skool a CRM?</h3>
+<p>Skool keeps your members, their join answers and who pays, spread over several pages. With a Skool MCP your AI reads all of it at once, so you can sort members, spot who went quiet and draft check-ins like you would in a CRM.</p>
+<h3 id="can-you-dm-people-on-skool-with-ai">Can you DM people on Skool with AI?</h3>
+<p>Yes, with catknows your AI can draft a DM and send it after you say yes. Every write shows you the exact text first.</p>
+<h3 id="is-catknows-affiliated-with-skool">Is catknows affiliated with Skool?</h3>
+<p>No. catknows is independent and unofficial, not affiliated with Skool. It only sees what your own Skool login sees.</p>
+  </section>
   <div class="more">
     <a class="back" href="/">&larr; catknows.app</a>
     

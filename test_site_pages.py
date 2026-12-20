@@ -136,7 +136,7 @@ for bad in (
     "/.git/config", "/deploy/web/index.html", "/content/skool-mcp", "/build-pages.py",
     "/site_meta.py", "/robots.txt/", "/sitemap.xml.bak", "/media/../index.html",
     "/media/site_meta.py", "/llms-full.txt", "/skool-mcp//claude", "/-skool",
-    "/skool-mcp/claude/", "/nonexistent",
+    "/skool-mcp/claude/x", "/nonexistent",
 ):
     status, _, body = get(bad)
     ok(status == 404, f"{bad}: {status}, want 404")
@@ -230,6 +230,26 @@ for p in pages:
     ok(('<meta name="robots" content="noindex">' in text) == p.noindex, f"{p.slug}: robots meta")
     ok(len(p.title) <= 60 and len(p.description) <= 155, f"{p.slug}: lengths")
     ok(".html" not in "".join(re.findall(r'href="(/[^"]*)"', text)), f"{p.slug}: .html link")
+    # editor notes and their sources never reach the reader
+    source = p.source.read_text(encoding="utf-8")
+    ok("<!--" not in text and "--&gt;" not in text, f"{p.slug}: an HTML comment reached the page")
+    for note in re.findall(r"<!--(.*?)-->", source, re.S):
+        bit = note.strip()[:40]
+        ok(not bit or bit not in text, f"{p.slug}: comment text {bit!r} on the page")
+    ok("Draft." not in text, f"{p.slug}: still the draft placeholder")
+
+# -- the Skool MCP pages (search work, 2026-12-20) ----------------------------------
+by_slug = {p.slug: p for p in pages}
+for slug in ("skool-mcp", "skool-api", "skool-mcp/claude", "skool-mcp/chatgpt",
+             "skool-mcp/cursor", "skool-mcp/openclaw", "skool-mcp/free-open-source"):
+    ok(slug in by_slug, f"page {slug} missing")
+ok({p.slug for p in pages if p.noindex} == {"skool-mcp/openclaw"},
+   f"noindex pages: {sorted(p.slug for p in pages if p.noindex)}")
+pillar = get("/skool-mcp")[2].decode()
+for anchor in ("is-a-skool-mcp-safe", "which-tools-does-the-skool-mcp-have"):
+    ok(f'id="{anchor}"' in pillar, f"/skool-mcp has no #{anchor}")
+for guide in ("claude", "chatgpt", "cursor", "openclaw", "free-open-source"):
+    ok(f'href="/skool-mcp/{guide}"' in pillar, f"/skool-mcp does not link /skool-mcp/{guide}")
 
 for path in ("/", "/faq", "/privacy", "/dpa", "/legal", "/impressum"):
     text = get(path)[2].decode()

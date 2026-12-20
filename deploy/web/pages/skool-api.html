@@ -3,10 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Does Skool have an API? | catknows</title>
-<meta name="description" content="Draft. A guide to what Skool offers for developers and how catknows reads your own Skool data through MCP is being written.">
+<title>Skool API: does Skool have one, and how to get a key</title>
+<meta name="description" content="Skool has no public API. Here is what exists, how to get the Zapier API key, and how to reach your Skool data from Claude, ChatGPT or Python instead.">
 <link rel="canonical" href="https://catknows.app/skool-api">
-<meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -14,8 +13,8 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="catknows">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Does Skool have an API? | catknows">
-<meta property="og:description" content="Draft. A guide to what Skool offers for developers and how catknows reads your own Skool data through MCP is being written.">
+<meta property="og:title" content="Skool API: does Skool have one, and how to get a key">
+<meta property="og:description" content="Skool has no public API. Here is what exists, how to get the Zapier API key, and how to reach your Skool data from Claude, ChatGPT or Python instead.">
 <meta property="og:url" content="https://catknows.app/skool-api">
 <meta property="og:image" content="https://catknows.app/media/og-image.jpg">
 <meta property="og:image:width" content="1200">
@@ -23,11 +22,11 @@
 <meta property="og:image:alt" content="catknows: a Skool community answered inside an AI chat">
 <meta property="article:modified_time" content="2026-12-20">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Does Skool have an API? | catknows">
-<meta name="twitter:description" content="Draft. A guide to what Skool offers for developers and how catknows reads your own Skool data through MCP is being written.">
+<meta name="twitter:title" content="Skool API: does Skool have one, and how to get a key">
+<meta name="twitter:description" content="Skool has no public API. Here is what exists, how to get the Zapier API key, and how to reach your Skool data from Claude, ChatGPT or Python instead.">
 <meta name="twitter:image" content="https://catknows.app/media/og-image.jpg">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://catknows.app/#org","name":"catknows","url":"https://catknows.app/","logo":{"@type":"ImageObject","url":"https://catknows.app/icon-512.png","width":512,"height":512},"founder":{"@id":"https://catknows.app/#niklas"},"sameAs":["https://github.com/nklsschroeer707/catknows","https://www.skool.com/cat-knows-1423/about"]},{"@type":"Person","@id":"https://catknows.app/#niklas","name":"Niklas Schröer","url":"https://catknows.app/impressum","sameAs":["https://github.com/nklsschroeer707"],"worksFor":{"@id":"https://catknows.app/#org"}},{"@type":"WebSite","@id":"https://catknows.app/#site","url":"https://catknows.app/","name":"catknows","inLanguage":"en","publisher":{"@id":"https://catknows.app/#org"}},{"@type":"WebPage","@id":"https://catknows.app/skool-api#page","url":"https://catknows.app/skool-api","name":"Does Skool have an API? | catknows","description":"Draft. A guide to what Skool offers for developers and how catknows reads your own Skool data through MCP is being written.","inLanguage":"en","isPartOf":{"@id":"https://catknows.app/#site"},"publisher":{"@id":"https://catknows.app/#org"},"dateModified":"2026-12-20","breadcrumb":{"@id":"https://catknows.app/skool-api#breadcrumb"},"author":{"@id":"https://catknows.app/#niklas"}},{"@type":"BreadcrumbList","@id":"https://catknows.app/skool-api#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"catknows","item":"https://catknows.app/"},{"@type":"ListItem","position":2,"name":"Skool API","item":"https://catknows.app/skool-api"}]},{"@type":"TechArticle","@id":"https://catknows.app/skool-api#article","headline":"Does Skool have an API?","description":"Draft. A guide to what Skool offers for developers and how catknows reads your own Skool data through MCP is being written.","inLanguage":"en","author":{"@id":"https://catknows.app/#niklas"},"publisher":{"@id":"https://catknows.app/#org"},"dateModified":"2026-12-20","mainEntityOfPage":{"@id":"https://catknows.app/skool-api#page"},"image":"https://catknows.app/media/og-image.jpg","about":{"@id":"https://catknows.app/#app"}},{"@type":"SoftwareApplication","@id":"https://catknows.app/#app","name":"catknows","alternateName":"catknows Skool MCP server","description":"catknows is an open-source MCP server that connects your Skool account to AI apps such as Claude, ChatGPT, Gemini and Meta AI, so you can ask about your communities, members, posts and DMs. Free on your own computer, or $7 a month hosted in Germany.","applicationCategory":"BusinessApplication","operatingSystem":"Any (hosted); macOS, Windows, Linux (self-hosted)","url":"https://catknows.app/","codeRepository":"https://github.com/nklsschroeer707/catknows","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"author":{"@id":"https://catknows.app/#niklas"},"publisher":{"@id":"https://catknows.app/#org"},"offers":[{"@type":"Offer","name":"Self-hosted","price":"0","priceCurrency":"USD"},{"@type":"Offer","name":"Hosted, monthly","price":"7","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"7","priceCurrency":"USD","billingDuration":"P1M","unitCode":"MON"}},{"@type":"Offer","name":"Hosted, yearly","price":"77","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"77","priceCurrency":"USD","billingDuration":"P1Y","unitCode":"ANN"}}]}]}
+{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://catknows.app/#org","name":"catknows","url":"https://catknows.app/","logo":{"@type":"ImageObject","url":"https://catknows.app/icon-512.png","width":512,"height":512},"founder":{"@id":"https://catknows.app/#niklas"},"sameAs":["https://github.com/nklsschroeer707/catknows","https://www.skool.com/cat-knows-1423/about"]},{"@type":"Person","@id":"https://catknows.app/#niklas","name":"Niklas Schröer","url":"https://catknows.app/impressum","sameAs":["https://github.com/nklsschroeer707"],"worksFor":{"@id":"https://catknows.app/#org"}},{"@type":"WebSite","@id":"https://catknows.app/#site","url":"https://catknows.app/","name":"catknows","inLanguage":"en","publisher":{"@id":"https://catknows.app/#org"}},{"@type":"WebPage","@id":"https://catknows.app/skool-api#page","url":"https://catknows.app/skool-api","name":"Skool API: does Skool have one, and how to get a key","description":"Skool has no public API. Here is what exists, how to get the Zapier API key, and how to reach your Skool data from Claude, ChatGPT or Python instead.","inLanguage":"en","isPartOf":{"@id":"https://catknows.app/#site"},"publisher":{"@id":"https://catknows.app/#org"},"dateModified":"2026-12-20","breadcrumb":{"@id":"https://catknows.app/skool-api#breadcrumb"},"author":{"@id":"https://catknows.app/#niklas"}},{"@type":"BreadcrumbList","@id":"https://catknows.app/skool-api#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"catknows","item":"https://catknows.app/"},{"@type":"ListItem","position":2,"name":"Does Skool have an API?","item":"https://catknows.app/skool-api"}]},{"@type":"TechArticle","@id":"https://catknows.app/skool-api#article","headline":"Does Skool have an API?","description":"Skool has no public API. Here is what exists, how to get the Zapier API key, and how to reach your Skool data from Claude, ChatGPT or Python instead.","inLanguage":"en","author":{"@id":"https://catknows.app/#niklas"},"publisher":{"@id":"https://catknows.app/#org"},"dateModified":"2026-12-20","mainEntityOfPage":{"@id":"https://catknows.app/skool-api#page"},"image":"https://catknows.app/media/og-image.jpg","about":{"@id":"https://catknows.app/#app"}},{"@type":"SoftwareApplication","@id":"https://catknows.app/#app","name":"catknows","alternateName":"catknows Skool MCP server","description":"catknows is an open-source MCP server that connects your Skool account to AI apps such as Claude, ChatGPT, Gemini and Meta AI, so you can ask about your communities, members, posts and DMs. Free on your own computer, or $7 a month hosted in Germany.","applicationCategory":"BusinessApplication","operatingSystem":"Any (hosted); macOS, Windows, Linux (self-hosted)","url":"https://catknows.app/","codeRepository":"https://github.com/nklsschroeer707/catknows","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"author":{"@id":"https://catknows.app/#niklas"},"publisher":{"@id":"https://catknows.app/#org"},"offers":[{"@type":"Offer","name":"Self-hosted","price":"0","priceCurrency":"USD"},{"@type":"Offer","name":"Hosted, monthly","price":"7","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"7","priceCurrency":"USD","billingDuration":"P1M","unitCode":"MON"}},{"@type":"Offer","name":"Hosted, yearly","price":"77","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"77","priceCurrency":"USD","billingDuration":"P1Y","unitCode":"ANN"}}]}]}
 </script>
 <style>
 :root {
@@ -127,14 +126,75 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
     </a>
     <a class="home" href="/">&larr; Back to catknows.app</a>
   </div>
-  <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">catknows</a></li><li aria-current="page">Skool API</li></ol></nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">catknows</a></li><li aria-current="page">Does Skool have an API?</li></ol></nav>
   <div class="header">
     <h1>Does Skool have an API?</h1>
     <p>Last updated <time datetime="2026-12-20">20 December 2026</time> &middot; by Niklas Schröer</p>
   </div>
   <article class="card">
-<p>Draft. This page is being written and is not published for search yet. Until then, see the <a href="/skool-mcp">Skool MCP overview</a> and the <a href="/faq">FAQ</a>.</p>
+<p><em>By <a href="https://github.com/nklsschroeer707">Niklas Schröer</a>, who builds catknows. Published 20 December 2026. Last updated 20 December 2026.</em></p>
+<p>No, Skool has no public API for reading your community data. Its website runs on a private, undocumented API, and the one API key Skool gives you belongs to its Zapier plugin. I built catknows, an open-source tool and Python library that uses your own Skool login, so Claude, ChatGPT or your own code can read your members, posts, comments and DMs.</p>
+<h2 id="does-skool-have-an-api">Does Skool have an API?</h2>
+<p>Only a private one. When you click around skool.com, the page loads its data from that API. Skool doesn't document it for outside developers, and it sits behind a firewall that blocks requests which don't look like a real browser.</p>
+<p>So a normal script with an API key won't get you far. You'd need a logged-in session, the right headers and a browser-like connection. catknows sends the cookies, the headers and a real browser fingerprint for you.</p>
+<p>I wrote down everything I found about those endpoints, with headers and JSON fields, in <a href="https://github.com/nklsschroeer707/catknows/blob/main/docs/API.md">docs/API.md</a>. You can hand that file to Claude or Codex and have it build a client in any language.</p>
+<h2 id="how-to-get-a-skool-api-key">How to get a Skool API key</h2>
+<p>If you need the key from Skool's own Zapier plugin, this is the way, as I read it from Skool's settings in November 2026:</p>
+<ol><li>Open your community's settings. You need to be an admin.</li><li>Go to the Plugins tab.</li><li>Open Zapier integration. Skool creates the key the first time you open it.</li></ol>
+<p>The Zapier plugin has a Pro badge, so it needs Skool's Pro plan. On Hobby, Skool shows you the upgrade window instead. If you click "Generate new API key", the old key stops working.</p>
+<p>Skool lists four things the key is for:</p>
+<ul><li>Send paying members (name and email) to your CRM.</li><li>Send membership questions and answers.</li><li>Invite a member.</li><li>Unlock a course for a member.</li></ul>
+<p>There is also a Webhook plugin on Pro. It gives you a URL that invites a person when you append their email, like <code>yourwebhookurl?email=bob@gmail.com</code>.</p>
+<p>None of those four jobs reads posts, comments, DMs, your Discovery rank or your growth numbers. For that you need something else.</p>
+<h2 id="do-you-need-an-api-key-for-catknows">Do you need an API key for catknows?</h2>
+<p>No. catknows uses your normal Skool login. On the hosted version you type your password on Skool's own login page, in a browser on my server. I never store it. Self-hosted, a browser window opens once on your own computer. How the login and your data are handled is on the <a href="/skool-mcp#is-a-skool-mcp-safe">Skool MCP page</a>.</p>
+<h2 id="what-catknows-does-instead">What catknows does instead</h2>
+<p>catknows has 83 tools: 35 only read and are on by default, 48 write and appear only when you switch writing on. The hosted version swaps the vault export for a tool that makes it forget your Skool login. The full list is on the <a href="/skool-mcp#which-tools-does-the-skool-mcp-have">Skool MCP page</a>.</p>
+<p>You can use it four ways:</p>
+<ul><li>As an MCP server in your AI. Hosted at <code>https://mcp.catknows.app/mcp</code>, or on your computer with <code>pip install skool-mcp-server</code>. Steps for Claude are on <a href="/skool-mcp/claude">Skool MCP for Claude</a>, the free install on <a href="/skool-mcp/free-open-source">Free Skool MCP</a>.</li><li>As a Python library, if you want to write your own code:</li></ul>
+<pre><code class="language-python">from catknows import SkoolClient, login
+from catknows import normalize
+
+client = SkoolClient(login())          # opens a browser the first time, reuses after
+
+for user in client.members(&quot;my-community&quot;):
+    m = normalize.member(user)
+    print(m[&quot;name&quot;], m[&quot;role&quot;], m[&quot;points&quot;])</code></pre>
+<ul><li>From the command line, to pull a community into an Obsidian vault with one Markdown note per member and post:</li></ul>
+<pre><code class="language-bash">python -m catknows pull your-community-slug --vault ./MyVault</code></pre>
+<ul><li>As raw JSON. Every library method returns Skool's raw JSON, and <code>normalize</code> turns it into flat records.</li></ul>
+<h2 id="what-can-you-build-with-it">What can you build with it?</h2>
+<h3 id="skool-analytics">Skool analytics</h3>
+<p>Your AI can read your admin metrics, your growth chart, your Discovery rank and the leaderboards. It can also read the global revenue leaderboard, which lists the top 100 communities with their monthly recurring revenue.  You can ask for a dashboard. I haven't tested every setup.</p>
+<p>Self-hosted, <code>python -m catknows.snapshot</code> writes your community's numbers to a file every time it runs. Put it on a schedule, and you get one file per run and can chart the growth yourself.</p>
+<h3 id="skool-as-a-crm">Skool as a CRM</h3>
+<p>Skool keeps your members, their join answers, their course progress and their invoices on different pages. catknows reads all of it, so your AI can sort members by how active they are, read join answers for buyers, and draft a check-in DM. Through your AI's other connectors, it can put the result into Notion or wherever you keep notes.</p>
+<h3 id="n8n-and-zapier">n8n and Zapier</h3>
+<p>Skool's own Zapier plugin covers the four jobs above. For everything else, catknows speaks MCP and comes as a Python library. If your automation tool can call an MCP server or run Python, it may work with catknows; I haven't tried. If you build a recipe, show it in <a href="https://www.skool.com/cat-knows-1423/about">catnose</a> and I'll add it here.</p>
+<h2 id="is-it-allowed">Is it allowed?</h2>
+<p>catknows is independent and unofficial, not affiliated with Skool. It drives your own logged-in session and pauses between requests. Besides your own communities it reads only what Skool shows everyone, like Discovery and the leaderboards. Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in <a href="https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md">LEGAL.md</a>.</p>
+<h2 id="price">Price</h2>
+<p>Self-hosted is free. I have no plans to charge for it. Hosted costs $7 a month or $77 a year, paid as Premium in catnose.  As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month.  More on prices and accounts is in the <a href="/faq">FAQ</a>.</p>
+<h2 id="about-the-author">About the author</h2>
+<p>I'm Niklas Schröer. I build catknows on my own and run <a href="https://www.skool.com/cat-knows-1423/about">catnose</a>, my Skool community, where I use catknows every day. If you build something with the library, show me in catnose, I love seeing that :) You find me on <a href="https://github.com/nklsschroeer707">GitHub</a>, on <a href="https://www.skool.com/@niklas">Skool</a> and on <a href="/">catknows.app</a>.</p>
+<p><a href="/auth/login?register=1">Create my account</a></p>
+<p><a href="https://www.skool.com/cat-knows-1423/about">Join catnose on Skool</a></p>
   </article>
+  <section class="card" aria-labelledby="questions">
+<h2 id="questions">Questions</h2>
+<h3 id="does-skool-have-an-api">Does Skool have an API?</h3>
+<p>Skool has no public API for reading your community data. Its website runs on a private, undocumented API. catknows uses that API through your own Skool login, so your AI or your own code can read your data.</p>
+<h3 id="how-do-i-get-a-skool-api-key">How do I get a Skool API key?</h3>
+<p>As of November 2026, the API key Skool gives you belongs to its Zapier plugin. As an admin, open your community settings, go to Plugins and open Zapier integration. Skool creates the key the first time you open it. The plugin needs the Pro plan.</p>
+<h3 id="what-can-the-skool-zapier-api-key-do">What can the Skool Zapier API key do?</h3>
+<p>Skool lists four uses: send paying members to your CRM, send membership questions and answers, invite a member, and unlock a course for a member.</p>
+<h3 id="does-skool-have-webhooks">Does Skool have webhooks?</h3>
+<p>As of November 2026, Skool has a Webhook plugin on the Pro plan. It gives you a URL that invites a person when you add their email to the end of it.</p>
+<h3 id="is-there-skool-api-documentation">Is there Skool API documentation?</h3>
+<p>Not from Skool. I documented the private endpoints catknows uses, with headers and JSON fields, in docs/API.md on GitHub.</p>
+<h3 id="do-i-need-an-api-key-for-catknows">Do I need an API key for catknows?</h3>
+<p>No. catknows uses your normal Skool login. You log in once on Skool's own login page.</p>
+  </section>
   <div class="more">
     <a class="back" href="/">&larr; catknows.app</a>
     <a class="back" href="/skool-mcp">Skool MCP overview &rarr;</a>
