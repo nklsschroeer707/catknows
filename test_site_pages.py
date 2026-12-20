@@ -142,6 +142,16 @@ for bad in (
     ok(status == 404, f"{bad}: {status}, want 404")
     ok(b"import " not in body and b"root:" not in body, f"{bad}: leaked a file")
 
+# -- very long paths: 404, never a 500 from "File name too long" ----------------------
+for bad in ("/" + "a" * 2000, "/" + "a" * 256, "/skool-mcp/" + "b" * 300,
+            "/" + "a" * 300 + "/", "/" + "-".join(["ab"] * 40)):
+    status, _, _ = get(bad)
+    ok(status == 404, f"long path ({len(bad)} chars): {status}, want 404")
+from unittest import mock  # noqa: E402
+with mock.patch.object(Path, "is_file", side_effect=OSError(36, "File name too long")):
+    ok(dashboard._page_file("skool-mcp") is None, "_page_file must swallow OSError")
+    ok(get("/skool-mcp")[0] == 404, "an OSError in the page route is a 404, not a 500")
+
 # -- IndexNow key file: only with a key in the environment --------------------------
 status, _, _ = get("/0123456789abcdef.txt")
 ok(status == 404, "no key set, so no key file")

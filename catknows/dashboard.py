@@ -553,14 +553,17 @@ def _page_file(slug: str) -> Path | None:
     """The generated page for a slug, or None. Belt and braces: the pattern
     already rules out traversal, and the resolved file must still sit inside
     PAGES."""
-    if not _SLUG.fullmatch(slug):
+    # 90 is the longest slug build-pages.py accepts; anything longer cannot be
+    # a page, and a segment over 255 bytes would make the file system raise
+    # "File name too long" instead of answering "no".
+    if len(slug) > 90 or not _SLUG.fullmatch(slug):
         return None
     f = PAGES / f"{slug}.html"
     try:
         f.resolve().relative_to(PAGES.resolve())
+        return f if f.is_file() else None
     except (OSError, ValueError):
         return None
-    return f if f.is_file() else None
 
 
 def _indexnow_key() -> str:
