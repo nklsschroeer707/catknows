@@ -149,7 +149,7 @@ def jsonld(nodes: list[dict]) -> str:
 
 def head_tags(*, url: str, title: str, description: str, og_type: str = "website",
               noindex: bool = False, modified: str | None = None,
-              locale: str = "en_US") -> str:
+              published: str | None = None, locale: str = "en_US") -> str:
     """Canonical, robots, icons, Open Graph and Twitter. Not <title> and not
     the description meta: those stay where each page already writes them."""
     e = lambda s: html.escape(s, quote=True)  # noqa: E731
@@ -175,6 +175,8 @@ def head_tags(*, url: str, title: str, description: str, og_type: str = "website
         f'<meta property="og:image:height" content="{h}">',
         f'<meta property="og:image:alt" content="{e(OG_IMAGE_ALT)}">',
     ]
+    if published and og_type == "article":
+        lines.append(f'<meta property="article:published_time" content="{published}">')
     if modified and og_type == "article":
         lines.append(f'<meta property="article:modified_time" content="{modified}">')
     lines += [

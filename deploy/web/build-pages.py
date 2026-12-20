@@ -50,7 +50,7 @@ _spec.loader.exec_module(build_legal)
 
 TITLE_MAX = 60
 DESCRIPTION_MAX = 155
-SCHEMAS = ("article", "howto", "software", "faq", "none")
+SCHEMAS = ("article", "blogposting", "howto", "software", "faq", "none")
 REQUIRED = ("slug", "title", "description", "h1", "updated", "schema")
 OPTIONAL = ("faq", "noindex", "label", "published")
 
@@ -181,6 +181,7 @@ class Rendered:
     links: list[str] = field(default_factory=list)
     headings: list[tuple[int, str, str]] = field(default_factory=list)
     steps: list[str] = field(default_factory=list)   # first ordered list, as text
+    images: list[tuple[str, str, int, int]] = field(default_factory=list)  # src, alt, w, h
 
 
 def _check_href(href: str, where: str) -> str:
@@ -217,8 +218,19 @@ class Markdown:
         def image(m: re.Match) -> str:
             src = _check_href(m.group(2), self.where)
             self.out.links.append(src)
-            return stash(f'<img src="{html.escape(src)}" alt="{html.escape(m.group(1))}" '
-                         f'loading="lazy">')
+            alt = m.group(1).strip()
+            size = ""
+            if src.startswith("/media/"):
+                # Our own pictures: alt text is required, and width/height come
+                # from the file, so the page does not jump while it loads.
+                if not alt:
+                    raise ContentError(f"{self.where}: image {src!r} needs alt text")
+                dims = image_size(HERE / src.removeprefix("/media/"))
+                if dims:
+                    self.out.images.append((src, alt, *dims))
+                    size = f'width="{dims[0]}" height="{dims[1]}" '
+            return stash(f'<img src="{html.escape(src)}" alt="{html.escape(alt)}" '
+                         f'{size}loading="lazy">')
 
         text = _IMAGE.sub(image, text)
 
@@ -389,6 +401,28 @@ class Markdown:
         return f"<{tag}{attr}>{body}</{tag}>", i
 
 
+def image_size(path: Path) -> tuple[int, int] | None:
+    """(width, height) of a PNG or JPEG, read from its header; None when the
+    file is missing or neither (check_links reports a missing /media/ file)."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+    if data[:2] == b"\xff\xd8":
+        i = 2
+        while i + 9 < len(data):
+            if data[i] != 0xFF:
+                return None
+            marker, length = data[i + 1], int.from_bytes(data[i + 2:i + 4], "big")
+            if marker in (0xC0, 0xC1, 0xC2):
+                return (int.from_bytes(data[i + 7:i + 9], "big"),
+                        int.from_bytes(data[i + 5:i + 7], "big"))
+            i += 2 + length
+    return None
+
+
 def _plain(md_inline: str) -> str:
     """Inline Markdown to plain text (for JSON-LD)."""
     t = _CODE.sub(r"\1", md_inline)
@@ -510,6 +544,8 @@ def load(path: Path) -> Page:
     page.body = Markdown(where).convert(body)
     if not page.body.html.strip() and not faq:
         raise ContentError(f"{where}: the page has no body text")
+    if schema == "blogposting" and not page.published:
+        raise ContentError(f"{where}: schema blogposting needs published: (datePublished)")
     if schema == "howto" and not page.body.steps:
         raise ContentError(f"{where}: schema howto needs a numbered list (the steps)")
     _lint_claims("\n".join([title, desc, page.h1, body] +
@@ -634,6 +670,25 @@ def _jsonld_nodes(page: Page, crumbs: list[tuple[str, str]]) -> list[dict]:
         if page.published:
             art["datePublished"] = page.published
         nodes.append(art)
+    if page.schema == "blogposting":
+        # A blog post: author spelled out (name, url, sameAs) for readers of
+        # this node alone; image is the post's first own picture, else the
+        # link-preview image. Every value is visible on the page.
+        first = page.body.images[0] if page.body.images else None
+        nodes.append({
+            "@type": "BlogPosting", "@id": f"{url}#article", "headline": page.h1,
+            "description": page.description, "inLanguage": "en",
+            "datePublished": page.published, "dateModified": page.updated,
+            "author": {"@type": "Person", "@id": site_meta.PERSON_ID,
+                       "name": site_meta.AUTHOR, "url": site_meta.PERSON["url"],
+                       "sameAs": site_meta.PERSON["sameAs"]},
+            "publisher": {"@id": site_meta.ORG_ID},
+            "mainEntityOfPage": {"@id": f"{url}#page"},
+            "image": ({"@type": "ImageObject", "url": site_meta.ORIGIN + first[0],
+                       "width": first[2], "height": first[3], "caption": first[1]}
+                      if first else site_meta.OG_IMAGE),
+            "about": {"@id": site_meta.APP_ID},
+        })
     if page.schema == "howto":
         nodes.append({
             "@type": "HowTo", "@id": f"{url}#howto", "name": page.h1,
@@ -669,12 +724,15 @@ def render(page: Page, by_slug: dict[str, Page]) -> str:
                        f'<p>{md.inline(x["a"])}</p>' for x in page.faq)
         page.body.links += md.out.links
         faq_html = f'\n  <section class="card" aria-labelledby="questions">\n<h2 id="questions">Questions</h2>\n{qa}\n  </section>'
+    published = (f'Published <time datetime="{page.published}">{_nice_date(page.published)}'
+                 f'</time> &middot; ' if page.published else "")
     hub = "" if page.slug == "skool-mcp" else '<a class="back" href="/skool-mcp">Skool MCP overview &rarr;</a>'
     head = "\n".join([
         f"<title>{e(page.title)}</title>",
         f'<meta name="description" content="{e(page.description)}">',
         site_meta.head_tags(url=page.url, title=page.title, description=page.description,
-                            og_type="article", noindex=page.noindex, modified=page.updated),
+                            og_type="article", noindex=page.noindex, modified=page.updated,
+                            published=page.published or None),
         site_meta.jsonld(_jsonld_nodes(page, crumbs)),
     ])
     return f"""<!DOCTYPE html>
@@ -694,7 +752,7 @@ def render(page: Page, by_slug: dict[str, Page]) -> str:
   <nav class="crumbs" aria-label="Breadcrumb"><ol>{crumb_html}</ol></nav>
   <div class="header">
     <h1>{e(page.h1)}</h1>
-    <p>Last updated <time datetime="{page.updated}">{_nice_date(page.updated)}</time> &middot; by {e(site_meta.AUTHOR)}</p>
+    <p>{published}Last updated <time datetime="{page.updated}">{_nice_date(page.updated)}</time> &middot; by {e(site_meta.AUTHOR)}</p>
   </div>
   <article class="card">
 {page.body.html}

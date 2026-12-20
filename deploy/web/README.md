@@ -93,9 +93,9 @@ title: "Connect Skool to Claude with MCP | catknows"   # <title>, max 60 chars
 description: "…"                # meta description, max 155 chars, unique
 h1: Connect Skool to Claude     # the page's only H1
 updated: 2026-12-20             # YYYY-MM-DD: "Last updated", dateModified, <lastmod>
-schema: howto                   # article | howto | software | faq | none
+schema: howto                   # article | blogposting | howto | software | faq | none
 label: Claude                   # optional: short name in breadcrumbs (default: h1)
-published: 2026-12-20           # optional: datePublished
+published: 2026-12-20           # optional: datePublished (required for blogposting)
 noindex: true                   # optional: not in sitemap/llms.txt, robots noindex
 faq:                            # optional; required for schema: faq
   - q: Does it work on the free Claude plan?
@@ -114,7 +114,10 @@ Body in Markdown. Start at `##`; the H1 comes from `h1`.
 - **title / description**: unique across all pages; the description may not
   repeat the title. Values with `:` or `#` need quotes.
 - **schema**: `article` → TechArticle; `howto` → TechArticle + HowTo, whose
-  steps are the first numbered list in the body (required); `software` → the
+  steps are the first numbered list in the body (required); `blogposting` →
+  BlogPosting with headline, datePublished (shown as "Published …" in the
+  header), dateModified, the author spelled out (name, url, sameAs) and as
+  image the post's first own picture (else the link-preview image); `software` → the
   SoftwareApplication from `site_meta.py`; `faq` → FAQPage from the `faq:`
   list; `none` → only the base graph. Every page also gets Organization,
   Person (Niklas Schröer as author), WebSite, WebPage with `dateModified` and a
@@ -123,6 +126,9 @@ Body in Markdown. Start at `##`; the H1 comes from `h1`.
   lists (nest by indenting), tables with a `|---|` row, fenced code blocks,
   `>` quotes, `---` rules, `[links](…)`, `![images](/media/…)`, `**bold**`,
   `*italic*`, `` `code` ``. Raw HTML is shown as text, never rendered.
+  An own picture (`/media/…`) needs alt text; its width and height are read
+  from the file, and the file needs an entry in `LANDING_MEDIA` like any
+  other asset (JPEG, at most 1400 px wide and 200 KB, like the blog pictures).
   `<!-- comments -->` are dropped (notes for editors).
 - **Links** are absolute (`/skool-mcp`, `/skool-mcp#setup`, `https://…`) or
   anchors (`#setup`). The build fails on an internal link to a page that does

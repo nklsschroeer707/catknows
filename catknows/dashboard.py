@@ -499,11 +499,13 @@ async def home(request):
 
 
 # The landing page's own media, by exact filename. An allowlist, not a
-# directory: /media/<name> can never reach anything but these four files.
+# directory: /media/<name> can never reach anything but these files.
 LANDING_MEDIA = frozenset({
     "bg.mp4", "header-loop.mp4", "header-loop-mobile.mp4", "header-poster.jpg",
     # The link-preview image every page names in og:image (build-assets.py).
     "og-image.jpg",
+    # Pictures in the blog posts (deploy/web/content/blog/), sample data only.
+    "blog-desk-report.jpg", "blog-skills-claude-code.jpg",
 })
 
 
