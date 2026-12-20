@@ -9,6 +9,9 @@ Author: Niklas Schröer. Source code: https://github.com/nklsschroeer707/catknow
 - [FAQ](https://catknows.app/faq): what to ask, what it can't do, what it costs, where your password goes
 
 ## Guides
+- [I rebuilt a $99 a month Skool tool with one prompt](https://catknows.app/blog/rebuild-99-skool-tool): Follow-up DMs, cancel alerts, keyword replies, member tags and planned posts for Skool, done with one AI prompt and catknows instead of $99 a month.
+- [Skool MCP update: 25% lighter tool list and 6 skills](https://catknows.app/blog/skool-mcp-update-skills): I cut the catknows tool list by a quarter, from 26,901 to 20,218 tokens in Claude Code, and added six skills. What changed and how to get it.
+- [catknows blog: building a Skool MCP in the open](https://catknows.app/blog): Notes from building catknows, the open-source Skool MCP server: real numbers, updates and what I got wrong, written by the person who builds it.
 - [Skool API: does Skool have one, and how to get a key](https://catknows.app/skool-api): Skool has no public API. Here is what exists, how to get the Zapier API key, and how to reach your Skool data from Claude, ChatGPT or Python instead.
 - [Skool MCP for ChatGPT: add Skool as a custom MCP server](https://catknows.app/skool-mcp/chatgpt): Connect Skool to ChatGPT by hand: which plans can add a custom MCP server, the exact clicks, the @ mention trick, and why the free plan gets stuck.
 - [Skool MCP for Claude: connect Skool by hand](https://catknows.app/skool-mcp/claude): Add Skool to Claude by hand: a custom connector in the Claude app, a config entry in Claude Desktop, or one command in Claude Code. Plus fixes.

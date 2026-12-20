@@ -440,6 +440,61 @@ with tempfile.TemporaryDirectory() as d:   # allowed phrasing passes
     bp.build(Path(d))
     ok(True, "allowed phrasing and real link targets")
 
+# -- the blog: /blog, /blog/<slug>, BlogPosting that matches the visible page ---------
+for slug in ("blog", "blog/rebuild-99-skool-tool", "blog/skool-mcp-update-skills"):
+    ok(slug in by_slug, f"page {slug} missing")
+blog_index = get("/blog")[2].decode()
+for p in pages:
+    if p.slug.startswith("blog/"):
+        ok(f'href="/{p.slug}"' in blog_index, f"/blog does not list /{p.slug}")
+        ok(f'href="/{p.slug}"' in pillar, f"/skool-mcp does not link /{p.slug}")
+        ok(p.schema == "blogposting", f"{p.slug}: blog posts use schema blogposting")
+for p in pages:
+    if p.schema != "blogposting":
+        continue
+    text = get(f"/{p.slug}")[2].decode()
+    graph = json.loads(re.search(r'ld\+json">\n(.*?)\n</script>', text, re.S)[1])["@graph"]
+    posts = [n for n in graph if n["@type"] == "BlogPosting"]
+    ok(len(posts) == 1, f"{p.slug}: {len(posts)} BlogPosting nodes")
+    post = posts[0]
+    seen = bp.visible_text(text)
+    ok(post["headline"] == p.h1 and f"<h1>{p.h1}</h1>".replace("&", "&amp;") in text,
+       f"{p.slug}: headline is not the visible H1")
+    ok(post["datePublished"] == p.published and f'Published <time datetime="{p.published}">' in text,
+       f"{p.slug}: datePublished not shown")
+    ok(post["dateModified"] == p.updated, f"{p.slug}: dateModified")
+    ok(post["author"]["name"] == "Niklas Schröer" and post["author"]["url"].startswith("https://")
+       and post["author"]["sameAs"] and "Niklas Schröer" in seen, f"{p.slug}: author")
+    ok(f'<meta property="article:published_time" content="{p.published}">' in text,
+       f"{p.slug}: article:published_time")
+    img = post["image"]
+    ok(isinstance(img, dict) and img["url"].startswith("https://catknows.app/media/"),
+       f"{p.slug}: image should be the post's own picture")
+    src = img["url"].removeprefix("https://catknows.app")
+    tag = re.search(rf'<img src="{re.escape(src)}"[^>]*>', text)
+    ok(tag and f'width="{img["width"]}" height="{img["height"]}"' in tag[0]
+       and 'alt=""' not in tag[0], f"{p.slug}: <img> without alt or size")
+    status, headers, body = get(src)
+    ok(status == 200 and headers["content-type"] == "image/jpeg" and len(body) <= 200_000,
+       f"{src}: {status}, {headers.get('content-type')}, {len(body)} bytes")
+    ok(bp.image_size(WEB / src.removeprefix("/media/"))[0] <= 1400, f"{src}: wider than 1400")
+    ok(seen.count("About the author") == 1, f"{p.slug}: author box missing or doubled")
+    ok("Skool's terms may forbid automated access, and using catknows could put your "
+       "account at risk." in seen, f"{p.slug}: the Skool terms sentence is missing")
+    ok("—" not in seen and "–" not in seen, f"{p.slug}: a dash on the page")
+
+refuses(page_src(schema="blogposting"), "blogposting without published")
+refuses(page_src(body="![](/media/og-image.jpg)"), "own image without alt text")
+with tempfile.TemporaryDirectory() as d:
+    Path(d, "a.md").write_text(page_src(schema="blogposting", extra="published: 2026-11-30\n",
+                                        body="Text.\n\n![The preview](/media/og-image.jpg)"))
+    out = bp.build(Path(d))[bp.PAGES_OUT / "test-page.html"]
+    ok('alt="The preview" width="1200" height="630"' in out, "image size read from the file")
+    g = json.loads(re.search(r'ld\+json">\n(.*?)\n</script>', out, re.S)[1])["@graph"]
+    post = next(n for n in g if n["@type"] == "BlogPosting")
+    ok(post["image"]["url"] == "https://catknows.app/media/og-image.jpg"
+       and post["datePublished"] == "2026-11-30", "BlogPosting image and date")
+
 # main() exits non-zero on a bad page
 with tempfile.TemporaryDirectory() as d:
     Path(d, "a.md").write_text(page_src(desc="x" * 200))

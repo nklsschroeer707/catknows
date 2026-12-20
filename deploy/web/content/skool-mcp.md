@@ -235,6 +235,10 @@ In catnose, the owner of a Skool community with 2,600+ members wrote on 17 Augus
 
 <!-- Quelle Liste (zehn Minuten, einige hundert Zeilen): deploy/web/faq.html Abschnitt „What it can’t do“, 20.12.2026 -->
 
+## From the blog
+
+On the [blog](/blog) I write up what I build with catknows, with the numbers. Start with [how I rebuilt a $99 a month Skool tool with one prompt](/blog/rebuild-99-skool-tool) or [the update that made the tool list a quarter lighter](/blog/skool-mcp-update-skills).
+
 ## About the author
 
 I'm Niklas Schröer. I build catknows on my own and run [catnose](https://www.skool.com/cat-knows-1423/about), my Skool community, where I use catknows every day. If you try it, tell me in catnose what you asked your AI first, I'm curious :) You find me on [GitHub](https://github.com/nklsschroeer707) and on [Skool](https://www.skool.com/@niklas).
