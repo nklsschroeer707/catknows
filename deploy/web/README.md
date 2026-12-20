@@ -14,6 +14,7 @@ Standalone HTML, no dependencies, no build tooling on the host. Upload and done.
 | `header-loop-mobile.mp4` | `catknows.app/media/…` | same clip, 1280×640 |
 | `header-poster.jpg` | `catknows.app/media/…` | its first frame |
 | `pages/<slug>.html` | `catknows.app/<slug>` | `content/**/*.md` via `build-pages.py` |
+| `content/tools.md`, `content/tools/*.md` | `catknows.app/tools[/<tool>]` | `../../catknows/mcp_server.py` + `tool-notes/*.md` via `build-tools.py` |
 | `sitemap.xml`, `llms.txt` | `catknows.app/…` | `build-pages.py` (never by hand) |
 | `robots.txt` | `catknows.app/robots.txt` | hand-written |
 | `favicon.ico/.svg`, `apple-touch-icon.png`, `icon-512.png` | `catknows.app/…` | `build-assets.py` |
@@ -131,6 +132,39 @@ fact (price, licence) changes in one place.
 only rewrites the block between `<!-- seo:begin … -->` and `<!-- seo:end -->`
 in their `<head>`, taking title and description from the page itself, so a new
 landing title means: edit `index.html`, re-run the build.
+
+## Tool pages (`/tools`, `/tools/<tool>`)
+
+```bash
+python3 deploy/web/build-tools.py           # writes content/tools.md + content/tools/*.md, prints the quality table
+python3 deploy/web/build-tools.py --check   # fails if those files are out of date
+python3 deploy/web/build-pages.py           # then as always
+```
+
+`build-tools.py` reads `catknows/mcp_server.py` with `ast` (no import, no
+network): every `@mcp.tool()`, its parameters, whether it sits behind
+`CATKNOWS_ALLOW_WRITE`, and the first sentence of its docstring. `/tools` lists
+all of them in the groups of `GROUPS` in the script; a new tool that is in no
+group fails the build, so the overview cannot fall behind the code.
+
+A tool gets its own page only when `tool-notes/<tool_name>.md` exists. The note
+is the page's own text, written by hand: `## params` (one line per parameter,
+must match the code), `## why`, `## ask`, `## example` (made-up names, marked
+as examples), `## limits`, `## faq` (2 or 3 `Q:`/`A:`), and front matter
+`title`, `description`, `h1`, `related` (2 to 4 tools that have a page). Type,
+default, read/write, write switch and "draft first" come from the code. Write
+tools get the Skool terms line with the LEGAL.md link automatically.
+
+The build refuses a page with fewer than 300 hand-written words, or whose text
+shares 40 % or more of its 5-word shingles with the other tool pages (template
+text and FAQ count), titles or descriptions that share a scaffold, and any
+dash (— or –) in a note. Tools without a note get no page at all, not a
+`noindex` one: /tools already serves readers, and a page with nothing but a
+docstring is the thin page search engines punish. More pages = more notes,
+one batch at a time.
+
+`test_tool_pages.py` compares /tools and every parameter table with what the
+running server registers, and checks the quality bar and the refusals.
 
 ## Why HTML pages and not just the Markdown in the repo
 
