@@ -8,6 +8,34 @@ Author: Niklas Schröer. Source code: https://github.com/nklsschroeer707/catknow
 - [catknows, the Skool MCP server](https://catknows.app/): what it does, prices, live numbers from the catnose community
 - [FAQ](https://catknows.app/faq): what to ask, what it can't do, what it costs, where your password goes
 
+## Guides
+- [Create Skool calendar events from your AI chat](https://catknows.app/tools/create-calendar-event): create_calendar_event drafts a Skool event with time zone, place, reminder, access and repeats. You approve the draft, then it lands in your calendar.
+- [Write a Skool post from Claude or ChatGPT: create_post](https://catknows.app/tools/create-post): create_post drafts a real Skool post with your AI: text, category, polls, images, video links. You approve the draft first. Never on a schedule.
+- [Skool admin metrics in Claude: get_admin_metrics](https://catknows.app/tools/get-admin-metrics): get_admin_metrics reads the numbers behind your Skool admin dashboard: total and active members over 30 days, plus a year of daily activity.
+- [Skool calendar events, read by your AI: get_calendar](https://catknows.app/tools/get-calendar): get_calendar lists the events in a Skool community's calendar for one month: title, start, end, time zone, place and cover. Ask what's on this week.
+- [List Skool courses with AI: the get_classroom tool](https://catknows.app/tools/get-classroom): get_classroom returns the course tiles of a Skool classroom: title, description, module count, access, privacy and draft state, ready for your AI.
+- [Read a whole Skool course with AI: get_course_tree](https://catknows.app/tools/get-course-tree): get_course_tree opens one Skool course: every folder and page in order, with ids, draft state, page text and video links. Great for audits and summaries.
+- [Your Skool Discovery rank, even beyond the top 1000](https://catknows.app/tools/get-discovery-rank): get_discovery_rank tells you as the owner where your community stands on Skool Discovery: overall rank, category rank, visibility and boost status.
+- [Search Skool Discovery from your AI: get_discovery](https://catknows.app/tools/get-discovery): get_discovery reads one page of Skool's Discovery board or its search: rank, name, price, members and category tags. Research a niche before you build.
+- [Skool growth stats with AI: visitors, sign-ups, MRR](https://catknows.app/tools/get-growth): get_growth reads your Skool admin dashboard: about-page visitors, sign-ups, conversion, new MRR, sources, plus retention and MRR charts. Last 30 days.
+- [Skool leaderboard API for your AI: get_leaderboard](https://catknows.app/tools/get-leaderboard): get_leaderboard reads a Skool community's points board for all time, 30 days or 7 days: top 10, your own rank, level names and what each level unlocks.
+- [Skool course progress per member, via MCP](https://catknows.app/tools/get-member-course-progress): get_member_course_progress shows how far one member is in each of your Skool courses: lessons done, percent, and which courses they can open.
+- [Skool payments: one member's invoices in your AI chat](https://catknows.app/tools/get-member-invoices): get_member_invoices lists a member's Skool invoices with status, amount, tax, attempts, refunds and disputes. Admin only, no card data, no e-mails.
+- [Summarise a Skool comment thread with get_post_comments](https://catknows.app/tools/get-post-comments): get_post_comments loads the whole nested comment thread of one Skool post, replies included, so your AI can summarise it or find open questions.
+- [Top-earning Skool communities by MRR, read by your AI](https://catknows.app/tools/get-revenue-leaderboard): get_revenue_leaderboard reads Skool's top-earning board: top 100 overall or top 50 per category, with MRR, growth, traffic and your own standing.
+- [Skool video transcript for your AI: get_video_transcript](https://catknows.app/tools/get-video-transcript): get_video_transcript reads the captions Skool makes for videos it hosts in a post: full text plus timestamps. Turn a 40 minute replay into notes.
+- [Skool DM inbox in your AI: list_chat_channels](https://catknows.app/tools/list-chat-channels): list_chat_channels shows your Skool chats with participants, last message and read receipts. Ask your AI who is waiting for an answer from you.
+- [Skool join requests and answers, read by your AI](https://catknows.app/tools/list-join-requests): list_join_requests shows pending Skool applications with every answered join question, source, location and Skool's spam flag. E-mails come masked.
+- [Skool MCP list_members: export members with AI](https://catknows.app/tools/list-members): list_members hands your AI the member list of a Skool community: points, level, last active, and for admins who pays, who cancels and whose card failed.
+- [Read your Skool feed with AI: the list_posts tool](https://catknows.app/tools/list-posts): list_posts gives your AI the posts of a Skool community, sorted by activity, newest or top, filtered by category, author or unread. Up to 200 per call.
+- [Back up a Skool community to Obsidian with pull_to_vault](https://catknows.app/tools/pull-to-vault): pull_to_vault copies members, posts and comments of a Skool community into Markdown notes with YAML front matter. Runs on your own computer only.
+- [Read and summarise Skool DMs with Claude: read_dms](https://catknows.app/tools/read-dms): read_dms loads the messages of one Skool chat, oldest to newest, with files. Ask your AI what you promised someone or what a long chat was about.
+- [Approve or decline Skool join requests from your AI](https://catknows.app/tools/review-join-request): review_join_request approves or declines one pending Skool application. Draft first, one person per call, refuses ids that aren't in the queue.
+- [Find a Skool member by name: search_members](https://catknows.app/tools/search-members): search_members uses Skool's @mention search so your AI finds one person fast: handle, id, points and level. At most 7 hits, no contact data.
+- [Reply to Skool DMs with AI help, one by one: send_dm](https://catknows.app/tools/send-dm): send_dm sends a real Skool DM into an existing chat after you approved the draft. For personal replies with AI help, not for mass messaging.
+- [First DM to a Skool member, drafted with AI: start_dm](https://catknows.app/tools/start-dm): start_dm opens a new Skool chat with one member and sends your approved first message. A few per day at most, it's the riskiest action on Skool.
+- [Every catknows tool for Skool, grouped | catknows](https://catknows.app/tools): All 83 Skool tools of the catknows MCP server: 35 read, 48 write once you switch writing on. Grouped, one line each.
+
 ## Trust and legal
 - [Privacy policy](https://catknows.app/privacy)
 - [Data processing agreement](https://catknows.app/dpa)

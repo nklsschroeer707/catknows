@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Approve or decline Skool join requests from your AI</title>
+<meta name="description" content="review_join_request approves or declines one pending Skool application. Draft first, one person per call, refuses ids that aren&#x27;t in the queue.">
+<link rel="canonical" href="https://catknows.app/tools/review-join-request">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0F0E0C">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="catknows">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Approve or decline Skool join requests from your AI">
+<meta property="og:description" content="review_join_request approves or declines one pending Skool application. Draft first, one person per call, refuses ids that aren&#x27;t in the queue.">
+<meta property="og:url" content="https://catknows.app/tools/review-join-request">
+<meta property="og:image" content="https://catknows.app/media/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="catknows: a Skool community answered inside an AI chat">
+<meta property="article:modified_time" content="2026-12-20">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Approve or decline Skool join requests from your AI">
+<meta name="twitter:description" content="review_join_request approves or declines one pending Skool application. Draft first, one person per call, refuses ids that aren&#x27;t in the queue.">
+<meta name="twitter:image" content="https://catknows.app/media/og-image.jpg">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://catknows.app/#org","name":"catknows","url":"https://catknows.app/","logo":{"@type":"ImageObject","url":"https://catknows.app/icon-512.png","width":512,"height":512},"founder":{"@id":"https://catknows.app/#niklas"},"sameAs":["https://github.com/nklsschroeer707/catknows","https://www.skool.com/cat-knows-1423/about"]},{"@type":"Person","@id":"https://catknows.app/#niklas","name":"Niklas Schröer","url":"https://catknows.app/impressum","sameAs":["https://github.com/nklsschroeer707"],"worksFor":{"@id":"https://catknows.app/#org"}},{"@type":"WebSite","@id":"https://catknows.app/#site","url":"https://catknows.app/","name":"catknows","inLanguage":"en","publisher":{"@id":"https://catknows.app/#org"}},{"@type":"WebPage","@id":"https://catknows.app/tools/review-join-request#page","url":"https://catknows.app/tools/review-join-request","name":"Approve or decline Skool join requests from your AI","description":"review_join_request approves or declines one pending Skool application. Draft first, one person per call, refuses ids that aren't in the queue.","inLanguage":"en","isPartOf":{"@id":"https://catknows.app/#site"},"publisher":{"@id":"https://catknows.app/#org"},"dateModified":"2026-12-20","breadcrumb":{"@id":"https://catknows.app/tools/review-join-request#breadcrumb"},"author":{"@id":"https://catknows.app/#niklas"}},{"@type":"BreadcrumbList","@id":"https://catknows.app/tools/review-join-request#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"catknows","item":"https://catknows.app/"},{"@type":"ListItem","position":2,"name":"Tools","item":"https://catknows.app/tools"},{"@type":"ListItem","position":3,"name":"review_join_request","item":"https://catknows.app/tools/review-join-request"}]},{"@type":"TechArticle","@id":"https://catknows.app/tools/review-join-request#article","headline":"review_join_request, letting people in (or not) from the chat","description":"review_join_request approves or declines one pending Skool application. Draft first, one person per call, refuses ids that aren't in the queue.","inLanguage":"en","author":{"@id":"https://catknows.app/#niklas"},"publisher":{"@id":"https://catknows.app/#org"},"dateModified":"2026-12-20","mainEntityOfPage":{"@id":"https://catknows.app/tools/review-join-request#page"},"image":"https://catknows.app/media/og-image.jpg","about":{"@id":"https://catknows.app/#app"}},{"@type":"SoftwareApplication","@id":"https://catknows.app/#app","name":"catknows","alternateName":"catknows Skool MCP server","description":"catknows is an open-source MCP server that connects your Skool account to AI apps such as Claude, ChatGPT, Gemini and Meta AI, so you can ask about your communities, members, posts and DMs. Free on your own computer, or $7 a month hosted in Germany.","applicationCategory":"BusinessApplication","operatingSystem":"Any (hosted); macOS, Windows, Linux (self-hosted)","url":"https://catknows.app/","codeRepository":"https://github.com/nklsschroeer707/catknows","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"author":{"@id":"https://catknows.app/#niklas"},"publisher":{"@id":"https://catknows.app/#org"},"offers":[{"@type":"Offer","name":"Self-hosted","price":"0","priceCurrency":"USD"},{"@type":"Offer","name":"Hosted, monthly","price":"7","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"7","priceCurrency":"USD","billingDuration":"P1M","unitCode":"MON"}},{"@type":"Offer","name":"Hosted, yearly","price":"77","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"77","priceCurrency":"USD","billingDuration":"P1Y","unitCode":"ANN"}}]}]}
+</script>
+<style>
+:root {
+  --bg: #0F0E0C; --card: #1A1816; --line: #2A2724;
+  --ink: #F5F0EB; --dim: #9C9690; --muted: #6B6560;
+  --brand: #FF5C8A; --brand-deep: #E04570; --coral: #F0786A;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+       background: var(--bg); color: var(--ink); min-height: 100vh;
+       padding: 28px 16px 40px; -webkit-font-smoothing: antialiased; }
+.container { max-width: 820px; margin: 0 auto; }
+.topbar { display: flex; align-items: center; justify-content: space-between;
+          gap: 16px; margin-bottom: 26px; }
+/* The cat mark from the landing page, corner-sized. Static: on a legal page
+   the draw animation is noise, and it would replay on every navigation. */
+.mark { display: block; width: 72px; line-height: 0; padding: 2px 0; }
+.mark svg { width: 100%; height: auto; overflow: visible; }
+.mark:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px;
+                      border-radius: 4px; }
+.mark .whisker, .mark .snout { fill: none; stroke: var(--ink);
+                               stroke-width: 2.6; stroke-linecap: round; }
+.mark .heart { fill: var(--brand); }
+.home { font-family: var(--mono); font-size: 0.78rem; color: var(--dim);
+        text-decoration: none; border: 1px solid var(--line);
+        padding: 7px 13px; border-radius: 999px; white-space: nowrap; }
+.home:hover { color: var(--ink); border-color: var(--brand); }
+.header { margin-bottom: 26px; }
+.header h1 { font-size: 1.7em; color: var(--ink); margin-bottom: 6px;
+             letter-spacing: -0.02em; }
+.header p { color: var(--dim); font-size: 0.92em; font-family: var(--mono); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+        padding: 26px 30px; line-height: 1.75; margin-bottom: 20px; }
+h2 { color: var(--brand); font-size: 1.18em; margin: 30px 0 12px;
+     letter-spacing: -0.01em; }
+h2:first-child { margin-top: 0; }
+h3 { color: var(--coral); font-size: 1.02em; margin: 22px 0 8px; }
+h4 { color: var(--ink); font-size: 0.97em; margin: 16px 0 6px; }
+p, li { margin-bottom: 10px; font-size: 0.95em; color: var(--ink); }
+ul, ol { margin-left: 22px; margin-bottom: 12px; }
+a { color: var(--brand); text-underline-offset: 3px; }
+a:hover { color: var(--ink); }
+code { background: #221F1C; padding: 1px 6px; border-radius: 4px;
+       font-size: 0.88em; font-family: var(--mono); color: var(--ink); }
+pre { background: #131110; border: 1px solid var(--line); border-radius: 8px;
+      padding: 14px 16px; margin: 12px 0; overflow-x: auto; }
+pre code { background: none; padding: 0; font-size: 0.86em; line-height: 1.55; }
+blockquote { border-left: 3px solid var(--coral); padding: 4px 0 4px 16px;
+             margin: 14px 0; color: var(--dim); }
+blockquote p:last-child { margin-bottom: 0; }
+hr { border: none; border-top: 1px solid var(--line); margin: 28px 0; }
+.tablewrap { overflow-x: auto; margin: 14px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92em; }
+th, td { border: 1px solid var(--line); padding: 9px 12px; text-align: left;
+         vertical-align: top; }
+th { background: #221F1C; color: var(--ink); font-weight: 600; }
+.back { display: inline-block; margin-top: 4px; color: var(--brand);
+        text-decoration: none; font-size: 0.9em; font-family: var(--mono); }
+.back:hover { text-decoration: underline; }
+.foot { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center;
+        justify-content: center; margin-top: 26px; padding-top: 18px;
+        border-top: 1px solid var(--line);
+        font-family: var(--mono); font-size: 0.74rem; }
+.foot a { color: var(--dim); text-decoration: none; }
+.foot a:hover { color: var(--ink); text-decoration: underline; }
+
+.crumbs { font-family: var(--mono); font-size: 0.78rem; color: var(--dim);
+          margin: -8px 0 18px; }
+.crumbs ol { list-style: none; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 0; }
+.crumbs li { margin: 0; font-size: inherit; color: var(--dim); }
+.crumbs li + li::before { content: "/"; margin: 0 8px; color: var(--muted); }
+.crumbs a { color: var(--dim); text-decoration: none; }
+.crumbs a:hover { color: var(--ink); text-decoration: underline; }
+.crumbs [aria-current] { color: var(--ink); }
+.card img { max-width: 100%; height: auto; border-radius: 8px; }
+.card li > ul, .card li > ol { margin-top: 8px; }
+.more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <a class="mark" href="/" aria-label="catknows &mdash; home">
+      <svg viewBox="0 0 500 200" aria-hidden="true">
+        <path class="whisker" d="M18 62 C 80 58, 148 70, 205 92"/>
+        <path class="whisker" d="M10 96 C 76 94, 146 98, 205 104"/>
+        <path class="whisker" d="M20 132 C 82 132, 150 124, 206 114"/>
+        <path class="whisker" d="M482 62 C 420 58, 352 70, 295 92"/>
+        <path class="whisker" d="M490 96 C 424 94, 354 98, 295 104"/>
+        <path class="whisker" d="M480 132 C 418 132, 350 124, 294 114"/>
+        <path class="snout" d="M250 108 C 250 132, 240 146, 226 146 C 214 146, 208 137, 208 128"/>
+        <path class="snout" d="M250 108 C 250 132, 260 146, 274 146 C 286 146, 292 137, 292 128"/>
+        <path class="heart" d="M250 104 C 243 96, 232 92, 226 99 C 219 106, 224 116, 250 132
+                               C 276 116, 281 106, 274 99 C 268 92, 257 96, 250 104 Z"/>
+      </svg>
+    </a>
+    <a class="home" href="/">&larr; Back to catknows.app</a>
+  </div>
+  <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">catknows</a></li><li><a href="/tools">Tools</a></li><li aria-current="page">review_join_request</li></ol></nav>
+  <div class="header">
+    <h1>review_join_request, letting people in (or not) from the chat</h1>
+    <p>Last updated <time datetime="2026-12-20">20 December 2026</time> &middot; by Niklas Schröer</p>
+  </div>
+  <article class="card">
+<p><code>review_join_request</code> approves or declines one person in your join queue. It's the other half of <code>list_join_requests</code>: first your AI reads the queue with you, then it acts on the ones you decided.</p>
+<p>The flow I'd use: "go through the queue, tell me who looks fine". The AI reads the answers, suggests "approve Alex and Cleo, decline the link spammer", and then drafts each decision. The draft shows who the request is from. You say yes, it sends that one decision. Then the next.</p>
+<p>That sounds slower than a big "approve all" button, and it is a bit slower. It's on purpose. Letting a bot army into a paid community is a mess to clean up, and declining a real person by accident is worse. One person, one draft, one yes.</p>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>review_join_request</code></td></tr><tr><td>Reads or writes</td><td>writes to Skool</td></tr><tr><td>Needs the write switch</td><td>only with <code>CATKNOWS_ALLOW_WRITE=1</code></td></tr><tr><td>Draft first</td><td>yes, nothing happens until you confirm</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>a draft first, the result after you confirm</td></tr></tbody></table></div>
+<h2 id="what-to-ask-your-ai">What to ask your AI</h2>
+<ul><li>"Approve Example Alex from the join queue."</li><li>"Decline the request with the spam flag, but show me who it is first."</li><li>"Go through the queue and approve everyone who answered all three questions. Ask me before each one."</li><li>"Approve Cleo and send her a short welcome DM afterwards."</li></ul>
+<h2 id="what-comes-back">What comes back</h2>
+<p>The draft for one decision looks roughly like this (an invented applicant):</p>
+<div class="tablewrap"><table><thead><tr><th>Field</th><th>Draft</th></tr></thead><tbody><tr><td>status</td><td>draft, nothing was changed</td></tr><tr><td>would_approve</td><td>Example Cleo Testcase, applied 3 days ago, no spam flag, her answers</td></tr><tr><td>next step</td><td>show this to you, wait for your yes</td></tr></tbody></table></div>
+<p>After your yes the same call runs with <code>confirm=true</code> and comes back with <code>approved</code>, the member_id and the name.</p>
+<h2 id="parameters">Parameters</h2>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>community_slug</code></td><td>text</td><td>required</td><td>The community the request belongs to, from its skool.com address.</td></tr><tr><td><code>member_id</code></td><td>text</td><td>required</td><td>The applicant's member_id from list_join_requests.</td></tr><tr><td><code>decision</code></td><td>text</td><td>required</td><td>approve or decline. Nothing else is accepted.</td></tr><tr><td><code>confirm</code></td><td>true / false</td><td><code>false</code></td><td>false shows a draft and changes nothing. true makes the decision, after you said yes.</td></tr></tbody></table></div>
+<h2 id="limits-and-gotchas">Limits and gotchas</h2>
+<ul><li>Needs the write switch (<code>CATKNOWS_ALLOW_WRITE=1</code>). Without it your AI can't even see this tool.</li><li>One person per call. There is no "approve all", and asking your AI for one gives you many small drafts.</li><li>Ids that aren't in the join queue right now are refused. That's a safety catch: the same Skool call would otherwise change the role of an existing member.</li><li>Only for communities you own or moderate.</li></ul>
+<blockquote><p>Skool's terms may forbid automated access, and using catknows could put your account at risk. Read <a href="https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md">LEGAL.md</a> before you switch writing on.</p></blockquote>
+<h2 id="related-tools">Related tools</h2>
+<ul><li><a href="/tools/list-join-requests"><code>list_join_requests</code></a>: Pending join requests of a community you own or moderate.</li><li><a href="/tools/list-members"><code>list_members</code></a>: List members of a Skool community: name, role, points, level, last-active, and more.</li><li><a href="/tools/start-dm"><code>start_dm</code></a>: Send a real direct message to a member you may have no chat with yet (opens the chat first).</li></ul>
+<p>All tools, grouped: <a href="/tools">the catknows tool list</a>.</p>
+  </article>
+  <section class="card" aria-labelledby="questions">
+<h2 id="questions">Questions</h2>
+<h3 id="can-i-auto-approve-everyone-who-applies">Can I auto-approve everyone who applies?</h3>
+<p>No. Every decision is drafted and needs your yes, one person at a time. I'd also not run it on a schedule: approving people should stay a human call.</p>
+<h3 id="what-happens-if-i-pass-the-id-of-someone-who-is-already-a-member">What happens if I pass the id of someone who is already a member?</h3>
+<p>The tool refuses it. It only accepts ids that are waiting in the join queue at that moment.</p>
+<h3 id="does-the-applicant-get-notified">Does the applicant get notified?</h3>
+<p>catknows sends the same request as the approve or decline button on Skool's pending page, so whatever Skool does after a click happens here too.</p>
+  </section>
+  <div class="more">
+    <a class="back" href="/">&larr; catknows.app</a>
+    <a class="back" href="/skool-mcp">Skool MCP overview &rarr;</a>
+  </div>
+  <div class="foot">
+    <a href="/faq">FAQ</a><a href="/privacy">Privacy Policy</a><a href="/dpa">Data Processing Agreement</a><a href="/legal">Legal &amp; Responsible Use</a><a href="/impressum">Imprint</a>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skool course progress per member, via MCP</title>
+<meta name="description" content="get_member_course_progress shows how far one member is in each of your Skool courses: lessons done, percent, and which courses they can open.">
+<link rel="canonical" href="https://catknows.app/tools/get-member-course-progress">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0F0E0C">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="catknows">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Skool course progress per member, via MCP">
+<meta property="og:description" content="get_member_course_progress shows how far one member is in each of your Skool courses: lessons done, percent, and which courses they can open.">
+<meta property="og:url" content="https://catknows.app/tools/get-member-course-progress">
+<meta property="og:image" content="https://catknows.app/media/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="catknows: a Skool community answered inside an AI chat">
+<meta property="article:modified_time" content="2026-12-20">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Skool course progress per member, via MCP">
+<meta name="twitter:description" content="get_member_course_progress shows how far one member is in each of your Skool courses: lessons done, percent, and which courses they can open.">
+<meta name="twitter:image" content="https://catknows.app/media/og-image.jpg">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://catknows.app/#org","name":"catknows","url":"https://catknows.app/","logo":{"@type":"ImageObject","url":"https://catknows.app/icon-512.png","width":512,"height":512},"founder":{"@id":"https://catknows.app/#niklas"},"sameAs":["https://github.com/nklsschroeer707/catknows","https://www.skool.com/cat-knows-1423/about"]},{"@type":"Person","@id":"https://catknows.app/#niklas","name":"Niklas Schröer","url":"https://catknows.app/impressum","sameAs":["https://github.com/nklsschroeer707"],"worksFor":{"@id":"https://catknows.app/#org"}},{"@type":"WebSite","@id":"https://catknows.app/#site","url":"https://catknows.app/","name":"catknows","inLanguage":"en","publisher":{"@id":"https://catknows.app/#org"}},{"@type":"WebPage","@id":"https://catknows.app/tools/get-member-course-progress#page","url":"https://catknows.app/tools/get-member-course-progress","name":"Skool course progress per member, via MCP","description":"get_member_course_progress shows how far one member is in each of your Skool courses: lessons done, percent, and which courses they can open.","inLanguage":"en","isPartOf":{"@id":"https://catknows.app/#site"},"publisher":{"@id":"https://catknows.app/#org"},"dateModified":"2026-12-20","breadcrumb":{"@id":"https://catknows.app/tools/get-member-course-progress#breadcrumb"},"author":{"@id":"https://catknows.app/#niklas"}},{"@type":"BreadcrumbList","@id":"https://catknows.app/tools/get-member-course-progress#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"catknows","item":"https://catknows.app/"},{"@type":"ListItem","position":2,"name":"Tools","item":"https://catknows.app/tools"},{"@type":"ListItem","position":3,"name":"get_member_course_progress","item":"https://catknows.app/tools/get-member-course-progress"}]},{"@type":"TechArticle","@id":"https://catknows.app/tools/get-member-course-progress#article","headline":"get_member_course_progress, who actually finished your course","description":"get_member_course_progress shows how far one member is in each of your Skool courses: lessons done, percent, and which courses they can open.","inLanguage":"en","author":{"@id":"https://catknows.app/#niklas"},"publisher":{"@id":"https://catknows.app/#org"},"dateModified":"2026-12-20","mainEntityOfPage":{"@id":"https://catknows.app/tools/get-member-course-progress#page"},"image":"https://catknows.app/media/og-image.jpg","about":{"@id":"https://catknows.app/#app"}},{"@type":"SoftwareApplication","@id":"https://catknows.app/#app","name":"catknows","alternateName":"catknows Skool MCP server","description":"catknows is an open-source MCP server that connects your Skool account to AI apps such as Claude, ChatGPT, Gemini and Meta AI, so you can ask about your communities, members, posts and DMs. Free on your own computer, or $7 a month hosted in Germany.","applicationCategory":"BusinessApplication","operatingSystem":"Any (hosted); macOS, Windows, Linux (self-hosted)","url":"https://catknows.app/","codeRepository":"https://github.com/nklsschroeer707/catknows","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"author":{"@id":"https://catknows.app/#niklas"},"publisher":{"@id":"https://catknows.app/#org"},"offers":[{"@type":"Offer","name":"Self-hosted","price":"0","priceCurrency":"USD"},{"@type":"Offer","name":"Hosted, monthly","price":"7","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"7","priceCurrency":"USD","billingDuration":"P1M","unitCode":"MON"}},{"@type":"Offer","name":"Hosted, yearly","price":"77","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"77","priceCurrency":"USD","billingDuration":"P1Y","unitCode":"ANN"}}]}]}
+</script>
+<style>
+:root {
+  --bg: #0F0E0C; --card: #1A1816; --line: #2A2724;
+  --ink: #F5F0EB; --dim: #9C9690; --muted: #6B6560;
+  --brand: #FF5C8A; --brand-deep: #E04570; --coral: #F0786A;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+       background: var(--bg); color: var(--ink); min-height: 100vh;
+       padding: 28px 16px 40px; -webkit-font-smoothing: antialiased; }
+.container { max-width: 820px; margin: 0 auto; }
+.topbar { display: flex; align-items: center; justify-content: space-between;
+          gap: 16px; margin-bottom: 26px; }
+/* The cat mark from the landing page, corner-sized. Static: on a legal page
+   the draw animation is noise, and it would replay on every navigation. */
+.mark { display: block; width: 72px; line-height: 0; padding: 2px 0; }
+.mark svg { width: 100%; height: auto; overflow: visible; }
+.mark:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px;
+                      border-radius: 4px; }
+.mark .whisker, .mark .snout { fill: none; stroke: var(--ink);
+                               stroke-width: 2.6; stroke-linecap: round; }
+.mark .heart { fill: var(--brand); }
+.home { font-family: var(--mono); font-size: 0.78rem; color: var(--dim);
+        text-decoration: none; border: 1px solid var(--line);
+        padding: 7px 13px; border-radius: 999px; white-space: nowrap; }
+.home:hover { color: var(--ink); border-color: var(--brand); }
+.header { margin-bottom: 26px; }
+.header h1 { font-size: 1.7em; color: var(--ink); margin-bottom: 6px;
+             letter-spacing: -0.02em; }
+.header p { color: var(--dim); font-size: 0.92em; font-family: var(--mono); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+        padding: 26px 30px; line-height: 1.75; margin-bottom: 20px; }
+h2 { color: var(--brand); font-size: 1.18em; margin: 30px 0 12px;
+     letter-spacing: -0.01em; }
+h2:first-child { margin-top: 0; }
+h3 { color: var(--coral); font-size: 1.02em; margin: 22px 0 8px; }
+h4 { color: var(--ink); font-size: 0.97em; margin: 16px 0 6px; }
+p, li { margin-bottom: 10px; font-size: 0.95em; color: var(--ink); }
+ul, ol { margin-left: 22px; margin-bottom: 12px; }
+a { color: var(--brand); text-underline-offset: 3px; }
+a:hover { color: var(--ink); }
+code { background: #221F1C; padding: 1px 6px; border-radius: 4px;
+       font-size: 0.88em; font-family: var(--mono); color: var(--ink); }
+pre { background: #131110; border: 1px solid var(--line); border-radius: 8px;
+      padding: 14px 16px; margin: 12px 0; overflow-x: auto; }
+pre code { background: none; padding: 0; font-size: 0.86em; line-height: 1.55; }
+blockquote { border-left: 3px solid var(--coral); padding: 4px 0 4px 16px;
+             margin: 14px 0; color: var(--dim); }
+blockquote p:last-child { margin-bottom: 0; }
+hr { border: none; border-top: 1px solid var(--line); margin: 28px 0; }
+.tablewrap { overflow-x: auto; margin: 14px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92em; }
+th, td { border: 1px solid var(--line); padding: 9px 12px; text-align: left;
+         vertical-align: top; }
+th { background: #221F1C; color: var(--ink); font-weight: 600; }
+.back { display: inline-block; margin-top: 4px; color: var(--brand);
+        text-decoration: none; font-size: 0.9em; font-family: var(--mono); }
+.back:hover { text-decoration: underline; }
+.foot { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center;
+        justify-content: center; margin-top: 26px; padding-top: 18px;
+        border-top: 1px solid var(--line);
+        font-family: var(--mono); font-size: 0.74rem; }
+.foot a { color: var(--dim); text-decoration: none; }
+.foot a:hover { color: var(--ink); text-decoration: underline; }
+
+.crumbs { font-family: var(--mono); font-size: 0.78rem; color: var(--dim);
+          margin: -8px 0 18px; }
+.crumbs ol { list-style: none; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 0; }
+.crumbs li { margin: 0; font-size: inherit; color: var(--dim); }
+.crumbs li + li::before { content: "/"; margin: 0 8px; color: var(--muted); }
+.crumbs a { color: var(--dim); text-decoration: none; }
+.crumbs a:hover { color: var(--ink); text-decoration: underline; }
+.crumbs [aria-current] { color: var(--ink); }
+.card img { max-width: 100%; height: auto; border-radius: 8px; }
+.card li > ul, .card li > ol { margin-top: 8px; }
+.more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <a class="mark" href="/" aria-label="catknows &mdash; home">
+      <svg viewBox="0 0 500 200" aria-hidden="true">
+        <path class="whisker" d="M18 62 C 80 58, 148 70, 205 92"/>
+        <path class="whisker" d="M10 96 C 76 94, 146 98, 205 104"/>
+        <path class="whisker" d="M20 132 C 82 132, 150 124, 206 114"/>
+        <path class="whisker" d="M482 62 C 420 58, 352 70, 295 92"/>
+        <path class="whisker" d="M490 96 C 424 94, 354 98, 295 104"/>
+        <path class="whisker" d="M480 132 C 418 132, 350 124, 294 114"/>
+        <path class="snout" d="M250 108 C 250 132, 240 146, 226 146 C 214 146, 208 137, 208 128"/>
+        <path class="snout" d="M250 108 C 250 132, 260 146, 274 146 C 286 146, 292 137, 292 128"/>
+        <path class="heart" d="M250 104 C 243 96, 232 92, 226 99 C 219 106, 224 116, 250 132
+                               C 276 116, 281 106, 274 99 C 268 92, 257 96, 250 104 Z"/>
+      </svg>
+    </a>
+    <a class="home" href="/">&larr; Back to catknows.app</a>
+  </div>
+  <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">catknows</a></li><li><a href="/tools">Tools</a></li><li aria-current="page">get_member_course_progress</li></ol></nav>
+  <div class="header">
+    <h1>get_member_course_progress, who actually finished your course</h1>
+    <p>Last updated <time datetime="2026-12-20">20 December 2026</time> &middot; by Niklas Schröer</p>
+  </div>
+  <article class="card">
+<p><code>get_member_course_progress</code> tells you how far one member got in each course of your community. Per course: the title, whether they have access, how many lessons there are, how many they ticked off, and the percent.</p>
+<p>This is the "did they actually watch it?" tool. Somebody asks for a refund, or complains the course didn't help, or you want to check on a coaching client before your call. Without catknows that means clicking through Skool member by member. With catknows you ask your AI and it pulls it while you're still typing your coffee order.</p>
+<p>It also plays nicely with the member list. Your AI can take everyone who joined in the last month, check their progress one by one, and tell you who's stuck at zero percent. That's the list I'd write a friendly nudge to.</p>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>get_member_course_progress</code></td></tr><tr><td>Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td>Needs the write switch</td><td>no, on by default</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
+<h2 id="what-to-ask-your-ai">What to ask your AI</h2>
+<ul><li>"How far is Example Jana in my courses?"</li><li>"Check the course progress of everyone who joined in November and tell me who is below 10 percent."</li><li>"Has this member finished the onboarding course?"</li><li>"Which courses does Tom have access to, and how much of each did he do?"</li></ul>
+<h2 id="what-comes-back">What comes back</h2>
+<p>For one made-up member, the answer reads like this:</p>
+<div class="tablewrap"><table><thead><tr><th>Course</th><th>Access</th><th>Lessons</th><th>Done</th><th>Percent</th></tr></thead><tbody><tr><td>Start here (example)</td><td>yes</td><td>6</td><td>6</td><td>100</td></tr><tr><td>The 30 day sprint (example)</td><td>yes</td><td>24</td><td>7</td><td>29</td></tr><tr><td>VIP deep dive (example)</td><td>no</td><td>12</td><td>0</td><td>0</td></tr></tbody></table></div>
+<p>Your AI then says something like "finished onboarding, stuck in week 2 of the sprint, has no VIP access". Course names and numbers here are invented.</p>
+<h2 id="parameters">Parameters</h2>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>community_slug</code></td><td>text</td><td>required</td><td>Your community, the bit after skool.com/.</td></tr><tr><td><code>member_id</code></td><td>text</td><td>required</td><td>The member's membership id from a list_members record (not their skool_id).</td></tr></tbody></table></div>
+<h2 id="limits-and-gotchas">Limits and gotchas</h2>
+<ul><li>Admin only. If you're not an admin of that community, Skool answers 401 or 403 and the tool passes that on.</li><li>One member per call. For a whole cohort your AI makes one call per person, which is fine for dozens, slow for thousands.</li><li>It needs the <code>member_id</code> from a <code>list_members</code> record. Handle or name alone is not enough, so your AI looks the person up first.</li><li>"Done" means lessons the member ticked off as complete. Someone who watched everything but never clicked "mark as done" shows up as not finished.</li></ul>
+<h2 id="related-tools">Related tools</h2>
+<ul><li><a href="/tools/list-members"><code>list_members</code></a>: List members of a Skool community: name, role, points, level, last-active, and more.</li><li><a href="/tools/get-classroom"><code>get_classroom</code></a>: Get the community classroom: the course list with titles, descriptions, module counts and access flags.</li><li><a href="/tools/get-course-tree"><code>get_course_tree</code></a>: Read one course's full structure: folders and pages with ids, titles, order and draft state.</li><li><a href="/tools/search-members"><code>search_members</code></a>: Find members of one community by name with Skool's @mention search: id, handle, name, points, level.</li></ul>
+<p>All tools, grouped: <a href="/tools">the catknows tool list</a>.</p>
+  </article>
+  <section class="card" aria-labelledby="questions">
+<h2 id="questions">Questions</h2>
+<h3 id="can-a-normal-member-see-other-people-s-course-progress-with-this">Can a normal member see other people's course progress with this?</h3>
+<p>No. Skool only gives it to admins, and catknows only reads what your account may see.</p>
+<h3 id="does-it-show-progress-for-all-members-at-once">Does it show progress for all members at once?</h3>
+<p>No, one member per call. Ask your AI for a group and it loops through them, one request each.</p>
+  </section>
+  <div class="more">
+    <a class="back" href="/">&larr; catknows.app</a>
+    <a class="back" href="/skool-mcp">Skool MCP overview &rarr;</a>
+  </div>
+  <div class="foot">
+    <a href="/faq">FAQ</a><a href="/privacy">Privacy Policy</a><a href="/dpa">Data Processing Agreement</a><a href="/legal">Legal &amp; Responsible Use</a><a href="/impressum">Imprint</a>
+  </div>
+</div>
+</body>
+</html>

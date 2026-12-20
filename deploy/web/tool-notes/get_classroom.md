@@ -1,0 +1,47 @@
+---
+title: "List Skool courses with AI: the get_classroom tool"
+description: "get_classroom returns the course tiles of a Skool classroom: title, description, module count, access, privacy and draft state, ready for your AI."
+h1: get_classroom, what's in a Skool classroom
+related: get_course_tree, get_video_transcript, get_member_course_progress
+---
+
+## params
+- community_slug: The community whose classroom you want, from skool.com/....
+- raw: Skool's whole page data instead of the short list. Very large, rarely worth it.
+
+## why
+`get_classroom` lists the courses in a community's Classroom tab. Per course: its id, title, a short description (first 300 characters), the number of modules, whether you have access, how it's locked (open, level, or private/tier) and whether it's still a draft.
+
+For your own community this is the inventory check. "Which courses are still drafts?", "Which ones are locked behind a level nobody reaches?", "Write me a one-line summary of every course for the welcome post." Your AI gets the list and does the boring part.
+
+For communities you're in as a member it's a reading list: "What's in this classroom and where should I start, given I'm a beginner?" And it's always the first step before going deeper, because the course id it returns is what `get_course_tree` needs to open a course and read its pages.
+
+## ask
+- "What courses are in my classroom, and which are still drafts?"
+- "Which courses in skool.com/example-community can I open?"
+- "Write a short overview of every course for my welcome post."
+- "Which course is locked behind a level, and which level?"
+
+## example
+For an invented classroom:
+
+| Course | Modules | Access | Locked by | Draft |
+|---|---|---|---|---|
+| Start here (example) | 3 | yes | open | no |
+| The 30 day sprint (example) | 5 | yes | level | no |
+| VIP deep dive (example) | 4 | no | private / tier | no |
+| Spring bootcamp (example) | 2 | yes | open | yes |
+
+Each row also carries the course id and a description, which your AI can summarise or use for the next step.
+
+## limits
+- This is the course list only. Folders, pages and lesson text are inside each course, read with `get_course_tree`.
+- Descriptions are cut at 300 characters to keep the answer small.
+- `raw` returns Skool's full page data, which can be too big for your AI to read in one go.
+- What you see depends on your account. As a member you see what the classroom shows you, including courses you can't open, marked as no access.
+
+## faq
+Q: Can it see courses I don't have access to?
+A: It lists them, like Skool shows the locked tile, with access set to no. It can't open what your account can't open.
+Q: How do I read the lessons inside a course?
+A: Ask your AI to open the course. It takes the id from this list and calls `get_course_tree`, which has every folder and page.
