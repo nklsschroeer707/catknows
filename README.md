@@ -100,7 +100,34 @@ the people who use it, not a pricing page.
 
 ## Quick start
 
-Needs **Python 3.10+** and **git**. Works on macOS, Linux, and Windows.
+Needs **Python 3.10+**. Works on macOS, Linux, and Windows.
+
+### The short way: pip
+
+**macOS / Linux**
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install skool-mcp-server
+playwright install chromium          # on Linux: playwright install --with-deps chromium
+```
+
+**Windows (PowerShell)**
+
+```powershell
+py -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install skool-mcp-server
+playwright install chromium
+```
+
+That one line installs the `catknows` library, the CLI and the MCP server.
+`pip install "catknows[mcp]"` gets you the exact same thing under our own name,
+and `pip install catknows` skips the MCP part if you only want the library.
+
+### From source: git
+
+Clone it instead if you want the [workspaces](https://github.com/nklsschroeer707/catknows/blob/main/workspaces/START-HERE.md),
+the built-in updater, or you plan to change the code. Needs **git**.
 
 **macOS / Linux**
 
@@ -190,22 +217,25 @@ registration, and your AI can query members, posts, comments, DMs, leaderboards,
 or pull the whole vault — you just ask in plain language.
 
 ```bash
-pip install -e ".[mcp]"        # in the venv from Quick start
-claude mcp add catknows -- /absolute/path/to/catknows/.venv/bin/python -m catknows.mcp_server   # Claude Code
+pip install skool-mcp-server   # in the venv from Quick start (from source: pip install -e ".[mcp]")
+claude mcp add catknows -- /absolute/path/to/.venv/bin/skool-mcp-server   # Claude Code
 ```
 
 For other MCP clients, register catknows as a stdio server (in Claude Desktop:
-Settings → Developer → Edit Config). **Point it at the venv's Python** — the
-absolute path to `.venv/bin/python` (Windows: `.venv\Scripts\python.exe`). A
-bare `python` starts the *system* Python, which doesn't have catknows installed
-and fails with `ModuleNotFoundError`:
+Settings → Developer → Edit Config). **Point it at the command inside your
+venv**, with the absolute path: `.venv/bin/skool-mcp-server` (Windows:
+`.venv\Scripts\skool-mcp-server.exe`). A bare `skool-mcp-server` only works
+while the venv is active, and your AI client doesn't activate it for you:
 
 ```json
 "catknows": {
-  "command": "/absolute/path/to/catknows/.venv/bin/python",
-  "args": ["-m", "catknows.mcp_server"]
+  "command": "/absolute/path/to/.venv/bin/skool-mcp-server"
 }
 ```
+
+Installed from source? The command is called `catknows-mcp` there, in the same
+folder. `/absolute/path/to/catknows/.venv/bin/python -m catknows.mcp_server`
+keeps working too.
 
 On the first tool call a browser window opens once for the Skool login; after
 that the session is reused silently. Headless machine? Set the `CATKNOWS_COOKIE`
@@ -231,8 +261,7 @@ env var in the MCP config:
 
 ```json
 "catknows": {
-  "command": "/absolute/path/to/catknows/.venv/bin/python",
-  "args": ["-m", "catknows.mcp_server"],
+  "command": "/absolute/path/to/.venv/bin/skool-mcp-server",
   "env": { "CATKNOWS_ALLOW_WRITE": "1" }
 }
 ```
@@ -268,7 +297,9 @@ by running the stdio server once locally, or set `CATKNOWS_COOKIE`.
 
 ## Keeping it updated
 
-Three doors, one engine — pick whichever fits your setup:
+**Installed with pip?** Run `pip install -U skool-mcp-server` in your venv.
+
+**Installed from source?** Three doors, one engine — pick whichever fits your setup:
 
 - **Any AI, no terminal:** tell your connected AI *"update catknows"* — the
   `update_catknows` MCP tool first shows what's new (nothing changes), and
@@ -276,7 +307,7 @@ Three doors, one engine — pick whichever fits your setup:
 - **Claude Code:** `/catknows-update`.
 - **Terminal:** `python -m catknows.update`.
 
-All three refuse to touch local changes and only fast-forward. **Afterwards,
+All three refuse to touch local changes and only fast-forward. **Either way, afterwards
 reconnect your AI client once** — a running MCP server keeps the old code
 loaded until it restarts.
 
