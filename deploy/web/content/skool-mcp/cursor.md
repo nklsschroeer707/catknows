@@ -15,8 +15,6 @@ faq:
     a: "Cursor's config takes remote servers by url, but I haven't seen a single Cursor connection on my hosted server yet. The local setup on this page is the tested way."
 ---
 
-*By [Niklas Schröer](https://github.com/nklsschroeer707), who builds catknows. Last updated 20 December 2026.*
-
 Cursor talks to Skool through one entry in `mcp.json`. catknows is my open-source Skool MCP server, and in an editor it's most useful: free, on your machine, and it can drop your whole community into your repo as Markdown. The big picture is on the [Skool MCP overview](/skool-mcp).
 
 Heads up on names: Cursor's desktop app has been called Grok Build since 30 November 2026. <!-- Quelle: thenextweb.com/news/grok-build-cursor-rename-spacexsi-agents-window; en.wikipedia.org/wiki/Cursor_(company), gelesen 20.12.2026 --> cursor.com/docs/mcp now forwards to the Grok Build docs, and those still use `.cursor/mcp.json`. <!-- Quelle: cursor.com/docs/mcp → 308 → docs.grok.com/build/agents-window/mcp, abgerufen 20.12.2026 --> I'll keep saying Cursor, everybody still does.

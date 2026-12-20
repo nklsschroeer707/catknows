@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -135,15 +156,15 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p><code>get_discovery</code> reads Skool's Discovery page: the public list where Skool ranks communities. Without a search you get the global ranking, top 1000, about 30 per page. With a search word you get what the Discovery search box returns for it. Each row has the rank, the community's name and address, price, member count and its category tags, plus the list of categories.</p>
 <p>This is market research for people thinking about starting or repositioning a community. "Which chess communities are on Discovery, what do they charge, how big are they?" used to mean an afternoon with a spreadsheet. Now it's a question. Same for "how many fitness communities in the top 1000 are free?" or "what price do the top 20 in my niche ask for?".</p>
 <p>It's also a reality check for your own positioning. If the search for your topic shows twelve communities with the same promise, your about page needs a sharper angle.</p>
-<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>get_discovery</code></td></tr><tr><td>Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td>Needs the write switch</td><td>no, on by default</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td data-label="At a glance">Tool name</td><td><code>get_discovery</code></td></tr><tr><td data-label="At a glance">Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td data-label="At a glance">Needs the write switch</td><td>no, on by default</td></tr><tr><td data-label="At a glance">Runs on</td><td>self-hosted and hosted</td></tr><tr><td data-label="At a glance">Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
 <h2 id="what-to-ask-your-ai">What to ask your AI</h2>
 <ul><li>"Search Skool Discovery for 'chess' and show me name, price and members."</li><li>"How many communities in the top 1000 are free, and how many charge?"</li><li>"What do the top 10 communities about copywriting charge per month?"</li><li>"Look at pages 1 to 3 of Discovery and group them by category."</li></ul>
 <h2 id="what-comes-back">What comes back</h2>
 <p>A search for an invented niche might come back like this. These communities are made up for the example.</p>
-<div class="tablewrap"><table><thead><tr><th>Rank</th><th>Community</th><th>Price</th><th>Members</th><th>Tags</th></tr></thead><tbody><tr><td>1</td><td>Example Chess Club</td><td>free</td><td>8,200</td><td>hobbies</td></tr><tr><td>2</td><td>Example Endgame Lab</td><td>$29 / month</td><td>1,100</td><td>hobbies, education</td></tr><tr><td>3</td><td>Example Openings Academy</td><td>$9 / month</td><td>640</td><td>education</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Rank</th><th>Community</th><th>Price</th><th>Members</th><th>Tags</th></tr></thead><tbody><tr><td data-label="Rank">1</td><td data-label="Community">Example Chess Club</td><td data-label="Price">free</td><td data-label="Members">8,200</td><td data-label="Tags">hobbies</td></tr><tr><td data-label="Rank">2</td><td data-label="Community">Example Endgame Lab</td><td data-label="Price">$29 / month</td><td data-label="Members">1,100</td><td data-label="Tags">hobbies, education</td></tr><tr><td data-label="Rank">3</td><td data-label="Community">Example Openings Academy</td><td data-label="Price">$9 / month</td><td data-label="Members">640</td><td data-label="Tags">education</td></tr></tbody></table></div>
 <p>With a search, <code>rank</code> is the place in that search and <code>total_ranked</code> says how many hits there are.</p>
 <h2 id="parameters">Parameters</h2>
-<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>page</code></td><td>number</td><td><code>1</code></td><td>Which page, about 30 communities each. Pages 1 to 34 cover the top 1000.</td></tr><tr><td><code>query</code></td><td>text</td><td>empty</td><td>Search words, like the search box on skool.com/discovery. Empty gives the global ranking.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td data-label="Parameter"><code>page</code></td><td data-label="Type">number</td><td data-label="Default"><code>1</code></td><td data-label="What it means">Which page, about 30 communities each. Pages 1 to 34 cover the top 1000.</td></tr><tr><td data-label="Parameter"><code>query</code></td><td data-label="Type">text</td><td data-label="Default">empty</td><td data-label="What it means">Search words, like the search box on skool.com/discovery. Empty gives the global ranking.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
 <ul><li>The global board stops at the top 1000. Your own community's place beyond that comes from <code>get_discovery_rank</code>.</li><li>No filters other than the search words. Skool's filter menu is not sent, so your AI pulls pages and filters itself.</li><li>One page per call. Reading all 34 pages is 34 calls, which is fine now and then, not every hour.</li><li>This is public data about other people's communities. Look, compare, learn. Don't rebuild Skool's directory or profile owners with it.</li></ul>
 <h2 id="related-tools">Related tools</h2>

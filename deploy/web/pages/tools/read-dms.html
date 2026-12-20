@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -135,15 +156,15 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p><code>read_dms</code> loads the messages of one Skool chat: who wrote what, when, plus file names and links of anything attached. Newest last, so it reads like the conversation itself.</p>
 <p>Why you'd want your AI to read a DM instead of you: long chats with members you coach, where you forgot what you promised three weeks ago. "What did I tell Example Ella about the replay, and did I send it?" is a question that is hard to answer by scrolling late at night. Your AI can, and it quotes the message.</p>
 <p>It's also the step before writing back. If you want help with a reply, the AI should know the conversation first. Read, then draft, then you decide.</p>
-<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>read_dms</code></td></tr><tr><td>Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td>Needs the write switch</td><td>no, on by default</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td data-label="At a glance">Tool name</td><td><code>read_dms</code></td></tr><tr><td data-label="At a glance">Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td data-label="At a glance">Needs the write switch</td><td>no, on by default</td></tr><tr><td data-label="At a glance">Runs on</td><td>self-hosted and hosted</td></tr><tr><td data-label="At a glance">Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
 <h2 id="what-to-ask-your-ai">What to ask your AI</h2>
 <ul><li>"Read my chat with Ella and tell me what she's asking for."</li><li>"What did I promise Tom in our DMs last month?"</li><li>"Summarise the last 100 messages with Example Mia in five bullet points."</li><li>"Did anyone send me a PDF in DMs this week? Check my unread chats."</li></ul>
 <h2 id="what-comes-back">What comes back</h2>
 <p>For an invented chat, the summary might be:</p>
-<div class="tablewrap"><table><thead><tr><th>When</th><th>From</th><th>Message</th></tr></thead><tbody><tr><td>Mon 9:12</td><td>Example Ella Sample</td><td>Can I get the replay of Thursday's call?</td></tr><tr><td>Mon 9:40</td><td>me</td><td>Sure, sending it tonight</td></tr><tr><td>Wed 8:03</td><td>Example Ella Sample</td><td>Still waiting for the link :)</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>When</th><th>From</th><th>Message</th></tr></thead><tbody><tr><td data-label="When">Mon 9:12</td><td data-label="From">Example Ella Sample</td><td data-label="Message">Can I get the replay of Thursday's call?</td></tr><tr><td data-label="When">Mon 9:40</td><td data-label="From">me</td><td data-label="Message">Sure, sending it tonight</td></tr><tr><td data-label="When">Wed 8:03</td><td data-label="From">Example Ella Sample</td><td data-label="Message">Still waiting for the link :)</td></tr></tbody></table></div>
 <p>Your AI would add: "You promised the replay on Monday and haven't sent it." Ouch, but useful.</p>
 <h2 id="parameters">Parameters</h2>
-<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>channel_id</code></td><td>text</td><td>required</td><td>The chat's id from list_chat_channels.</td></tr><tr><td><code>count</code></td><td>number</td><td><code>30</code></td><td>How many of the most recent messages you want. More than 50 is fine, catknows walks back for you.</td></tr><tr><td><code>raw</code></td><td>true / false</td><td><code>false</code></td><td>Skool's messages exactly as sent, instead of the tidy records.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td data-label="Parameter"><code>channel_id</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">The chat's id from list_chat_channels.</td></tr><tr><td data-label="Parameter"><code>count</code></td><td data-label="Type">number</td><td data-label="Default"><code>30</code></td><td data-label="What it means">How many of the most recent messages you want. More than 50 is fine, catknows walks back for you.</td></tr><tr><td data-label="Parameter"><code>raw</code></td><td data-label="Type">true / false</td><td data-label="Default"><code>false</code></td><td data-label="What it means">Skool's messages exactly as sent, instead of the tidy records.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
 <ul><li>One chat per call, by its id. Your AI finds the id in <code>list_chat_channels</code> when you name the person.</li><li>Skool hands out 50 messages per request. Ask for more and catknows walks back through the history in steps, which takes a few seconds longer.</li><li>With unread messages, catknows also walks forward from where you last read, so the unread ones aren't skipped.</li><li>Reading through catknows is reading. It doesn't send anything. Whether Skool counts it as "seen" is not something I've measured, so don't rely on it either way.</li><li>DMs are private. Use what you read for that conversation, don't feed someone's messages into a public post.</li></ul>
 <h2 id="related-tools">Related tools</h2>

@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -135,15 +156,15 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p><code>review_join_request</code> approves or declines one person in your join queue. It's the other half of <code>list_join_requests</code>: first your AI reads the queue with you, then it acts on the ones you decided.</p>
 <p>The flow I'd use: "go through the queue, tell me who looks fine". The AI reads the answers, suggests "approve Alex and Cleo, decline the link spammer", and then drafts each decision. The draft shows who the request is from. You say yes, it sends that one decision. Then the next.</p>
 <p>That sounds slower than a big "approve all" button, and it is a bit slower. It's on purpose. Letting a bot army into a paid community is a mess to clean up, and declining a real person by accident is worse. One person, one draft, one yes.</p>
-<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>review_join_request</code></td></tr><tr><td>Reads or writes</td><td>writes to Skool</td></tr><tr><td>Needs the write switch</td><td>only with <code>CATKNOWS_ALLOW_WRITE=1</code></td></tr><tr><td>Draft first</td><td>yes, nothing happens until you confirm</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>a draft first, the result after you confirm</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td data-label="At a glance">Tool name</td><td><code>review_join_request</code></td></tr><tr><td data-label="At a glance">Reads or writes</td><td>writes to Skool</td></tr><tr><td data-label="At a glance">Needs the write switch</td><td>only with <code>CATKNOWS_ALLOW_WRITE=1</code></td></tr><tr><td data-label="At a glance">Draft first</td><td>yes, nothing happens until you confirm</td></tr><tr><td data-label="At a glance">Runs on</td><td>self-hosted and hosted</td></tr><tr><td data-label="At a glance">Gives back</td><td>a draft first, the result after you confirm</td></tr></tbody></table></div>
 <h2 id="what-to-ask-your-ai">What to ask your AI</h2>
 <ul><li>"Approve Example Alex from the join queue."</li><li>"Decline the request with the spam flag, but show me who it is first."</li><li>"Go through the queue and approve everyone who answered all three questions. Ask me before each one."</li><li>"Approve Cleo and send her a short welcome DM afterwards."</li></ul>
 <h2 id="what-comes-back">What comes back</h2>
 <p>The draft for one decision looks roughly like this (an invented applicant):</p>
-<div class="tablewrap"><table><thead><tr><th>Field</th><th>Draft</th></tr></thead><tbody><tr><td>status</td><td>draft, nothing was changed</td></tr><tr><td>would_approve</td><td>Example Cleo Testcase, applied 3 days ago, no spam flag, her answers</td></tr><tr><td>next step</td><td>show this to you, wait for your yes</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Field</th><th>Draft</th></tr></thead><tbody><tr><td data-label="Field">status</td><td data-label="Draft">draft, nothing was changed</td></tr><tr><td data-label="Field">would_approve</td><td data-label="Draft">Example Cleo Testcase, applied 3 days ago, no spam flag, her answers</td></tr><tr><td data-label="Field">next step</td><td data-label="Draft">show this to you, wait for your yes</td></tr></tbody></table></div>
 <p>After your yes the same call runs with <code>confirm=true</code> and comes back with <code>approved</code>, the member_id and the name.</p>
 <h2 id="parameters">Parameters</h2>
-<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>community_slug</code></td><td>text</td><td>required</td><td>The community the request belongs to, from its skool.com address.</td></tr><tr><td><code>member_id</code></td><td>text</td><td>required</td><td>The applicant's member_id from list_join_requests.</td></tr><tr><td><code>decision</code></td><td>text</td><td>required</td><td>approve or decline. Nothing else is accepted.</td></tr><tr><td><code>confirm</code></td><td>true / false</td><td><code>false</code></td><td>false shows a draft and changes nothing. true makes the decision, after you said yes.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td data-label="Parameter"><code>community_slug</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">The community the request belongs to, from its skool.com address.</td></tr><tr><td data-label="Parameter"><code>member_id</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">The applicant's member_id from list_join_requests.</td></tr><tr><td data-label="Parameter"><code>decision</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">approve or decline. Nothing else is accepted.</td></tr><tr><td data-label="Parameter"><code>confirm</code></td><td data-label="Type">true / false</td><td data-label="Default"><code>false</code></td><td data-label="What it means">false shows a draft and changes nothing. true makes the decision, after you said yes.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
 <ul><li>Needs the write switch (<code>CATKNOWS_ALLOW_WRITE=1</code>). Without it your AI can't even see this tool.</li><li>One person per call. There is no "approve all", and asking your AI for one gives you many small drafts.</li><li>Ids that aren't in the join queue right now are refused. That's a safety catch: the same Skool call would otherwise change the role of an existing member.</li><li>Only for communities you own or moderate.</li></ul>
 <blockquote><p>Skool's terms may forbid automated access, and using catknows could put your account at risk. Read <a href="https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md">LEGAL.md</a> before you switch writing on.</p></blockquote>

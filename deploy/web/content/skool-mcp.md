@@ -25,8 +25,6 @@ faq:
     a: "No. catknows is independent and unofficial, not affiliated with Skool. It only sees what your own Skool login sees."
 ---
 
-*By [Niklas Schröer](https://github.com/nklsschroeer707), who builds catknows. Last updated 20 December 2026.*
-
 Skool has no official MCP server and no public API, so every Skool MCP server is built outside Skool. catknows is one, and I built it. You connect your own Skool login once, then ask Claude, ChatGPT or any AI that speaks MCP about your members, posts, comments and DMs. Free on your own computer, $7 a month on my server in Germany. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), gelesen 20.12.2026; Antwort Titelfrage nach Gegenprüfung Punkt 8 -->
 
 Some paid Skool tools charge $99 a month or more. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md, Zeile Nr. 4 ($99 Standard, $299 Premium), 20.12.2026; bewusst ohne Gleichsetzung der Daten (Gegenprüfung Punkt 2) --> Hosted catknows is $7 a month. Self-hosted is free.

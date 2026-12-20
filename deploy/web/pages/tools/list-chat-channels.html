@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -135,15 +156,15 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p><code>list_chat_channels</code> lists your Skool DMs: who each chat is with, the last message, and whether there's something unread. Every chat also gets a small read receipt: who wrote last, and if it was you, whether they've read it yet.</p>
 <p>That read receipt is the reason I like this tool. "Which DMs are waiting for an answer from me?" is a question the Skool chat window makes you answer by clicking through every conversation. Your AI just checks who wrote last and hands you the list. The reverse works too: "who did I message this week and never read my message?" tells you where a follow-up makes sense and where it would be pushy.</p>
 <p>It's also the first step for everything else in DMs. Reading a conversation or answering in it needs the chat's id, and that id comes from here.</p>
-<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>list_chat_channels</code></td></tr><tr><td>Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td>Needs the write switch</td><td>no, on by default</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td data-label="At a glance">Tool name</td><td><code>list_chat_channels</code></td></tr><tr><td data-label="At a glance">Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td data-label="At a glance">Needs the write switch</td><td>no, on by default</td></tr><tr><td data-label="At a glance">Runs on</td><td>self-hosted and hosted</td></tr><tr><td data-label="At a glance">Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
 <h2 id="what-to-ask-your-ai">What to ask your AI</h2>
 <ul><li>"Do I have unread DMs on Skool? Who from?"</li><li>"Which chats are waiting for a reply from me?"</li><li>"Who hasn't read my last message yet?"</li><li>"Show me my 10 most recent Skool conversations."</li></ul>
 <h2 id="what-comes-back">What comes back</h2>
 <p>"Who's waiting for an answer?" might look like this. The people are invented for this page.</p>
-<div class="tablewrap"><table><thead><tr><th>Chat with</th><th>Last message from</th><th>Read by them</th><th>Last message</th></tr></thead><tbody><tr><td>Example Ella Sample</td><td>them</td><td>n/a</td><td>"Quick question about the replay..."</td></tr><tr><td>Example Tom Placeholder</td><td>me</td><td>yes</td><td>"See you Thursday :)"</td></tr><tr><td>Example Mia Testcase</td><td>me</td><td>no</td><td>"Here's the link we talked about"</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Chat with</th><th>Last message from</th><th>Read by them</th><th>Last message</th></tr></thead><tbody><tr><td data-label="Chat with">Example Ella Sample</td><td data-label="Last message from">them</td><td data-label="Read by them">n/a</td><td data-label="Last message">"Quick question about the replay..."</td></tr><tr><td data-label="Chat with">Example Tom Placeholder</td><td data-label="Last message from">me</td><td data-label="Read by them">yes</td><td data-label="Last message">"See you Thursday :)"</td></tr><tr><td data-label="Chat with">Example Mia Testcase</td><td data-label="Last message from">me</td><td data-label="Read by them">no</td><td data-label="Last message">"Here's the link we talked about"</td></tr></tbody></table></div>
 <p>Ella needs an answer from you. Tom read yours. Mia hasn't opened it yet.</p>
 <h2 id="parameters">Parameters</h2>
-<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>offset</code></td><td>number</td><td><code>0</code></td><td>How many chats to skip, to look further back.</td></tr><tr><td><code>limit</code></td><td>number</td><td><code>30</code></td><td>How many chats per call. Skool refuses more than 30.</td></tr><tr><td><code>unread_only</code></td><td>true / false</td><td><code>false</code></td><td>Only chats with unread messages. Nothing unread gives an empty list.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td data-label="Parameter"><code>offset</code></td><td data-label="Type">number</td><td data-label="Default"><code>0</code></td><td data-label="What it means">How many chats to skip, to look further back.</td></tr><tr><td data-label="Parameter"><code>limit</code></td><td data-label="Type">number</td><td data-label="Default"><code>30</code></td><td data-label="What it means">How many chats per call. Skool refuses more than 30.</td></tr><tr><td data-label="Parameter"><code>unread_only</code></td><td data-label="Type">true / false</td><td data-label="Default"><code>false</code></td><td data-label="What it means">Only chats with unread messages. Nothing unread gives an empty list.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
 <ul><li>At most 30 chats per call, that's Skool's limit. Your AI pages back with <code>offset</code> for older ones.</li><li><code>read_by_recipient</code> only says something when your message is the last one. When they wrote last it's empty, there's nothing of yours to read.</li><li>The read time (<code>read_at_latest</code>) is the moment they read it or a bit later, not always the exact second.</li><li>Listing only reads, it sends nothing.</li><li>Chats are always live, they're not cached like other reads.</li></ul>
 <h2 id="related-tools">Related tools</h2>

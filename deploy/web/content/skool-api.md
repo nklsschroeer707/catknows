@@ -21,8 +21,6 @@ faq:
     a: "No. catknows uses your normal Skool login. You log in once on Skool's own login page."
 ---
 
-*By [Niklas Schröer](https://github.com/nklsschroeer707), who builds catknows. Published 20 December 2026. Last updated 20 December 2026.*
-
 No, Skool has no public API for reading your community data. Its website runs on a private, undocumented API, and the one API key Skool gives you belongs to its Zapier plugin. I built catknows, an open-source tool and Python library that uses your own Skool login, so Claude, ChatGPT or your own code can read your members, posts, comments and DMs. <!-- Quelle: werkzeuge/catknows docs/API.md Kopf + README.md (origin/main e7c761c), 20.12.2026; Zapier-Schlüssel: skool-re-funktionskarte-community-settings-2026-11-12.md Abschnitt 1.9 -->
 
 ## Does Skool have an API?

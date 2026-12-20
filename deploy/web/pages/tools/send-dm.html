@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -135,15 +156,15 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p><code>send_dm</code> sends a direct message into a Skool chat that already exists. Your AI writes a draft, you read it, change it, say yes, and only then it goes out, as you.</p>
 <p>The good use is boring in the best way: you're behind on replies. Your AI reads the chat with <code>read_dms</code>, suggests an answer to what the person asked, and you fix the tone before it's sent. You get through the pile faster, and the replies are still yours. Attachments work too, so "send Ella the replay PDF" is one sentence.</p>
 <p>The bad use is the one I won't help with: blasting the same message to two hundred members. It's rude, it looks like a bot, and it's how accounts get into trouble. Keep it slow and personal. One person, one message that's really meant for them.</p>
-<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>send_dm</code></td></tr><tr><td>Reads or writes</td><td>writes to Skool</td></tr><tr><td>Needs the write switch</td><td>only with <code>CATKNOWS_ALLOW_WRITE=1</code></td></tr><tr><td>Draft first</td><td>yes, nothing happens until you confirm</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>a draft first, the result after you confirm</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td data-label="At a glance">Tool name</td><td><code>send_dm</code></td></tr><tr><td data-label="At a glance">Reads or writes</td><td>writes to Skool</td></tr><tr><td data-label="At a glance">Needs the write switch</td><td>only with <code>CATKNOWS_ALLOW_WRITE=1</code></td></tr><tr><td data-label="At a glance">Draft first</td><td>yes, nothing happens until you confirm</td></tr><tr><td data-label="At a glance">Runs on</td><td>self-hosted and hosted</td></tr><tr><td data-label="At a glance">Gives back</td><td>a draft first, the result after you confirm</td></tr></tbody></table></div>
 <h2 id="what-to-ask-your-ai">What to ask your AI</h2>
 <ul><li>"Read my chat with Ella and draft a reply that answers her question about the replay."</li><li>"Send Tom: 'See you Thursday :)'. Show me the draft first."</li><li>"Reply to Mia with the PDF from my desktop and a short thank you."</li><li>"Make the draft warmer and shorter, then send it."</li></ul>
 <h2 id="what-comes-back">What comes back</h2>
 <p>The first call is only a preview. For an invented chat it could look like this:</p>
-<div class="tablewrap"><table><thead><tr><th>Field</th><th>Preview</th></tr></thead><tbody><tr><td>status</td><td>draft, nothing was sent</td></tr><tr><td>chat</td><td>Example Ella Sample</td></tr><tr><td>text</td><td>Hey Ella :) here's the replay from Thursday, sorry it took a while!</td></tr><tr><td>attachments</td><td>replay-notes.pdf, 240 KB</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Field</th><th>Preview</th></tr></thead><tbody><tr><td data-label="Field">status</td><td data-label="Preview">draft, nothing was sent</td></tr><tr><td data-label="Field">chat</td><td data-label="Preview">Example Ella Sample</td></tr><tr><td data-label="Field">text</td><td data-label="Preview">Hey Ella :) here's the replay from Thursday, sorry it took a while!</td></tr><tr><td data-label="Field">attachments</td><td data-label="Preview">replay-notes.pdf, 240 KB</td></tr></tbody></table></div>
 <p>The table is simplified for reading: the real preview is called <code>would_send</code> and names the chat by its <code>channel_id</code>, with more fields. After your yes, the same call runs with <code>confirm=true</code> and the answer says <code>sent</code>.</p>
 <h2 id="parameters">Parameters</h2>
-<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>channel_id</code></td><td>text</td><td>required</td><td>The chat to write into. The id comes from list_chat_channels.</td></tr><tr><td><code>content</code></td><td>text</td><td>required</td><td>The message text, exactly as it should arrive.</td></tr><tr><td><code>attachments</code></td><td>text</td><td>empty</td><td>Paths of files on the computer catknows runs on (images, PDFs, GIFs), separated by commas. Uploaded only after your yes.</td></tr><tr><td><code>confirm</code></td><td>true / false</td><td><code>false</code></td><td>false returns a preview and sends nothing. true sends it, once you approved the text.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td data-label="Parameter"><code>channel_id</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">The chat to write into. The id comes from list_chat_channels.</td></tr><tr><td data-label="Parameter"><code>content</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">The message text, exactly as it should arrive.</td></tr><tr><td data-label="Parameter"><code>attachments</code></td><td data-label="Type">text</td><td data-label="Default">empty</td><td data-label="What it means">Paths of files on the computer catknows runs on (images, PDFs, GIFs), separated by commas. Uploaded only after your yes.</td></tr><tr><td data-label="Parameter"><code>confirm</code></td><td data-label="Type">true / false</td><td data-label="Default"><code>false</code></td><td data-label="What it means">false returns a preview and sends nothing. true sends it, once you approved the text.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
 <ul><li>Needs the write switch (<code>CATKNOWS_ALLOW_WRITE=1</code>).</li><li>Draft first. The first call sends nothing, and your AI is told to wait for your explicit yes on the exact text.</li><li>Only into chats that exist already. A first message to someone you've never written with is <code>start_dm</code>, which is a lot more careful.</li><li>Files are paths on the machine catknows runs on. On the hosted server that's not your laptop.</li><li>No mass messaging. Not in a loop, not on a schedule, not "the same text to everyone on level 1". Slow and personal is the only way I'd use it.</li></ul>
 <blockquote><p>Skool's terms may forbid automated access, and using catknows could put your account at risk. Read <a href="https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md">LEGAL.md</a> before you switch writing on.</p></blockquote>

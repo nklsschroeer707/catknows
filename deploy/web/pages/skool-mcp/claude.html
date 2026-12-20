@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -132,11 +153,10 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
     <p>Last updated <time datetime="2026-12-20">20 December 2026</time> &middot; by Niklas Schröer</p>
   </div>
   <article class="card">
-<p><em>By <a href="https://github.com/nklsschroeer707">Niklas Schröer</a>, who builds catknows. Last updated 20 December 2026.</em></p>
 <p>The Skool MCP for Claude is a connector you add yourself. catknows is my open-source Skool MCP server: once it's plugged in, Claude reads your Skool members, posts, comments and DMs and answers you in plain English. What it is and what it costs lives on the <a href="/skool-mcp">Skool MCP overview</a>. This page is only about Claude.</p>
 <p>You won't find catknows in Claude's connector directory, so you add it as your own custom connector.  One community owner with 2,600+ members got it done "in a couple of minutes".</p>
 <p>Pick the Claude you use:</p>
-<div class="tablewrap"><table><thead><tr><th>You use</th><th>Way</th><th>Runs where</th></tr></thead><tbody><tr><td>claude.ai, the Claude phone app</td><td>Custom connector</td><td>My server (hosted)</td></tr><tr><td>Claude Desktop</td><td>Custom connector, or a line in the config file</td><td>My server, or your computer</td></tr><tr><td>Claude Code</td><td>One command</td><td>My server, or your computer</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>You use</th><th>Way</th><th>Runs where</th></tr></thead><tbody><tr><td data-label="You use">claude.ai, the Claude phone app</td><td data-label="Way">Custom connector</td><td data-label="Runs where">My server (hosted)</td></tr><tr><td data-label="You use">Claude Desktop</td><td data-label="Way">Custom connector, or a line in the config file</td><td data-label="Runs where">My server, or your computer</td></tr><tr><td data-label="You use">Claude Code</td><td data-label="Way">One command</td><td data-label="Runs where">My server, or your computer</td></tr></tbody></table></div>
 <h2 id="way-1-the-claude-app-custom-connector">Way 1: the Claude app (custom connector)</h2>
 <p>You need a catknows account with Skool connected. Do that on <a href="/">catknows.app</a> first, then:</p>
 <ol><li>Open <a href="https://claude.ai/customize/connectors">claude.ai/customize/connectors</a> in a desktop browser.</li><li>Click "+ Add", then "Add custom connector".</li><li>Paste the address and click "Continue":</li></ol>

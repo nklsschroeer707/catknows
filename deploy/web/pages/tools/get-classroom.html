@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -135,15 +156,15 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p><code>get_classroom</code> lists the courses in a community's Classroom tab. Per course: its id, title, a short description (first 300 characters), the number of modules, whether you have access, how it's locked (open, level, or private/tier) and whether it's still a draft.</p>
 <p>For your own community this is the inventory check. "Which courses are still drafts?", "Which ones are locked behind a level nobody reaches?", "Write me a one-line summary of every course for the welcome post." Your AI gets the list and does the boring part.</p>
 <p>For communities you're in as a member it's a reading list: "What's in this classroom and where should I start, given I'm a beginner?" And it's always the first step before going deeper, because the course id it returns is what <code>get_course_tree</code> needs to open a course and read its pages.</p>
-<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>get_classroom</code></td></tr><tr><td>Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td>Needs the write switch</td><td>no, on by default</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td data-label="At a glance">Tool name</td><td><code>get_classroom</code></td></tr><tr><td data-label="At a glance">Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td data-label="At a glance">Needs the write switch</td><td>no, on by default</td></tr><tr><td data-label="At a glance">Runs on</td><td>self-hosted and hosted</td></tr><tr><td data-label="At a glance">Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
 <h2 id="what-to-ask-your-ai">What to ask your AI</h2>
 <ul><li>"What courses are in my classroom, and which are still drafts?"</li><li>"Which courses in skool.com/example-community can I open?"</li><li>"Write a short overview of every course for my welcome post."</li><li>"Which course is locked behind a level, and which level?"</li></ul>
 <h2 id="what-comes-back">What comes back</h2>
 <p>For an invented classroom:</p>
-<div class="tablewrap"><table><thead><tr><th>Course</th><th>Modules</th><th>Access</th><th>Locked by</th><th>Draft</th></tr></thead><tbody><tr><td>Start here (example)</td><td>3</td><td>yes</td><td>open</td><td>no</td></tr><tr><td>The 30 day sprint (example)</td><td>5</td><td>yes</td><td>level</td><td>no</td></tr><tr><td>VIP deep dive (example)</td><td>4</td><td>no</td><td>private / tier</td><td>no</td></tr><tr><td>Spring bootcamp (example)</td><td>2</td><td>yes</td><td>open</td><td>yes</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Course</th><th>Modules</th><th>Access</th><th>Locked by</th><th>Draft</th></tr></thead><tbody><tr><td data-label="Course">Start here (example)</td><td data-label="Modules">3</td><td data-label="Access">yes</td><td data-label="Locked by">open</td><td data-label="Draft">no</td></tr><tr><td data-label="Course">The 30 day sprint (example)</td><td data-label="Modules">5</td><td data-label="Access">yes</td><td data-label="Locked by">level</td><td data-label="Draft">no</td></tr><tr><td data-label="Course">VIP deep dive (example)</td><td data-label="Modules">4</td><td data-label="Access">no</td><td data-label="Locked by">private / tier</td><td data-label="Draft">no</td></tr><tr><td data-label="Course">Spring bootcamp (example)</td><td data-label="Modules">2</td><td data-label="Access">yes</td><td data-label="Locked by">open</td><td data-label="Draft">yes</td></tr></tbody></table></div>
 <p>Each row also carries the course id and a description, which your AI can summarise or use for the next step.</p>
 <h2 id="parameters">Parameters</h2>
-<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>community_slug</code></td><td>text</td><td>required</td><td>The community whose classroom you want, from skool.com/....</td></tr><tr><td><code>raw</code></td><td>true / false</td><td><code>false</code></td><td>Skool's whole page data instead of the short list. Very large, rarely worth it.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td data-label="Parameter"><code>community_slug</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">The community whose classroom you want, from skool.com/....</td></tr><tr><td data-label="Parameter"><code>raw</code></td><td data-label="Type">true / false</td><td data-label="Default"><code>false</code></td><td data-label="What it means">Skool's whole page data instead of the short list. Very large, rarely worth it.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
 <ul><li>This is the course list only. Folders, pages and lesson text are inside each course, read with <code>get_course_tree</code>.</li><li>Descriptions are cut at 300 characters to keep the answer small.</li><li><code>raw</code> returns Skool's full page data, which can be too big for your AI to read in one go.</li><li>What you see depends on your account. As a member you see what the classroom shows you, including courses you can't open, marked as no access.</li></ul>
 <h2 id="related-tools">Related tools</h2>

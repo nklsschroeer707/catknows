@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -135,15 +156,15 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p><code>pull_to_vault</code> copies a whole Skool community into a folder on your computer: one Markdown note per member and one per post, comments included, each with YAML front matter. Open the folder in Obsidian and you have your community as a searchable knowledge base. Or point Claude Code at it and let it dig through two years of posts without asking Skool again.</p>
 <p>I like this one for three reasons. It's a backup of the conversations you built, sitting on your own disk. It makes big questions cheap, because your AI reads files instead of calling Skool hundreds of times. And it drops a small <code>CLAUDE.md</code> into the vault that tells any AI how the folder is organised, so it knows where members and posts live.</p>
 <p>You run it, you get back counts and the folder path. That's it. Run it again later and the notes get updated.</p>
-<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>pull_to_vault</code></td></tr><tr><td>Reads or writes</td><td>reads, changes nothing on Skool; writes files on your computer</td></tr><tr><td>Needs the write switch</td><td>no, on by default</td></tr><tr><td>Runs on</td><td>your own computer only (not on the hosted server)</td></tr><tr><td>Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td data-label="At a glance">Tool name</td><td><code>pull_to_vault</code></td></tr><tr><td data-label="At a glance">Reads or writes</td><td>reads, changes nothing on Skool; writes files on your computer</td></tr><tr><td data-label="At a glance">Needs the write switch</td><td>no, on by default</td></tr><tr><td data-label="At a glance">Runs on</td><td>your own computer only (not on the hosted server)</td></tr><tr><td data-label="At a glance">Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
 <h2 id="what-to-ask-your-ai">What to ask your AI</h2>
 <ul><li>"Pull my community into a vault on my desktop."</li><li>"Copy skool.com/my-community into ./vault, with comments."</li><li>"Make a vault of my community without comments, I only need the posts."</li><li>"After the pull: which posts in the vault got the most comments this year?"</li></ul>
 <h2 id="what-comes-back">What comes back</h2>
 <p>The answer is short, the interesting part is the folder. Something like this, with example numbers:</p>
-<div class="tablewrap"><table><thead><tr><th>Field</th><th>Example value</th></tr></thead><tbody><tr><td>members</td><td>412</td></tr><tr><td>posts</td><td>238</td></tr><tr><td>comments_failed</td><td>0</td></tr><tr><td>vault</td><td>/home/you/vault</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Field</th><th>Example value</th></tr></thead><tbody><tr><td data-label="Field">members</td><td data-label="Example value">412</td></tr><tr><td data-label="Field">posts</td><td data-label="Example value">238</td></tr><tr><td data-label="Field">comments_failed</td><td data-label="Example value">0</td></tr><tr><td data-label="Field">vault</td><td data-label="Example value">/home/you/vault</td></tr></tbody></table></div>
 <p>Inside: <code>my-community/members/</code> and <code>my-community/posts/</code>, one note each, plus <code>CLAUDE.md</code> at the top.</p>
 <h2 id="parameters">Parameters</h2>
-<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>community_slug</code></td><td>text</td><td>required</td><td>The community to copy, as in skool.com/your-community.</td></tr><tr><td><code>vault_dir</code></td><td>text</td><td><code>./vault</code></td><td>The folder on your computer the notes go into. Default is ./vault.</td></tr><tr><td><code>include_comments</code></td><td>true / false</td><td><code>true</code></td><td>Also fetch every comment thread. Slower, but that's where the good stuff lives.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td data-label="Parameter"><code>community_slug</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">The community to copy, as in skool.com/your-community.</td></tr><tr><td data-label="Parameter"><code>vault_dir</code></td><td data-label="Type">text</td><td data-label="Default"><code>./vault</code></td><td data-label="What it means">The folder on your computer the notes go into. Default is ./vault.</td></tr><tr><td data-label="Parameter"><code>include_comments</code></td><td data-label="Type">true / false</td><td data-label="Default"><code>true</code></td><td data-label="What it means">Also fetch every comment thread. Slower, but that's where the good stuff lives.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
 <ul><li>Only on your own computer. On the hosted server this tool doesn't exist on purpose: it would write other people's member data onto my server's disk, and the hosted version promises that member data is never stored.</li><li>If one post's comments fail to load, the pull counts it in <code>comments_failed</code> and goes on.</li><li>If Skool answers 401, 403 or 429, asks its security question, or repeats a 202, the pull stops at once and asks nothing more. The notes already written stay. Don't restart it right away, give it time.</li><li>As a regular member you only get the members Skool shows you, which is the first page. The answer then says <code>members_capped_by_role</code>, so nobody mistakes the vault for the full roster.</li><li>What you pull is personal data of real people. Keep the folder private.</li><li>A big community means many calls to Skool: one for every post with comments. catknows waits 0.8 seconds between comment threads, because faster pulls got blocked, so a few hundred posts take minutes. Take it slowly, pull now and then, not every hour. Skool's terms may forbid automated access, and using catknows could put your account at risk. Read <a href="https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md">LEGAL.md</a> before a big pull.</li></ul>
 <h2 id="related-tools">Related tools</h2>

@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -135,15 +156,15 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p><code>get_calendar</code> reads the Calendar tab of a Skool community, one month at a time. Each event comes with its title, start and end, time zone, a short description, where it happens (Zoom, Meet, an address, a link, a Skool call) and the cover picture.</p>
 <p>If you're in several communities, the calendar is the tab you forget until the call already started. "What calls do I have this week across my communities?" is a question your AI can now answer by reading each calendar for you. As an owner it's a sanity check: are the next four weekly calls in there, with the right time zone? Did the January workshop get a description, or is it a lonely title?</p>
 <p>The event ids it returns are what the calendar write tools need. So "move next Tuesday's call to 7 pm" starts here: your AI finds the event, then drafts the change.</p>
-<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>get_calendar</code></td></tr><tr><td>Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td>Needs the write switch</td><td>no, on by default</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td data-label="At a glance">Tool name</td><td><code>get_calendar</code></td></tr><tr><td data-label="At a glance">Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td data-label="At a glance">Needs the write switch</td><td>no, on by default</td></tr><tr><td data-label="At a glance">Runs on</td><td>self-hosted and hosted</td></tr><tr><td data-label="At a glance">Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
 <h2 id="what-to-ask-your-ai">What to ask your AI</h2>
 <ul><li>"What's on the calendar in my community this week?"</li><li>"List all events in January in skool.com/example-community."</li><li>"Which upcoming events have no description yet?"</li><li>"When is the next live call, in my time zone?"</li></ul>
 <h2 id="what-comes-back">What comes back</h2>
 <p>For an invented community, December could look like this:</p>
-<div class="tablewrap"><table><thead><tr><th>Event</th><th>Starts</th><th>Time zone</th><th>Where</th></tr></thead><tbody><tr><td>Weekly Q&amp;A (example)</td><td>Tue 18:00</td><td>Europe/Berlin</td><td>Skool call</td></tr><tr><td>Pitch practice (example)</td><td>Thu 17:00</td><td>America/New_York</td><td>Zoom link</td></tr><tr><td>Year-end party (example)</td><td>Dec 30, 20:00</td><td>Europe/Berlin</td><td>Skool webinar</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Event</th><th>Starts</th><th>Time zone</th><th>Where</th></tr></thead><tbody><tr><td data-label="Event">Weekly Q&amp;A (example)</td><td data-label="Starts">Tue 18:00</td><td data-label="Time zone">Europe/Berlin</td><td data-label="Where">Skool call</td></tr><tr><td data-label="Event">Pitch practice (example)</td><td data-label="Starts">Thu 17:00</td><td data-label="Time zone">America/New_York</td><td data-label="Where">Zoom link</td></tr><tr><td data-label="Event">Year-end party (example)</td><td data-label="Starts">Dec 30, 20:00</td><td data-label="Time zone">Europe/Berlin</td><td data-label="Where">Skool webinar</td></tr></tbody></table></div>
 <p>Each row also carries the <code>event_id</code>, and events of a series an <code>occurrence_id</code>.</p>
 <h2 id="parameters">Parameters</h2>
-<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>community_slug</code></td><td>text</td><td>required</td><td>The community whose calendar you want, from skool.com/....</td></tr><tr><td><code>cal_date</code></td><td>number</td><td><code>0</code></td><td>A unix timestamp somewhere inside the month you want. 0 means the current month.</td></tr><tr><td><code>raw</code></td><td>true / false</td><td><code>false</code></td><td>Skool's whole calendar page instead of the short event list. Very large.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td data-label="Parameter"><code>community_slug</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">The community whose calendar you want, from skool.com/....</td></tr><tr><td data-label="Parameter"><code>cal_date</code></td><td data-label="Type">number</td><td data-label="Default"><code>0</code></td><td data-label="What it means">A unix timestamp somewhere inside the month you want. 0 means the current month.</td></tr><tr><td data-label="Parameter"><code>raw</code></td><td data-label="Type">true / false</td><td data-label="Default"><code>false</code></td><td data-label="What it means">Skool's whole calendar page instead of the short event list. Very large.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
 <ul><li>One month per call. For next month your AI passes a timestamp in that month.</li><li>Descriptions are cut at 300 characters in the short list.</li><li>Times come as Skool stores them, with the event's own time zone. Converting to yours is your AI's job, and worth double checking around daylight saving changes.</li><li>You see the calendar of communities you're a member of, with what your account may see there.</li><li><code>raw</code> returns the full page, which can be too big to read in one answer.</li></ul>
 <h2 id="related-tools">Related tools</h2>

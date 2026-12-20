@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -135,15 +156,15 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p><code>get_admin_metrics</code> reads the raw numbers behind your community's admin dashboard: how many members you have and how many of them were active, as a series of points over the last 30 days, the latest count of active members, and a daily activity range that covers a whole year.</p>
 <p>It answers whether people are really here, which says more than the member count. A community can grow by 50 members a month and still feel empty if the active line stays flat. Ask your AI to put total and active members next to each other and say what share is active, and you see it in one sentence instead of hovering over a chart.</p>
 <p>The year of daily activity is the bonus. "Which weekday is my community most active?" or "Did the challenge in October move activity?" are questions your AI can answer from it, even though the request itself only accepts 30 days.</p>
-<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>get_admin_metrics</code></td></tr><tr><td>Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td>Needs the write switch</td><td>no, on by default</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td data-label="At a glance">Tool name</td><td><code>get_admin_metrics</code></td></tr><tr><td data-label="At a glance">Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td data-label="At a glance">Needs the write switch</td><td>no, on by default</td></tr><tr><td data-label="At a glance">Runs on</td><td>self-hosted and hosted</td></tr><tr><td data-label="At a glance">Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
 <h2 id="what-to-ask-your-ai">What to ask your AI</h2>
 <ul><li>"How many of my members were active in the last 30 days, as a percent?"</li><li>"Did active members go up or down this month?"</li><li>"Which weekday is my community most active, looking at the last year?"</li><li>"Compare activity in the week of the challenge with the week before."</li></ul>
 <h2 id="what-comes-back">What comes back</h2>
 <p>A made-up community, as your AI might summarise the answer:</p>
-<div class="tablewrap"><table><thead><tr><th>Number</th><th>Example value</th></tr></thead><tbody><tr><td>total members, today</td><td>1,240</td></tr><tr><td>total members, 30 days ago</td><td>1,180</td></tr><tr><td>active members, latest</td><td>310</td></tr><tr><td>share active</td><td>25 percent</td></tr><tr><td>busiest weekday over the year</td><td>Tuesday</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Number</th><th>Example value</th></tr></thead><tbody><tr><td data-label="Number">total members, today</td><td data-label="Example value">1,240</td></tr><tr><td data-label="Number">total members, 30 days ago</td><td data-label="Example value">1,180</td></tr><tr><td data-label="Number">active members, latest</td><td data-label="Example value">310</td></tr><tr><td data-label="Number">share active</td><td data-label="Example value">25 percent</td></tr><tr><td data-label="Number">busiest weekday over the year</td><td data-label="Example value">Tuesday</td></tr></tbody></table></div>
 <p>The real answer has the series as points (value and time) that your AI reads and condenses like this.</p>
 <h2 id="parameters">Parameters</h2>
-<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>community_slug</code></td><td>text</td><td>required</td><td>Your community, the part after skool.com/.</td></tr><tr><td><code>range</code></td><td>text</td><td><code>30d</code></td><td>The time window. Skool only accepts 30d, every other value is refused.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td data-label="Parameter"><code>community_slug</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">Your community, the part after skool.com/.</td></tr><tr><td data-label="Parameter"><code>range</code></td><td data-label="Type">text</td><td data-label="Default"><code>30d</code></td><td data-label="What it means">The time window. Skool only accepts 30d, every other value is refused.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
 <ul><li>Only for communities you own.</li><li>The range is fixed at 30 days. Skool refuses 7d, 60d, 90d, 1y and the rest, so don't bother asking for those. The year-long daily activity comes along anyway.</li><li>The answer is passed through as Skool sends it (with secrets removed), not reshaped. Your AI does the reading.</li><li>Visitors, sign-ups and conversion are not in here. Those live in <code>get_growth</code>.</li></ul>
 <h2 id="related-tools">Related tools</h2>

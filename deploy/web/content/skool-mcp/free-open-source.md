@@ -17,8 +17,6 @@ faq:
     a: "No. It runs on your machine with your login. There is no catknows server in between."
 ---
 
-*By [Niklas Schröer](https://github.com/nklsschroeer707), who builds catknows. Last updated 20 December 2026.*
-
 The free Skool MCP is catknows on your own computer. It installs with one pip line. It costs $0 today and I have no plans to charge for it. <!-- Quelle: werkzeuge/catknows LICENSE + README.md „Why it's free“, origin/main e7c761c --> It's open source under the MIT License, so the code is public and anyone can keep a copy, change it and run it. No account with me, no server of mine in between. The hosted version and the full picture are on the [Skool MCP overview](/skool-mcp).
 
 Some paid Skool tools charge a monthly fee to hand back data that was yours already. I didn't feel like paying for that, so I built the bridge and gave it away.

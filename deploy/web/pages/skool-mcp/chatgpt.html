@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -132,7 +153,6 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
     <p>Last updated <time datetime="2026-12-20">20 December 2026</time> &middot; by Niklas Schröer</p>
   </div>
   <article class="card">
-<p><em>By <a href="https://github.com/nklsschroeer707">Niklas Schröer</a>, who builds catknows. Last updated 20 December 2026.</em></p>
 <p>ChatGPT can read your Skool community once you add catknows as a custom MCP server. catknows is my open-source Skool MCP server, and in ChatGPT you plug in the hosted one: <code>https://mcp.catknows.app/mcp</code>. Background and prices are on the <a href="/skool-mcp">Skool MCP overview</a>.</p>
 <p>catknows won't show up in ChatGPT's plugin directory. OpenAI doesn't approve plugins that mainly work as unofficial connectors to someone else's service, and Skool isn't mine.  Adding it by hand is allowed, and that's what this page is for.</p>
 <h2 id="check-your-plan-first">Check your plan first</h2>

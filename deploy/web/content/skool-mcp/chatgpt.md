@@ -17,8 +17,6 @@ faq:
     a: "Not directly. ChatGPT only connects to MCP servers on the internet, and the free version runs on your own computer. Use the hosted address, or use the free version with Claude Desktop, Claude Code or an editor."
 ---
 
-*By [Niklas Schröer](https://github.com/nklsschroeer707), who builds catknows. Last updated 20 December 2026.*
-
 ChatGPT can read your Skool community once you add catknows as a custom MCP server. catknows is my open-source Skool MCP server, and in ChatGPT you plug in the hosted one: `https://mcp.catknows.app/mcp`. Background and prices are on the [Skool MCP overview](/skool-mcp).
 
 catknows won't show up in ChatGPT's plugin directory. OpenAI doesn't approve plugins that mainly work as unofficial connectors to someone else's service, and Skool isn't mine. <!-- Quelle: raw/catknows-seo/2026-12-20/l-claude-chatgpt-verzeichnis.md, Richtlinie 3.5b „Unofficial connectors“, developers.openai.com/apps-sdk/app-submission-guidelines, gelesen 20.12.2026 --> Adding it by hand is allowed, and that's what this page is for.

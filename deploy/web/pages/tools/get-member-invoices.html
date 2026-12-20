@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -135,15 +156,15 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p><code>get_member_invoices</code> answers money questions about one person. Did their payment go through? How often did Skool retry? Did they get a refund? Is there a dispute?</p>
 <p>The situation is always the same: a member writes "I was charged twice" or "my access is gone but I paid", and you need facts before you answer. Without catknows that's a trip through the billing screens. With it you ask your AI and get the invoices newest first: number, dates, status (paid, open, uncollectible), amount, tax, currency, number of attempts, refunded, disputed.</p>
 <p>Ask for one invoice by id and you get the deep view: automatic and manual attempts, the decline code and the fees. A decline code like "insufficient funds" is a very different conversation than "card expired", and now you know which one you're having.</p>
-<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>get_member_invoices</code></td></tr><tr><td>Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td>Needs the write switch</td><td>no, on by default</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td data-label="At a glance">Tool name</td><td><code>get_member_invoices</code></td></tr><tr><td data-label="At a glance">Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td data-label="At a glance">Needs the write switch</td><td>no, on by default</td></tr><tr><td data-label="At a glance">Runs on</td><td>self-hosted and hosted</td></tr><tr><td data-label="At a glance">Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
 <h2 id="what-to-ask-your-ai">What to ask your AI</h2>
 <ul><li>"Show me Example Lena's invoices in my community."</li><li>"Did this member's last payment go through? If not, why?"</li><li>"Has anyone refunded or disputed? Check the members whose payment failed."</li><li>"Open the newest invoice of Tom and tell me the decline code."</li></ul>
 <h2 id="what-comes-back">What comes back</h2>
 <p>A made-up member with a failed renewal could look like this:</p>
-<div class="tablewrap"><table><thead><tr><th>Invoice</th><th>Date</th><th>Status</th><th>Amount</th><th>Attempts</th></tr></thead><tbody><tr><td>EX-0003</td><td>Dec 2</td><td>open</td><td>29.00 USD</td><td>3</td></tr><tr><td>EX-0002</td><td>Nov 2</td><td>paid</td><td>29.00 USD</td><td>1</td></tr><tr><td>EX-0001</td><td>Oct 2</td><td>paid</td><td>29.00 USD</td><td>1</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Invoice</th><th>Date</th><th>Status</th><th>Amount</th><th>Attempts</th></tr></thead><tbody><tr><td data-label="Invoice">EX-0003</td><td data-label="Date">Dec 2</td><td data-label="Status">open</td><td data-label="Amount">29.00 USD</td><td data-label="Attempts">3</td></tr><tr><td data-label="Invoice">EX-0002</td><td data-label="Date">Nov 2</td><td data-label="Status">paid</td><td data-label="Amount">29.00 USD</td><td data-label="Attempts">1</td></tr><tr><td data-label="Invoice">EX-0001</td><td data-label="Date">Oct 2</td><td data-label="Status">paid</td><td data-label="Amount">29.00 USD</td><td data-label="Attempts">1</td></tr></tbody></table></div>
 <p>Asking for EX-0003 in full then adds the decline code and the fees. Invoice numbers, dates and amounts are examples. Amounts come in the currency's main unit, so 29.0 means 29 dollars.</p>
 <h2 id="parameters">Parameters</h2>
-<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>community_slug</code></td><td>text</td><td>required</td><td>Your community, the name in the skool.com address.</td></tr><tr><td><code>member_id</code></td><td>text</td><td>required</td><td>The membership id from a list_members record.</td></tr><tr><td><code>invoice_id</code></td><td>text</td><td>empty</td><td>Empty for the list of invoices, or one invoice id to get that invoice in full.</td></tr><tr><td><code>limit</code></td><td>number</td><td><code>10</code></td><td>How many invoices per call.</td></tr><tr><td><code>offset</code></td><td>number</td><td><code>0</code></td><td>How many to skip, for paging back further.</td></tr><tr><td><code>product_type</code></td><td>text</td><td>empty</td><td>Empty for everything, or membership or course.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td data-label="Parameter"><code>community_slug</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">Your community, the name in the skool.com address.</td></tr><tr><td data-label="Parameter"><code>member_id</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">The membership id from a list_members record.</td></tr><tr><td data-label="Parameter"><code>invoice_id</code></td><td data-label="Type">text</td><td data-label="Default">empty</td><td data-label="What it means">Empty for the list of invoices, or one invoice id to get that invoice in full.</td></tr><tr><td data-label="Parameter"><code>limit</code></td><td data-label="Type">number</td><td data-label="Default"><code>10</code></td><td data-label="What it means">How many invoices per call.</td></tr><tr><td data-label="Parameter"><code>offset</code></td><td data-label="Type">number</td><td data-label="Default"><code>0</code></td><td data-label="What it means">How many to skip, for paging back further.</td></tr><tr><td data-label="Parameter"><code>product_type</code></td><td data-label="Type">text</td><td data-label="Default">empty</td><td data-label="What it means">Empty for everything, or membership or course.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
 <ul><li>Admin only, and only for your own community.</li><li>No card data and no e-mail addresses, ever. You see the money side, not the wallet.</li><li>It needs the <code>member_id</code> from <code>list_members</code>, so your AI looks the person up first. To find everyone whose payment failed, it starts from the member list (<code>payment_failed</code>) and then opens invoices for those people.</li><li>This is money data about real people. Use it to help them, don't paste it into a public post.</li></ul>
 <h2 id="related-tools">Related tools</h2>

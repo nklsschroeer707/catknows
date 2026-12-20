@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -135,15 +156,15 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p><code>get_video_transcript</code> reads what is said in the videos of a Skool post. Skool makes captions for videos it hosts itself, the ones you can switch on with the CC button in the player. catknows reads exactly those and gives your AI the full text plus timestamped lines.</p>
 <p>That turns a 40 minute call replay into something you can work with in a minute. "Summarise the replay, list the three questions people asked, and give me timestamps" is the kind of thing I'd ask. Or: draft a recap post from it, pull out a quote for the newsletter, find the moment someone mentioned a tool you want to look up.</p>
 <p>It's also kind to members who missed the live call and don't have 40 minutes. Your AI can turn the transcript into short notes you post under the replay.</p>
-<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>get_video_transcript</code></td></tr><tr><td>Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td>Needs the write switch</td><td>no, on by default</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>a list of records (JSON)</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td data-label="At a glance">Tool name</td><td><code>get_video_transcript</code></td></tr><tr><td data-label="At a glance">Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td data-label="At a glance">Needs the write switch</td><td>no, on by default</td></tr><tr><td data-label="At a glance">Runs on</td><td>self-hosted and hosted</td></tr><tr><td data-label="At a glance">Gives back</td><td>a list of records (JSON)</td></tr></tbody></table></div>
 <h2 id="what-to-ask-your-ai">What to ask your AI</h2>
 <ul><li>"Get the transcript of the replay post from Thursday and summarise it."</li><li>"At what minute did we talk about pricing in that video?"</li><li>"Turn this video into a short recap post with the three main points."</li><li>"Pull out every question someone asked in the call, with timestamps."</li></ul>
 <h2 id="what-comes-back">What comes back</h2>
 <p>For an invented replay post, one record per video comes back. Trimmed, it looks like:</p>
-<div class="tablewrap"><table><thead><tr><th>Field</th><th>Example</th></tr></thead><tbody><tr><td>has_transcript</td><td>true</td></tr><tr><td>transcript</td><td>"Hey everyone, welcome to the Thursday call. Today we look at..."</td></tr><tr><td>cues</td><td>00:00:04 "Hey everyone, welcome..." / 00:12:30 "So, pricing..."</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Field</th><th>Example</th></tr></thead><tbody><tr><td data-label="Field">has_transcript</td><td data-label="Example">true</td></tr><tr><td data-label="Field">transcript</td><td data-label="Example">"Hey everyone, welcome to the Thursday call. Today we look at..."</td></tr><tr><td data-label="Field">cues</td><td data-label="Example">00:00:04 "Hey everyone, welcome..." / 00:12:30 "So, pricing..."</td></tr></tbody></table></div>
 <p>Your AI uses <code>cues</code> for the timestamps and <code>transcript</code> for the summary.</p>
 <h2 id="parameters">Parameters</h2>
-<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>community_slug</code></td><td>text</td><td>required</td><td>The community the post is in, from its skool.com address.</td></tr><tr><td><code>post_name</code></td><td>text</td><td>required</td><td>The post's URL name (the name field from list_posts), not its id.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td data-label="Parameter"><code>community_slug</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">The community the post is in, from its skool.com address.</td></tr><tr><td data-label="Parameter"><code>post_name</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">The post's URL name (the name field from list_posts), not its id.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
 <ul><li>Only videos Skool hosts itself. Videos embedded from YouTube, Loom or Vimeo are not covered. Owners pick those players on purpose, so catknows leaves them alone.</li><li>A video without an audio track has no captions and comes back with <code>has_transcript: false</code>.</li><li>The captions are Skool's automatic ones, so names and jargon can come out wrong. Check quotes before you post them.</li><li>It works on posts, by the post's URL name. A lesson video inside a course page is a different place.</li><li>The video file itself is never downloaded. Captions yes, file no: downloading video is an admin right in Skool.</li></ul>
 <h2 id="related-tools">Related tools</h2>

@@ -84,7 +84,7 @@ ok(bt.counts(tools) == {"all": len(with_write), "read": len(without), "write": l
 
 # -- /tools lists every tool, with the right counts --------------------------------
 overview = (WEB / "pages" / "tools.html").read_text(encoding="utf-8")
-rows = re.findall(r"<tr><td>(?:<a href=\"(/tools/[a-z-]+)\">)?<code>(\w+)</code>", overview)
+rows = re.findall(r"<tr><td[^>]*>(?:<a href=\"(/tools/[a-z-]+)\">)?<code>(\w+)</code>", overview)
 listed = [name for _, name in rows]
 ok(len(listed) == len(set(listed)), "a tool is listed twice on /tools")
 ok(set(listed) == set(with_write) | hosted_only,
@@ -112,7 +112,7 @@ for n in notes:
     ok('content="noindex"' not in page, f"{n}: tool pages of the first batch are indexable")
     ok('href="/tools"' in page, f"{n}: no link back to /tools")
     table = page.split('id="parameters"', 1)[1].split("</table>", 1)[0]
-    params = re.findall(r"<tr><td><code>(\w+)</code></td>", table)
+    params = re.findall(r"<tr><td[^>]*><code>(\w+)</code></td>", table)
     ok(params == [p.name for p in by_name[n].params], f"{n}: parameter table order {params}")
     ok(sorted(params) == with_write[n], f"{n}: parameters {params}, server has {with_write[n]}")
     terms = "Skool&#x27;s terms may forbid automated access" in page or \

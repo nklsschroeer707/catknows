@@ -17,8 +17,6 @@ faq:
     a: "No. claude.ai and the phone apps connect from Anthropic's cloud, so they only reach servers on the internet. The local install works in Claude Desktop and Claude Code."
 ---
 
-*By [Niklas Schröer](https://github.com/nklsschroeer707), who builds catknows. Last updated 20 December 2026.*
-
 The Skool MCP for Claude is a connector you add yourself. catknows is my open-source Skool MCP server: once it's plugged in, Claude reads your Skool members, posts, comments and DMs and answers you in plain English. What it is and what it costs lives on the [Skool MCP overview](/skool-mcp). This page is only about Claude.
 
 You won't find catknows in Claude's connector directory, so you add it as your own custom connector. <!-- Quelle: raw/catknows-seo/2026-12-20/l-claude-chatgpt-verzeichnis.md (catknows nicht im Verzeichnis); Aufnahmekriterien bewusst nicht wiedergegeben (Gegenprüfung B5 Punkt 7) --> One community owner with 2,600+ members got it done "in a couple of minutes". <!-- Quelle: deploy/web/index.html Zitat 17.08.2026 „Got catknows connected to Claude in a couple of minutes“, origin/hosted-mcp c007683 -->

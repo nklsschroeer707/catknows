@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -135,15 +156,15 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p><code>list_join_requests</code> reads the queue of people waiting to get into your community. For each one: name, bio, when they applied, where from, how they found you, Skool's own spam flag, and every answer they gave to your join questions.</p>
 <p>If you run a private community with questions at the door, you know the drill. A pile of requests on a Monday, some of them bots, some of them perfect fits, and you read every answer in a tiny box. Your AI is good at exactly this kind of reading. Ask it to sort the queue into "clearly fine", "clearly spam" and "look yourself", and you only spend your attention on the third pile.</p>
 <p>It's also handy for questions like "how did this week's applicants find us?". The <code>source</code> field says where they came from, and a quick count across the queue tells you which channel works.</p>
-<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>list_join_requests</code></td></tr><tr><td>Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td>Needs the write switch</td><td>no, on by default</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td data-label="At a glance">Tool name</td><td><code>list_join_requests</code></td></tr><tr><td data-label="At a glance">Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td data-label="At a glance">Needs the write switch</td><td>no, on by default</td></tr><tr><td data-label="At a glance">Runs on</td><td>self-hosted and hosted</td></tr><tr><td data-label="At a glance">Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
 <h2 id="what-to-ask-your-ai">What to ask your AI</h2>
 <ul><li>"Who is waiting in my join queue? Summarise each answer in one line."</li><li>"Which pending requests have Skool's spam flag?"</li><li>"Find the applicant who mentioned 'podcast' in their answers."</li><li>"Group this week's requests by how they found us."</li></ul>
 <h2 id="what-comes-back">What comes back</h2>
 <p>Asking "who's waiting?" might give a summary like this. The applicants are made up for the example.</p>
-<div class="tablewrap"><table><thead><tr><th>Name</th><th>Applied</th><th>Found us via</th><th>Spam flag</th><th>Answer in short</th></tr></thead><tbody><tr><td>Example Alex Sample</td><td>2 h ago</td><td>Skool network</td><td>no</td><td>runs a yoga studio, wants the course</td></tr><tr><td>Example Bo Placeholder</td><td>yesterday</td><td>direct</td><td>yes</td><td>"great group check my link"</td></tr><tr><td>Example Cleo Testcase</td><td>3 days ago</td><td>affiliate</td><td>no</td><td>asked about the coaching tier</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Name</th><th>Applied</th><th>Found us via</th><th>Spam flag</th><th>Answer in short</th></tr></thead><tbody><tr><td data-label="Name">Example Alex Sample</td><td data-label="Applied">2 h ago</td><td data-label="Found us via">Skool network</td><td data-label="Spam flag">no</td><td data-label="Answer in short">runs a yoga studio, wants the course</td></tr><tr><td data-label="Name">Example Bo Placeholder</td><td data-label="Applied">yesterday</td><td data-label="Found us via">direct</td><td data-label="Spam flag">yes</td><td data-label="Answer in short">"great group check my link"</td></tr><tr><td data-label="Name">Example Cleo Testcase</td><td data-label="Applied">3 days ago</td><td data-label="Found us via">affiliate</td><td data-label="Spam flag">no</td><td data-label="Answer in short">asked about the coaching tier</td></tr></tbody></table></div>
 <p>E-mail answers show up masked, like <code>a***@example.com</code>.</p>
 <h2 id="parameters">Parameters</h2>
-<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>community_slug</code></td><td>text</td><td>required</td><td>The community whose queue you want, from its skool.com address.</td></tr><tr><td><code>query</code></td><td>text</td><td>empty</td><td>Only requests whose name, bio or answers contain this text. Upper or lower case doesn't matter.</td></tr><tr><td><code>page</code></td><td>number</td><td><code>1</code></td><td>Which page of the queue, 30 requests per page.</td></tr><tr><td><code>reveal_email</code></td><td>true / false</td><td><code>false</code></td><td>Print e-mail addresses in full. Off by default, and it should stay off unless you really need the address.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td data-label="Parameter"><code>community_slug</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">The community whose queue you want, from its skool.com address.</td></tr><tr><td data-label="Parameter"><code>query</code></td><td data-label="Type">text</td><td data-label="Default">empty</td><td data-label="What it means">Only requests whose name, bio or answers contain this text. Upper or lower case doesn't matter.</td></tr><tr><td data-label="Parameter"><code>page</code></td><td data-label="Type">number</td><td data-label="Default"><code>1</code></td><td data-label="What it means">Which page of the queue, 30 requests per page.</td></tr><tr><td data-label="Parameter"><code>reveal_email</code></td><td data-label="Type">true / false</td><td data-label="Default"><code>false</code></td><td data-label="What it means">Print e-mail addresses in full. Off by default, and it should stay off unless you really need the address.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
 <ul><li>Only for communities you own or moderate. Everyone else gets nothing here.</li><li>30 requests per page. Your AI walks the pages for a big queue.</li><li>E-mail addresses come masked on purpose. <code>reveal_email</code> prints them in full. Use it only when you want to write to an applicant, never just to "look closer".</li><li>The text search sees what's printed. A masked address can't be found by searching for the real one.</li><li>This tool only reads. Approving or declining is <code>review_join_request</code>, which needs the write switch.</li></ul>
 <h2 id="related-tools">Related tools</h2>

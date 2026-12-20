@@ -16,8 +16,6 @@ faq:
     a: "OpenClaw can sign in to remote MCP servers with OAuth, but I haven't tested it with my server. The local setup is the safer bet."
 ---
 
-*By [Niklas Schröer](https://github.com/nklsschroeer707), who builds catknows. Last updated 20 December 2026.*
-
 OpenClaw gets Skool through one `openclaw mcp add` command. OpenClaw is the open-source AI assistant you run yourself, and catknows is my open-source Skool MCP server. <!-- Quelle: github.com/openclaw/openclaw (MIT, „KI-Assistent für jedes Gerät“), wiki/arbeit/business-wissen/ki-tool-kanaele/werkzeuge-und-repos.md, Stand 14.11.2026 --> Plug one into the other and your agent can read your members, posts and DMs. Everything else about catknows is on the [Skool MCP overview](/skool-mcp).
 
 Fair warning before you start: I built this page from OpenClaw's own docs and the catknows code. I haven't run catknows inside OpenClaw myself. If something below is off, tell me in [catnose](https://www.skool.com/cat-knows-1423/about) and I fix the page.

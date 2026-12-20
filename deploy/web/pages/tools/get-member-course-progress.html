@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -135,15 +156,15 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p><code>get_member_course_progress</code> tells you how far one member got in each course of your community. Per course: the title, whether they have access, how many lessons there are, how many they ticked off, and the percent.</p>
 <p>This is the "did they actually watch it?" tool. Somebody asks for a refund, or complains the course didn't help, or you want to check on a coaching client before your call. Without catknows that means clicking through Skool member by member. With catknows you ask your AI and it pulls it while you're still typing your coffee order.</p>
 <p>It also plays nicely with the member list. Your AI can take everyone who joined in the last month, check their progress one by one, and tell you who's stuck at zero percent. That's the list I'd write a friendly nudge to.</p>
-<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>get_member_course_progress</code></td></tr><tr><td>Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td>Needs the write switch</td><td>no, on by default</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td data-label="At a glance">Tool name</td><td><code>get_member_course_progress</code></td></tr><tr><td data-label="At a glance">Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td data-label="At a glance">Needs the write switch</td><td>no, on by default</td></tr><tr><td data-label="At a glance">Runs on</td><td>self-hosted and hosted</td></tr><tr><td data-label="At a glance">Gives back</td><td>named fields (JSON)</td></tr></tbody></table></div>
 <h2 id="what-to-ask-your-ai">What to ask your AI</h2>
 <ul><li>"How far is Example Jana in my courses?"</li><li>"Check the course progress of everyone who joined in November and tell me who is below 10 percent."</li><li>"Has this member finished the onboarding course?"</li><li>"Which courses does Tom have access to, and how much of each did he do?"</li></ul>
 <h2 id="what-comes-back">What comes back</h2>
 <p>For one made-up member, the answer reads like this:</p>
-<div class="tablewrap"><table><thead><tr><th>Course</th><th>Access</th><th>Lessons</th><th>Done</th><th>Percent</th></tr></thead><tbody><tr><td>Start here (example)</td><td>yes</td><td>6</td><td>6</td><td>100</td></tr><tr><td>The 30 day sprint (example)</td><td>yes</td><td>24</td><td>7</td><td>29</td></tr><tr><td>VIP deep dive (example)</td><td>no</td><td>12</td><td>0</td><td>0</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Course</th><th>Access</th><th>Lessons</th><th>Done</th><th>Percent</th></tr></thead><tbody><tr><td data-label="Course">Start here (example)</td><td data-label="Access">yes</td><td data-label="Lessons">6</td><td data-label="Done">6</td><td data-label="Percent">100</td></tr><tr><td data-label="Course">The 30 day sprint (example)</td><td data-label="Access">yes</td><td data-label="Lessons">24</td><td data-label="Done">7</td><td data-label="Percent">29</td></tr><tr><td data-label="Course">VIP deep dive (example)</td><td data-label="Access">no</td><td data-label="Lessons">12</td><td data-label="Done">0</td><td data-label="Percent">0</td></tr></tbody></table></div>
 <p>Your AI then says something like "finished onboarding, stuck in week 2 of the sprint, has no VIP access". Course names and numbers here are invented.</p>
 <h2 id="parameters">Parameters</h2>
-<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>community_slug</code></td><td>text</td><td>required</td><td>Your community, the bit after skool.com/.</td></tr><tr><td><code>member_id</code></td><td>text</td><td>required</td><td>The member's membership id from a list_members record (not their skool_id).</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td data-label="Parameter"><code>community_slug</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">Your community, the bit after skool.com/.</td></tr><tr><td data-label="Parameter"><code>member_id</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">The member's membership id from a list_members record (not their skool_id).</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
 <ul><li>Admin only. If you're not an admin of that community, Skool answers 401 or 403 and the tool passes that on.</li><li>One member per call. For a whole cohort your AI makes one call per person, which is fine for dozens, slow for thousands.</li><li>It needs the <code>member_id</code> from a <code>list_members</code> record. Handle or name alone is not enough, so your AI looks the person up first.</li><li>"Done" means lessons the member ticked off as complete. Someone who watched everything but never clicked "mark as done" shows up as not finished.</li></ul>
 <h2 id="related-tools">Related tools</h2>

@@ -105,6 +105,27 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 </style>
 </head>
 <body>
@@ -135,15 +156,15 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p><code>start_dm</code> writes to a member you have no chat with yet. It opens the conversation and sends your first message, as you. If a chat already exists, the message simply goes there.</p>
 <p>When I'd use it: a new member introduced themselves and mentioned something you can genuinely help with. Or someone did great in a challenge and deserves a personal "that was awesome". Your AI looks the person up, drafts a message that refers to what they wrote, and you approve it word by word.</p>
 <p>A first message to a stranger is the riskiest thing an account can do on Skool. It's exactly what spammers do, and Skool has a limit for new conversations. That's why this tool is built to be slow: one person per call, a draft every time, and when Skool says "limit reached" catknows stops and tells you to try again tomorrow.</p>
-<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>start_dm</code></td></tr><tr><td>Reads or writes</td><td>writes to Skool</td></tr><tr><td>Needs the write switch</td><td>only with <code>CATKNOWS_ALLOW_WRITE=1</code></td></tr><tr><td>Draft first</td><td>yes, nothing happens until you confirm</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>a draft first, the result after you confirm</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td data-label="At a glance">Tool name</td><td><code>start_dm</code></td></tr><tr><td data-label="At a glance">Reads or writes</td><td>writes to Skool</td></tr><tr><td data-label="At a glance">Needs the write switch</td><td>only with <code>CATKNOWS_ALLOW_WRITE=1</code></td></tr><tr><td data-label="At a glance">Draft first</td><td>yes, nothing happens until you confirm</td></tr><tr><td data-label="At a glance">Runs on</td><td>self-hosted and hosted</td></tr><tr><td data-label="At a glance">Gives back</td><td>a draft first, the result after you confirm</td></tr></tbody></table></div>
 <h2 id="what-to-ask-your-ai">What to ask your AI</h2>
 <ul><li>"Example Jonas introduced himself yesterday and asked about pricing. Draft a short personal hello."</li><li>"Write to the member who won this week's challenge and congratulate her. Show me first."</li><li>"Find Priya and start a chat: I'd like to feature her post in the newsletter."</li></ul>
 <h2 id="what-comes-back">What comes back</h2>
 <p>The draft for an invented member:</p>
-<div class="tablewrap"><table><thead><tr><th>Field</th><th>Draft</th></tr></thead><tbody><tr><td>status</td><td>draft, nothing was sent</td></tr><tr><td>community</td><td>my-community</td></tr><tr><td>to</td><td>Example Jonas Sample (user id from the member list)</td></tr><tr><td>text</td><td>Hey Jonas, saw your intro about the bakery, love it :) the pricing module is in the classroom, want me to point you to the right lesson?</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Field</th><th>Draft</th></tr></thead><tbody><tr><td data-label="Field">status</td><td data-label="Draft">draft, nothing was sent</td></tr><tr><td data-label="Field">community</td><td data-label="Draft">my-community</td></tr><tr><td data-label="Field">to</td><td data-label="Draft">Example Jonas Sample (user id from the member list)</td></tr><tr><td data-label="Field">text</td><td data-label="Draft">Hey Jonas, saw your intro about the bakery, love it :) the pricing module is in the classroom, want me to point you to the right lesson?</td></tr></tbody></table></div>
 <p>The table is simplified for reading: the real draft is called <code>would_send</code>, names the person by <code>user_id</code> and has more fields. After your yes, the real call comes back with the new chat's id and <code>new_conversation: true</code>.</p>
 <h2 id="parameters">Parameters</h2>
-<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>community_slug</code></td><td>text</td><td>required</td><td>A community you and the member are both in, from its skool.com address.</td></tr><tr><td><code>user_id</code></td><td>text</td><td>required</td><td>The member's id from list_members or search_members.</td></tr><tr><td><code>content</code></td><td>text</td><td>required</td><td>The first message. Required, an empty one is refused.</td></tr><tr><td><code>confirm</code></td><td>true / false</td><td><code>false</code></td><td>false sends nothing and opens nothing. true opens the chat and sends, after you approved.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td data-label="Parameter"><code>community_slug</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">A community you and the member are both in, from its skool.com address.</td></tr><tr><td data-label="Parameter"><code>user_id</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">The member's id from list_members or search_members.</td></tr><tr><td data-label="Parameter"><code>content</code></td><td data-label="Type">text</td><td data-label="Default">required</td><td data-label="What it means">The first message. Required, an empty one is refused.</td></tr><tr><td data-label="Parameter"><code>confirm</code></td><td data-label="Type">true / false</td><td data-label="Default"><code>false</code></td><td data-label="What it means">false sends nothing and opens nothing. true opens the chat and sends, after you approved.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
 <ul><li>Needs the write switch (<code>CATKNOWS_ALLOW_WRITE=1</code>).</li><li>A few per day, never in bulk. Not in a loop, not on a schedule, not for "everyone who joined this week".</li><li>If Skool's limit for new conversations is reached (HTTP 429), nothing was sent. Stop for today. Don't retry with this person or anyone else.</li><li>You must share a community with the person, and you name that community.</li><li>The draft also carries a short "not verified" note, because first contact through this tool hasn't been run live yet. Your AI should show it to you.</li></ul>
 <blockquote><p>Skool's terms may forbid automated access, and using catknows could put your account at risk. Read <a href="https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md">LEGAL.md</a> before you switch writing on.</p></blockquote>

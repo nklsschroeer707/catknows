@@ -340,7 +340,10 @@ class Markdown:
             if len(row) != len(head):
                 raise ContentError(f"{self.where}: table row has {len(row)} cells, "
                                    f"header has {len(head)}: {row}")
-            out.append("<tr>" + "".join(f"<td>{self.inline(c)}</td>" for c in row) + "</tr>")
+            out.append("<tr>" + "".join(
+                f'<td data-label="{html.escape(_plain(h), quote=True)}">{self.inline(c)}</td>'
+                if h else f"<td>{self.inline(c)}</td>"
+                for h, c in zip(head, row)) + "</tr>")
         out.append("</tbody></table></div>")
         return "".join(out)
 
@@ -541,6 +544,27 @@ PAGE_STYLE = build_legal.STYLE + """
 .card img { max-width: 100%; height: auto; border-radius: 8px; }
 .card li > ul, .card li > ol { margin-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+/* Inline code: little side padding, so a comma after it does not look detached. */
+.card code { padding: 1px 3px; }
+.card pre code { padding: 0; }
+/* Narrow screens: every table row becomes a block, each cell labelled with its
+   column header, so nothing needs a sideways swipe. */
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  .card { padding: 20px 16px; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+          clip-path: inset(50%); }
+  tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px;
+       overflow: hidden; }
+  td { border: 0; border-top: 1px solid var(--line); padding: 8px 12px;
+       overflow-wrap: anywhere; }
+  td:first-child { border-top: 0; background: #221F1C; font-weight: 600; }
+  td[data-label]::before { content: attr(data-label); display: block;
+       font-family: var(--mono); font-size: 0.74rem; color: var(--dim);
+       margin-bottom: 3px; }
+  td:first-child[data-label]::before { display: none; }
+}
 """
 
 
