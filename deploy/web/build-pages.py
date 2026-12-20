@@ -546,7 +546,7 @@ PAGE_STYLE = build_legal.STYLE + """
 
 def _crumbs(page: Page, by_slug: dict[str, Page]) -> list[tuple[str, str]]:
     """Home, every parent that exists as a page, then this page."""
-    out = [("catknows", site_meta.url_for(""))]
+    out = [("Home", site_meta.url_for(""))]
     parts = page.slug.split("/")
     for n in range(1, len(parts)):
         parent = by_slug.get("/".join(parts[:n]))
@@ -624,7 +624,8 @@ def _jsonld_nodes(page: Page, crumbs: list[tuple[str, str]]) -> list[dict]:
     return nodes
 
 
-FOOT = ('<a href="/faq">FAQ</a><a href="/privacy">Privacy Policy</a>'
+FOOT = ('<a href="/skool-mcp">Skool MCP</a><a href="/tools">Tools</a>'
+        '<a href="/skool-mcp#how-to-set-up-a-skool-mcp">Guides</a><a href="/faq">FAQ</a><a href="/privacy">Privacy Policy</a>'
         '<a href="/dpa">Data Processing Agreement</a><a href="/legal">Legal &amp; Responsible Use</a>'
         '<a href="/impressum">Imprint</a>')
 

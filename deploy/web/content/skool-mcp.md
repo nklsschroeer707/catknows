@@ -3,6 +3,7 @@ slug: skool-mcp
 title: "Skool MCP: does Skool have one? Setup, tools, price"
 description: "What a Skool MCP is, whether Skool has one, and how to connect Skool to Claude or ChatGPT. Open source, free to self-host or $7 a month hosted."
 h1: "Skool MCP: connect your Skool community to your AI"
+label: Skool MCP
 updated: 2026-12-20
 schema: article
 faq:

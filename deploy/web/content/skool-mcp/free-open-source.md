@@ -3,6 +3,7 @@ slug: skool-mcp/free-open-source
 title: "Free Skool MCP: open source, MIT, runs on your computer"
 description: "Install the free Skool MCP server with pip, test it without any AI, see what stays on your machine, and when hosted is worth $7."
 h1: "Free Skool MCP: install catknows on your own computer"
+label: Free and open source
 updated: 2026-12-20
 schema: howto
 faq:

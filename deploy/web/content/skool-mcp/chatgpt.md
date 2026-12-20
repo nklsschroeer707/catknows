@@ -3,6 +3,7 @@ slug: skool-mcp/chatgpt
 title: "Skool MCP for ChatGPT: add Skool as a custom MCP server"
 description: "Connect Skool to ChatGPT by hand: which plans can add a custom MCP server, the exact clicks, the @ mention trick, and why the free plan gets stuck."
 h1: "Skool MCP for ChatGPT: connect Skool by hand"
+label: ChatGPT
 updated: 2026-12-20
 schema: howto
 faq:

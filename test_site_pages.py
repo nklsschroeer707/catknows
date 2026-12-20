@@ -251,6 +251,32 @@ for anchor in ("is-a-skool-mcp-safe", "which-tools-does-the-skool-mcp-have"):
 for guide in ("claude", "chatgpt", "cursor", "openclaw", "free-open-source"):
     ok(f'href="/skool-mcp/{guide}"' in pillar, f"/skool-mcp does not link /skool-mcp/{guide}")
 
+
+def crumb_names(path: str) -> list[str]:
+    nav = re.search(r'<nav class="crumbs"[^>]*><ol>(.*?)</ol>', get(path)[2].decode(), re.S)[1]
+    return [re.sub(r"<[^>]+>", "", li) for li in re.findall(r"<li[^>]*>(.*?)</li>", nav)]
+
+
+ok(crumb_names("/skool-mcp/claude") == ["Home", "Skool MCP", "Claude"],
+   f"crumbs /skool-mcp/claude: {crumb_names('/skool-mcp/claude')}")
+ok(crumb_names("/tools/list-members") == ["Home", "Tools", "list_members"],
+   f"crumbs /tools/list-members: {crumb_names('/tools/list-members')}")
+for p in pages:   # the shared footer: Skool MCP, Tools, Guides, FAQ
+    text = get(f"/{p.slug}")[2].decode()
+    for href in ("/skool-mcp", "/tools", "/skool-mcp#how-to-set-up-a-skool-mcp", "/faq"):
+        ok(f'href="{href}"' in text, f"{p.slug}: footer misses {href}")
+
+# every page is at most two clicks from the landing page
+def links_of(path: str) -> set[str]:
+    return {h.split("#")[0].split("?")[0] or path
+            for h in re.findall(r'href="(/[^"]*)"', get(path)[2].decode())}
+
+
+one = links_of("/")
+two = set().union(*(links_of(x) for x in one if x.strip("/") in by_slug))
+for p in pages:
+    ok(f"/{p.slug}" in one | two, f"/{p.slug} is more than two clicks from the landing page")
+
 for path in ("/", "/faq", "/privacy", "/dpa", "/legal", "/impressum"):
     text = get(path)[2].decode()
     graph, types = head_checks(path, f"https://catknows.app{path}" if path != "/" else
@@ -285,6 +311,11 @@ ok('<time data-live="date" datetime="2026-12-01">1 December 2026</time>' in home
 raw = (WEB / "index.html").read_text()
 ok(len(dashboard._LIVE_SPAN.findall(raw)) == 7, "data-live markers changed")
 ok(home.count(bp.SEO_BEGIN) == 1, "seo block doubled on the landing page")
+ok(len(re.findall(r'data-live="', raw)) == 8, "the 8 data-live markers (7 numbers + date) stay")
+ok("<title>Skool MCP server for Claude, ChatGPT &amp; more | catknows</title>" in home, "landing title")
+ok(re.search(r"<h1>[^<]*<em>This Skool MCP costs \$7\.</em></h1>", home), "landing H1")
+for href in ("/skool-mcp", "/skool-api", "/tools", "/faq"):
+    ok(f'href="{href}"' in home, f"landing page does not link {href}")
 
 # -- the build refuses broken content ---------------------------------------------
 GOOD = """---

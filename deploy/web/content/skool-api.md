@@ -3,6 +3,7 @@ slug: skool-api
 title: "Skool API: does Skool have one, and how to get a key"
 description: "Skool has no public API. Here is what exists, how to get the Zapier API key, and how to reach your Skool data from Claude, ChatGPT or Python instead."
 h1: "Does Skool have an API?"
+label: Skool API
 updated: 2026-12-20
 schema: article
 faq:

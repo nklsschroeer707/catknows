@@ -3,6 +3,7 @@ slug: skool-mcp/openclaw
 title: "Skool MCP for OpenClaw: give your agent Skool"
 description: "Add Skool to OpenClaw with one openclaw mcp add command, check it with doctor --probe and keep your agent on read-only Skool tools."
 h1: "Skool MCP for OpenClaw: one command, then a probe"
+label: OpenClaw
 updated: 2026-12-20
 schema: howto
 noindex: true

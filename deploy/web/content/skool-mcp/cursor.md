@@ -3,6 +3,7 @@ slug: skool-mcp/cursor
 title: "Skool MCP for Cursor: mcp.json setup (now Grok Build)"
 description: "Put Skool into Cursor's mcp.json: global or per project, read-only or with writing, and pull a whole community into Markdown files in your repo."
 h1: "Skool MCP for Cursor: one entry in mcp.json"
+label: Cursor
 updated: 2026-12-20
 schema: howto
 faq:

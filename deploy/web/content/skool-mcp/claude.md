@@ -3,6 +3,7 @@ slug: skool-mcp/claude
 title: "Skool MCP for Claude: connect Skool by hand"
 description: "Add Skool to Claude by hand: a custom connector in the Claude app, a config entry in Claude Desktop, or one command in Claude Code. Plus fixes."
 h1: "Skool MCP for Claude: three ways to plug Skool in"
+label: Claude
 updated: 2026-12-20
 schema: howto
 faq:
