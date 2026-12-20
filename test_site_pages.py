@@ -1,0 +1,340 @@
+"""Self-check: the public pages of catknows.app, end to end through the app.
+
+What must hold (search work, 2026-12-20):
+* Every public address answers 200 with the right content type: the landing,
+  the legal pages, the generated pages from deploy/web/content/, robots.txt,
+  sitemap.xml, llms.txt, the icons, the link-preview image, and the IndexNow
+  key file when (and only when) its key is set in the environment.
+* Path tricks get a 404, never a file: "..", encoded "..", absolute paths,
+  extensions, upper case, the pages/ directory itself, dot files.
+* sitemap.xml lists exactly the indexable pages: the hand-written and legal
+  ones plus every generated page without noindex. Nothing else.
+* Every page has one <title>, one canonical (its own absolute address), one
+  <h1>, Open Graph pointing at the same address, and JSON-LD that parses.
+* The build refuses content that breaks the contract (description > 155,
+  title > 60, bad slug, a second H1, dead internal link, "official" claim,
+  "83 tools" without the 35) and exits non-zero.
+* The landing's live numbers still get filled in (dashboard._fill_live).
+* The files on disk are what the build produces (nobody forgot to run it).
+
+Run: python test_site_pages.py    (no network, no pytest)
+"""
+
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import json
+import os
+import re
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+WEB = ROOT / "deploy" / "web"
+
+tmp = tempfile.TemporaryDirectory()
+NUMBERS = Path(tmp.name, "numbers.json")
+NUMBERS.write_text(json.dumps({
+    "date": "2026-12-01", "members": 4242, "signups": 12, "visitors": 100,
+    "join_pct": 12, "rank": 999, "requests": 1234, "people": 7}))
+os.environ["CATKNOWS_LIVE_NUMBERS"] = str(NUMBERS)
+os.environ.pop("CATKNOWS_INDEXNOW_KEY", None)
+
+from catknows import dashboard  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location("build_pages", WEB / "build-pages.py")
+bp = importlib.util.module_from_spec(_spec)
+sys.modules["build_pages"] = bp   # dataclasses look their module up here
+_spec.loader.exec_module(bp)
+
+checks = 0
+
+
+def ok(cond, msg):
+    global checks
+    checks += 1
+    assert cond, msg
+
+
+def get(path: str, method: str = "GET") -> tuple[int, dict, bytes]:
+    """One request straight into the ASGI app, raw path as given (no client
+    normalising '..' away first, which is the point of the traversal checks)."""
+    scope = {
+        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
+        "method": method, "scheme": "http", "path": path,
+        "raw_path": path.encode(), "root_path": "", "query_string": b"",
+        "headers": [(b"host", b"catknows.app")],
+        "server": ("catknows.app", 80), "client": ("127.0.0.1", 5555),
+    }
+    sent: list[dict] = []
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    asyncio.run(dashboard.app(scope, receive, send))
+    start = next(m for m in sent if m["type"] == "http.response.start")
+    headers = {k.decode().lower(): v.decode() for k, v in start["headers"]}
+    body = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+    return start["status"], headers, body
+
+
+pages = bp.load_all()
+indexable = [p for p in pages if not p.noindex]
+ok(pages, "no content pages found")
+
+# -- every public address: 200 + content type -------------------------------------
+expect = {
+    "/": "text/html",
+    "/faq": "text/html", "/privacy": "text/html", "/dpa": "text/html",
+    "/legal": "text/html", "/impressum": "text/html",
+    "/robots.txt": "text/plain", "/sitemap.xml": "application/xml",
+    "/llms.txt": "text/plain", "/favicon.ico": "image/x-icon",
+    "/favicon.svg": "image/svg+xml", "/apple-touch-icon.png": "image/png",
+    "/icon-512.png": "image/png", "/media/og-image.jpg": "image/jpeg",
+}
+expect.update({f"/{p.slug}": "text/html" for p in pages})
+for path, ctype in expect.items():
+    status, headers, body = get(path)
+    ok(status == 200, f"{path}: {status}")
+    ok(headers.get("content-type", "").startswith(ctype),
+       f"{path}: content-type {headers.get('content-type')!r}, want {ctype}")
+    ok(body, f"{path}: empty body")
+    if ctype.startswith("text/"):
+        body.decode("utf-8")   # must be valid UTF-8
+    h_status, _, h_body = get(path, "HEAD")
+    ok(h_status == 200, f"HEAD {path}: {h_status}")  # uvicorn drops a HEAD body on the wire
+
+for name in ("favicon.svg",):
+    ET.fromstring((WEB / name).read_bytes())  # well-formed SVG
+from struct import unpack  # noqa: E402
+w, h = unpack(">II", (WEB / "icon-512.png").read_bytes()[16:24])
+ok((w, h) == (512, 512), f"icon-512.png is {w}x{h}")
+jpg = (WEB / "og-image.jpg").read_bytes()
+sof = re.search(rb"\xff[\xc0\xc2]..\x08(..)(..)", jpg, re.S)
+ok(sof and unpack(">HH", sof.group(1) + sof.group(2)) == (630, 1200),
+   "og-image.jpg must be 1200x630")
+
+# -- one address per page -----------------------------------------------------------
+for p in pages:
+    status, headers, _ = get(f"/{p.slug}/")
+    ok(status == 301 and headers["location"] == f"/{p.slug}", f"/{p.slug}/: {status}")
+status, headers, _ = get("/faq/")
+ok(status == 301 and headers["location"] == "/faq", f"/faq/: {status}")
+
+# -- path tricks: 404, never a file -------------------------------------------------
+for bad in (
+    "/../catknows/dashboard.py", "/..%2f..%2fetc%2fpasswd", "/%2e%2e/%2e%2e/etc/passwd",
+    "/skool-mcp/../faq", "/skool-mcp/../../catknows/sessions.py", "//etc/passwd",
+    "/etc/passwd", "/pages/skool-mcp", "/pages/skool-mcp.html", "/skool-mcp.html",
+    "/faq.html", "/index", "/index.html", "/SKOOL-MCP", "/skool-mcp/nope",
+    "/.git/config", "/deploy/web/index.html", "/content/skool-mcp", "/build-pages.py",
+    "/site_meta.py", "/robots.txt/", "/sitemap.xml.bak", "/media/../index.html",
+    "/media/site_meta.py", "/llms-full.txt", "/skool-mcp//claude", "/-skool",
+    "/skool-mcp/claude/", "/nonexistent",
+):
+    status, _, body = get(bad)
+    ok(status == 404, f"{bad}: {status}, want 404")
+    ok(b"import " not in body and b"root:" not in body, f"{bad}: leaked a file")
+
+# -- IndexNow key file: only with a key in the environment --------------------------
+status, _, _ = get("/0123456789abcdef.txt")
+ok(status == 404, "no key set, so no key file")
+os.environ["CATKNOWS_INDEXNOW_KEY"] = "0123456789abcdef"
+status, headers, body = get("/0123456789abcdef.txt")
+ok(status == 200 and body == b"0123456789abcdef"
+   and headers["content-type"].startswith("text/plain"), f"IndexNow key file: {status}")
+ok(get("/fedcba9876543210.txt")[0] == 404, "a different key must 404")
+os.environ["CATKNOWS_INDEXNOW_KEY"] = "../../etc/passwd"
+ok(get("/../../etc/passwd.txt")[0] == 404, "a malformed key is ignored")
+os.environ.pop("CATKNOWS_INDEXNOW_KEY")
+
+# -- sitemap: exactly the indexable pages --------------------------------------------
+ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+tree = ET.fromstring(get("/sitemap.xml")[2])
+locs = [u.findtext("s:loc", namespaces=ns) for u in tree.findall("s:url", ns)]
+want = {"https://catknows.app/"} | {f"https://catknows.app/{p}" for p in bp.LEGACY_PATHS} \
+    | {p.url for p in indexable}
+ok(len(locs) == len(set(locs)), "sitemap has duplicates")
+ok(set(locs) == want, f"sitemap: extra {set(locs) - want}, missing {want - set(locs)}")
+for p in pages:
+    if p.noindex:
+        ok(p.url not in locs, f"{p.slug} is noindex but in the sitemap")
+for u in tree.findall("s:url", ns):
+    lm = u.findtext("s:lastmod", namespaces=ns)
+    ok(lm is None or re.fullmatch(r"\d{4}-\d{2}-\d{2}", lm), f"lastmod {lm!r}")
+    ok(u.find("s:priority", ns) is None and u.find("s:changefreq", ns) is None,
+       "priority/changefreq are ignored by Google; leave them out")
+for p in indexable:
+    row = next(u for u in tree.findall("s:url", ns) if u.findtext("s:loc", namespaces=ns) == p.url)
+    ok(row.findtext("s:lastmod", namespaces=ns) == p.updated, f"{p.slug}: lastmod != updated")
+
+robots = get("/robots.txt")[2].decode()
+ok("Sitemap: https://catknows.app/sitemap.xml" in robots, "robots.txt names the sitemap")
+ok(not re.search(r"(?m)^Disallow:\s*/\s*$", robots), "robots.txt must not block the site")
+llms = get("/llms.txt")[2].decode()
+ok(llms.startswith("# catknows\n\n> "), "llms.txt: title then one-line summary")
+for p in pages:
+    ok((p.url in llms) == (not p.noindex), f"llms.txt and noindex disagree on {p.slug}")
+
+
+# -- every page: one title, one canonical, one h1, OG, JSON-LD ----------------------
+def head_checks(path: str, url: str, html_text: str, *, max_desc: int | None = 155):
+    ok(len(re.findall(r"<title>", html_text)) == 1, f"{path}: not exactly one <title>")
+    canon = re.findall(r'<link rel="canonical" href="([^"]+)">', html_text)
+    ok(canon == [url], f"{path}: canonical {canon}, want [{url}]")
+    ok(len(re.findall(r"<h1[ >]", html_text)) == 1, f"{path}: not exactly one <h1>")
+    ok(re.findall(r'<meta property="og:url" content="([^"]+)">', html_text) == [url],
+       f"{path}: og:url must equal canonical")
+    for prop in ("og:title", "og:description", "og:image", "twitter:card"):
+        ok(html_text.count(f'"{prop}"') == 1, f"{path}: {prop} missing or doubled")
+    descs = re.findall(r'<meta name="description" content="([^"]*)">', html_text)
+    ok(len(descs) == 1, f"{path}: {len(descs)} meta descriptions")
+    if max_desc:
+        import html as _h
+        ok(len(_h.unescape(descs[0])) <= max_desc, f"{path}: description too long")
+    blocks = re.findall(r'<script type="application/ld\+json">\n(.*?)\n</script>', html_text, re.S)
+    ok(len(blocks) == 1, f"{path}: {len(blocks)} JSON-LD blocks")
+    graph = json.loads(blocks[0])["@graph"]
+    types = {n["@type"] for n in graph}
+    ok({"Organization", "Person", "WebSite"} <= types, f"{path}: JSON-LD types {types}")
+    return graph, types
+
+
+for p in pages:
+    text = get(f"/{p.slug}")[2].decode()
+    graph, types = head_checks(f"/{p.slug}", p.url, text)
+    ok("BreadcrumbList" in types, f"{p.slug}: no BreadcrumbList")
+    ok('aria-label="Breadcrumb"' in text, f"{p.slug}: no visible breadcrumbs")
+    ok("Last updated" in text and f'datetime="{p.updated}"' in text, f"{p.slug}: no Last updated")
+    pg = next(n for n in graph if n["@id"] == f"{p.url}#page")
+    ok(pg["dateModified"] == p.updated, f"{p.slug}: dateModified")
+    ok(pg["author"] == {"@id": "https://catknows.app/#niklas"}, f"{p.slug}: author")
+    ok('href="/"' in text, f"{p.slug}: no link home")
+    ok(p.slug == "skool-mcp" or 'href="/skool-mcp"' in text, f"{p.slug}: no link to /skool-mcp")
+    ok(('<meta name="robots" content="noindex">' in text) == p.noindex, f"{p.slug}: robots meta")
+    ok(len(p.title) <= 60 and len(p.description) <= 155, f"{p.slug}: lengths")
+    ok(".html" not in "".join(re.findall(r'href="(/[^"]*)"', text)), f"{p.slug}: .html link")
+
+for path in ("/", "/faq", "/privacy", "/dpa", "/legal", "/impressum"):
+    text = get(path)[2].decode()
+    graph, types = head_checks(path, f"https://catknows.app{path}" if path != "/" else
+                               "https://catknows.app/", text)
+home = get("/")[2].decode()
+ok("SoftwareApplication" in {n["@type"] for n in json.loads(re.search(
+    r'<script type="application/ld\+json">\n(.*?)\n</script>', home, re.S)[1])["@graph"]},
+   "landing page: no SoftwareApplication")
+
+# -- the landing's live numbers still work ---------------------------------------
+ok('<span data-live="members">4,242</span>' in home, "live numbers not filled in")
+ok('<time data-live="date" datetime="2026-12-01">1 December 2026</time>' in home, "live date")
+raw = (WEB / "index.html").read_text()
+ok(len(dashboard._LIVE_SPAN.findall(raw)) == 7, "data-live markers changed")
+ok(home.count(bp.SEO_BEGIN) == 1, "seo block doubled on the landing page")
+
+# -- the build refuses broken content ---------------------------------------------
+GOOD = """---
+slug: {slug}
+title: "{title}"
+description: "{desc}"
+h1: A page
+updated: 2026-12-01
+schema: {schema}
+{extra}---
+
+{body}
+"""
+
+
+def page_src(slug="test-page", title="A test page", desc="A description of the test page.",
+             schema="article", extra="", body="Some text, [home](/)."):
+    return GOOD.format(slug=slug, title=title, desc=desc, schema=schema, extra=extra, body=body)
+
+
+def refuses(src: str, why: str, *more: str):
+    with tempfile.TemporaryDirectory() as d:
+        Path(d, "a.md").write_text(src)
+        for n, extra_src in enumerate(more):
+            Path(d, f"b{n}.md").write_text(extra_src)
+        try:
+            bp.build(Path(d))
+        except bp.ContentError:
+            ok(True, why)
+            return
+    ok(False, f"build accepted: {why}")
+
+
+with tempfile.TemporaryDirectory() as d:   # the good one builds
+    Path(d, "a.md").write_text(page_src(extra="faq:\n  - q: Is it free?\n    a: Yes, **on your computer**.\n",
+                                        body="## Steps\n\n1. One\n2. Two\n\n| a | b |\n|---|---|\n| `x<y` | [faq](/faq#cost) |\n\n```bash\necho '<b>'\n```\n\n<script>alert(1)</script>"))
+    built = bp.build(Path(d))
+    out = built[bp.PAGES_OUT / "test-page.html"]
+    ok("<script>alert" not in out and "&lt;script&gt;" in out, "raw HTML must be escaped")
+    ok("<code>x&lt;y</code>" in out and "echo &#x27;&lt;b&gt;&#x27;" in out, "code escaped")
+    ok('<a href="/faq#cost">faq</a>' in out, "internal link with anchor")
+    ok('<h2 id="steps">Steps</h2>' in out, "heading ids")
+    ok("<strong>on your computer</strong>" in out and "Is it free?" in out, "faq visible")
+    sm = built[bp.HERE / "sitemap.xml"]
+    ok("<url><loc>https://catknows.app/test-page</loc><lastmod>2026-12-01</lastmod></url>" in sm,
+       "an indexable page goes into the sitemap with its updated date")
+    ok("https://catknows.app/test-page" in built[bp.HERE / "llms.txt"], "and into llms.txt")
+    Path(d, "b.md").write_text(page_src(slug="test-page/child", title="Child page",
+                                        desc="The child page.", schema="howto",
+                                        extra="noindex: true\n", body="1. Do this\n2. Then that"))
+    built = bp.build(Path(d))
+    child = built[bp.PAGES_OUT / "test-page" / "child.html"]
+    ok('<li><a href="/test-page">A page</a></li>' in child, "parent page in the breadcrumbs")
+    ok("test-page/child" not in built[bp.HERE / "sitemap.xml"], "noindex child not in sitemap")
+    g = json.loads(re.search(r'ld\+json">\n(.*?)\n</script>', child, re.S)[1])["@graph"]
+    howto = next(n for n in g if n["@type"] == "HowTo")
+    ok([s_["text"] for s_ in howto["step"]] == ["Do this", "Then that"], "HowTo steps")
+    crumbs = next(n for n in g if n["@type"] == "BreadcrumbList")["itemListElement"]
+    ok([c["item"] for c in crumbs] == ["https://catknows.app/", "https://catknows.app/test-page",
+                                       "https://catknows.app/test-page/child"], "BreadcrumbList")
+
+refuses(page_src(desc="x" * 156), "description over 155")
+refuses(page_src(title="x" * 61), "title over 60")
+refuses(page_src(slug="../etc"), "slug with ..")
+refuses(page_src(slug="/skool-mcp"), "slug with leading slash")
+refuses(page_src(slug="Skool-MCP"), "slug with capitals")
+refuses(page_src(slug="faq"), "slug taken by a legal page")
+refuses(page_src(slug="auth/login"), "slug taken by a route")
+refuses(page_src(schema="blog"), "unknown schema")
+refuses(page_src(schema="faq"), "schema faq without questions")
+refuses(page_src(schema="howto"), "schema howto without steps")
+refuses(page_src(body="# Second H1\n\ntext"), "a second H1")
+refuses(page_src(body="See [x](/no-such-page)."), "dead internal link")
+refuses(page_src(body="See [x](other.md)."), "relative link")
+refuses(page_src(body="The official Skool MCP server."), "official claim")
+refuses(page_src(body="It has 83 tools."), "83 tools without the 35")
+refuses(page_src(extra="color: red\n"), "unknown front matter field")
+refuses(page_src().replace("updated: 2026-12-01", "updated: 2999-01-01"), "future date")
+refuses(page_src().replace("h1: A page\n", ""), "missing h1")
+refuses(page_src(), "duplicate slug", page_src(title="Other", desc="Other description."))
+refuses(page_src(), "duplicate description", page_src(slug="other", title="Other"))
+with tempfile.TemporaryDirectory() as d:   # allowed phrasing passes
+    Path(d, "a.md").write_text(page_src(body="catknows is not an official Skool product. "
+                                             "Unofficial, too. 83 tools with "
+                                             "CATKNOWS_ALLOW_WRITE=1, 35 without."))
+    bp.build(Path(d))
+    ok(True, "allowed phrasing")
+
+# main() exits non-zero on a bad page
+with tempfile.TemporaryDirectory() as d:
+    Path(d, "a.md").write_text(page_src(desc="x" * 200))
+    saved, bp.CONTENT = bp.CONTENT, Path(d)
+    try:
+        ok(bp.main(["--check"]) == 1, "main() must fail on bad content")
+    finally:
+        bp.CONTENT = saved
+
+# -- what is on disk is what the build makes -------------------------------------
+ok(bp.main(["--check"]) == 0, "deploy/web is out of date: run python3 deploy/web/build-pages.py")
+
+print(f"site pages self-check OK ({checks} checks, {len(pages)} generated pages, "
+      f"{len(indexable)} indexable)")
