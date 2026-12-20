@@ -308,6 +308,21 @@ with tempfile.TemporaryDirectory() as d:   # the good one builds
     ok([c["item"] for c in crumbs] == ["https://catknows.app/", "https://catknows.app/test-page",
                                        "https://catknows.app/test-page/child"], "BreadcrumbList")
 
+# HowTo steps survive code blocks between them; a new list starting at 1 is not a step
+with tempfile.TemporaryDirectory() as d:
+    Path(d, "a.md").write_text(page_src(schema="howto", body=(
+        "Intro.\n\n## Way 1\n\n1. Open the app.\n2. Click **Add**.\n3. Paste this:\n\n"
+        "```text\nhttps://mcp.catknows.app/mcp\n```\n\n4. Click `Connect`.\n\n"
+        "```json\n{\"a\": 1}\n```\n\nA note between.\n\n5. Ask a question.\n\n"
+        "## Way 2\n\n1. Something else.\n2. And more.\n\n6. Not a step either.")))
+    page_html = bp.build(Path(d))[bp.PAGES_OUT / "test-page.html"]
+    g = json.loads(re.search(r'ld\+json">\n(.*?)\n</script>', page_html, re.S)[1])["@graph"]
+    steps = [s_["text"] for s_ in next(n for n in g if n["@type"] == "HowTo")["step"]]
+    ok(steps == ["Open the app.", "Click Add.", "Paste this:", "Click Connect.",
+                 "Ask a question."], f"HowTo steps across code blocks: {steps}")
+    ok('<ol start="4">' in page_html and '<ol start="5">' in page_html,
+       "a list that resumes after a code block keeps its numbers")
+
 refuses(page_src(desc="x" * 156), "description over 155")
 refuses(page_src(title="x" * 61), "title over 60")
 refuses(page_src(slug="../etc"), "slug with ..")

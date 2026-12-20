@@ -202,6 +202,7 @@ class Markdown:
         self.where = where
         self.out = Rendered("")
         self._ids: dict[str, int] = {}
+        self._steps_closed = False
 
     # inline
     def inline(self, text: str) -> str:
@@ -369,11 +370,20 @@ class Markdown:
             else:
                 break
         tag = "ol" if ordered else "ul"
-        if ordered and not self.out.steps:
-            self.out.steps = [_plain(t) for t in texts]
+        start = int(first.group(2)[:-1]) if ordered else 1
+        if ordered and indent == 0 and not self._steps_closed:
+            # The steps are the first numbered list. A code block between two
+            # steps ends the Markdown list, so a list that picks the numbering
+            # up again ("4." after "3.") is the same list and its items are
+            # steps too; any other numbered list closes the steps.
+            if not self.out.steps or start == len(self.out.steps) + 1:
+                self.out.steps += [_plain(t) for t in texts]
+            else:
+                self._steps_closed = True
         body = "".join(
             "<li>" + self.inline(it[0]) + "".join(it[1:]) + "</li>" for it in items)
-        return f"<{tag}>{body}</{tag}>", i
+        attr = f' start="{start}"' if start != 1 else ""
+        return f"<{tag}{attr}>{body}</{tag}>", i
 
 
 def _plain(md_inline: str) -> str:
