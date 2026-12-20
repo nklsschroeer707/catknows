@@ -27,8 +27,10 @@ import catknows.mcp_server as m  # noqa: E402
 # 63,153 before the cleanup, about 46,000 after. Raise it on purpose, with a
 # new tool, not by accident with a longer text. Raised on 2026-12-19 for 19
 # new tools (4 read, 15 write; 83 in all): 61,835 measured; hosted-mcp carries
-# one tool more and measures 63,376.
-BUDGET_CHARS = 64_000
+# one tool more and measures 63,376. Raised on 2026-12-20 for set_tier_benefits
+# (84 in all) to 65,000: 63,200 measured here, 64,341 on hosted-mcp after
+# the merge.
+BUDGET_CHARS = 65_000
 
 
 def _titles(node, path=""):

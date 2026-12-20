@@ -1,13 +1,42 @@
 # Changelog
 
 All notable user-facing changes. To update your install: `/catknows-update`
-(Claude Code) or `git pull && pip install -e ".[mcp]"`, then restart your
+(Claude Code), `pip install -U skool-mcp-server` (pip install) or
+`git pull && pip install -e ".[mcp]"` (git checkout), then restart your
 MCP client — a long-running MCP server keeps old code until reconnected.
 
 > **Posting an entry to the community?** This file may name functions and
 > parameters; the changelog comment in catnose may not. It is written for
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
+
+## 2026-12-20 (0.2.2)
+
+### Added
+- **Change the lines on your pricing cards.** `set_tier_benefits` replaces
+  the benefit lines of one tier (free, standard, premium or vip): at most 6
+  lines of at most 88 characters, as in Skool's own form. Draft-first, shows
+  the lines now next to the new ones, never touches a price, and reads the
+  tier back after the write. Admins with billing rights only. Premium and VIP
+  were set live on 2026-12-20. The free tier is not tested live yet: it goes
+  through Skool's general community update, so catknows compares the
+  community before and after and tells you if anything else changed.
+  35 tools without the write switch, 84 with it.
+- **`get_community_about` shows the free tier.** Free and freemium communities
+  get a last `tiers` entry `tier: "free"` with its lines, and every paid entry
+  says whether it is still on sale (`active`).
+
+## 2026-12-20 (0.2.1)
+
+### Added
+- **Install with pip.** catknows is on PyPI: `pip install skool-mcp-server`
+  (or `pip install "catknows[mcp]"`, same thing) replaces the git clone for
+  everyone who just wants to run it. The new `skool-mcp-server` command starts
+  the MCP server. Installed fresh from PyPI on 2026-12-20: 35 tools without
+  `CATKNOWS_ALLOW_WRITE`, 83 with it.
+- **Updates work for pip installs.** `update_catknows`, `/catknows-update` and
+  `python -m catknows.update` used to answer "Not a git checkout" there. Now
+  they ask PyPI for the newest version and upgrade with pip.
 
 ## 2026-12-19
 

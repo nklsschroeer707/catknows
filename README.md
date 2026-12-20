@@ -1,8 +1,9 @@
+<!-- mcp-name: io.github.nklsschroeer707/catknows -->
 <div align="center">
 
-<img src="docs/assets/Logo%20Square.png" alt="catknows" width="280">
+<img src="https://raw.githubusercontent.com/nklsschroeer707/catknows/main/docs/assets/Logo%20Square.png" alt="catknows" width="280">
 
-# `catknows.`
+# `catknows.` The Skool MCP server
 
 ### ▸ Your Skool data, in your AI ◂
 
@@ -17,9 +18,9 @@ Skool has no API. catknows is the one.
 
 `#skool` &nbsp;·&nbsp; `#mcp` &nbsp;·&nbsp; `#open-source` &nbsp;·&nbsp; `#free-forever` &nbsp;·&nbsp; `#own-your-data`
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg?style=flat-square)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg?style=flat-square)](https://github.com/nklsschroeer707/catknows/blob/main/LICENSE)
 [![Price](https://img.shields.io/badge/price-%240%20forever-22c55e.svg?style=flat-square)](#why-its-free)
-[![Python](https://img.shields.io/badge/python-3.10+-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
+[![Python](https://img.shields.io/badge/python-3.10+-3776AB.svg?style=flat-square&logo=python&logoColor=white)](https://github.com/nklsschroeer707/catknows/blob/main/pyproject.toml)
 [![Playwright](https://img.shields.io/badge/playwright-driven-2EAD33.svg?style=flat-square&logo=playwright&logoColor=white)](https://playwright.dev)
 [![Platform](https://img.shields.io/badge/macOS%20·%20Linux%20·%20Windows-lightgrey.svg?style=flat-square)](#quick-start)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-ff69b4.svg?style=flat-square)](#contributing)
@@ -81,25 +82,52 @@ top of it. And because it's open source, where catknows goes next is decided by
 the people who use it, not a pricing page.
 
 - 🧠 **Talk to your own data in the AI you already use.** MCP server for Claude, ChatGPT, Notion, Cursor & co. — [plug it in](#plug-it-into-your-ai-mcp).
-- 🤖 **21 ready-made agent jobs.** [`workspaces/`](workspaces/START-HERE.md) — every job is a folder your AI can run: member lists, digests, fan rankings, classroom research, backups, one big report. Acting jobs (posting, DMs, issues) never fire without your explicit approval.
+- 🤖 **21 ready-made agent jobs.** [`workspaces/`](https://github.com/nklsschroeer707/catknows/blob/main/workspaces/START-HERE.md) — every job is a folder your AI can run: member lists, digests, fan rankings, classroom research, backups, one big report. Acting jobs (posting, DMs, issues) never fire without your explicit approval.
 - 🆓 **Free forever, open source (MIT).** No trial, no seat limits, no locked endpoints. See [Why it's free](#why-its-free).
 - 🔒 **Runs on your machine, with your login.** Your data never leaves your house — there's no "us" server in the loop.
-- ☁️ **Or skip the setup entirely.** [catknows.app](https://catknows.app) is the same bridge, hosted — no Python, no terminal. Free while it's small; the code here stays free forever either way.
+- ☁️ **Or skip the setup entirely.** [catknows.app](https://catknows.app) is the same bridge, hosted — no Python, no terminal. Hosted is $7 a month or $77 a year; the code here stays free forever either way.
 - 🛡️ **Secrets never leak into your AI.** Skool's payloads secretly carry credential-class fields — Zapier keys, Stripe payout ids, billing details. catknows scrubs every one of them out before any data reaches your AI or your disk. The same goes for what Skool shows only admins about each member (join answers, signup location, who approved them), and applicants' email addresses come out masked unless you ask for them.
 - 🗂️ **Or take the raw data anywhere** — clean Obsidian vault, raw JSON, a CSV, a spreadsheet, your own tooling.
-- 📖 **[Full API reference →](docs/API.md)** — every endpoint, header, and JSON field documented. Hand it to Claude/Codex and it builds a client in any language.
-- 📜 **[Changelog →](CHANGELOG.md)** — what shipped, in plain words.
+- 📖 **[Full API reference →](https://github.com/nklsschroeer707/catknows/blob/main/docs/API.md)** — every endpoint, header, and JSON field documented. Hand it to Claude/Codex and it builds a client in any language.
+- 📜 **[Changelog →](https://github.com/nklsschroeer707/catknows/blob/main/CHANGELOG.md)** — what shipped, in plain words.
 
 > ⚠️ **Unofficial & unstable.** This talks to Skool's undocumented endpoints by
 > driving your own logged-in browser session. It is not affiliated with Skool
 > and can break when they change their site. Use it on communities you have
-> access to, and respect [Skool's ToS](LEGAL.md).
+> access to, and respect [Skool's ToS](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md).
 
 ---
 
 ## Quick start
 
-Needs **Python 3.10+** and **git**. Works on macOS, Linux, and Windows.
+Needs **Python 3.10+**. Works on macOS, Linux, and Windows.
+
+### The short way: pip
+
+**macOS / Linux**
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install skool-mcp-server
+playwright install chromium          # on Linux: playwright install --with-deps chromium
+```
+
+**Windows (PowerShell)**
+
+```powershell
+py -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install skool-mcp-server
+playwright install chromium
+```
+
+That one line installs the `catknows` library, the CLI and the MCP server.
+`pip install "catknows[mcp]"` gets you the exact same thing under our own name,
+and `pip install catknows` skips the MCP part if you only want the library.
+
+### From source: git
+
+Clone it instead if you want the [workspaces](https://github.com/nklsschroeer707/catknows/blob/main/workspaces/START-HERE.md),
+the built-in updater, or you plan to change the code. Needs **git**.
 
 **macOS / Linux**
 
@@ -177,7 +205,7 @@ tree  = client.comments(posts[0]["post"]["id"], gid)
 ```
 
 Every method returns the **raw Skool JSON** (nothing hidden), and `normalize.*`
-flattens it into tidy records. See [`examples/quickstart.py`](examples/quickstart.py).
+flattens it into tidy records. See [`examples/quickstart.py`](https://github.com/nklsschroeer707/catknows/blob/main/examples/quickstart.py).
 
 ---
 
@@ -189,22 +217,25 @@ registration, and your AI can query members, posts, comments, DMs, leaderboards,
 or pull the whole vault — you just ask in plain language.
 
 ```bash
-pip install -e ".[mcp]"        # in the venv from Quick start
-claude mcp add catknows -- /absolute/path/to/catknows/.venv/bin/python -m catknows.mcp_server   # Claude Code
+pip install skool-mcp-server   # in the venv from Quick start (from source: pip install -e ".[mcp]")
+claude mcp add catknows -- /absolute/path/to/.venv/bin/skool-mcp-server   # Claude Code
 ```
 
 For other MCP clients, register catknows as a stdio server (in Claude Desktop:
-Settings → Developer → Edit Config). **Point it at the venv's Python** — the
-absolute path to `.venv/bin/python` (Windows: `.venv\Scripts\python.exe`). A
-bare `python` starts the *system* Python, which doesn't have catknows installed
-and fails with `ModuleNotFoundError`:
+Settings → Developer → Edit Config). **Point it at the command inside your
+venv**, with the absolute path: `.venv/bin/skool-mcp-server` (Windows:
+`.venv\Scripts\skool-mcp-server.exe`). A bare `skool-mcp-server` only works
+while the venv is active, and your AI client doesn't activate it for you:
 
 ```json
 "catknows": {
-  "command": "/absolute/path/to/catknows/.venv/bin/python",
-  "args": ["-m", "catknows.mcp_server"]
+  "command": "/absolute/path/to/.venv/bin/skool-mcp-server"
 }
 ```
+
+Installed from source? The command is called `catknows-mcp` there, in the same
+folder. `/absolute/path/to/catknows/.venv/bin/python -m catknows.mcp_server`
+keeps working too.
 
 On the first tool call a browser window opens once for the Skool login; after
 that the session is reused silently. Headless machine? Set the `CATKNOWS_COOKIE`
@@ -220,7 +251,8 @@ Then just talk to your AI:
 the write tools — creating, editing and deleting posts and comments
 (`create_post`, `create_comment`, `edit_post`, `edit_comment`, `delete_post`,
 `delete_comment`), `send_dm`, join-request decisions (`review_join_request`),
-gifted tiers (`set_member_tier`),
+gifted tiers (`set_member_tier`), the lines on the pricing cards
+(`set_tier_benefits`),
 the classroom writers (courses, pages, drip, folders, share key, import),
 calendar events, small post actions (likes, pins, categories, the About text,
 the comments switch, follows, category order, sidebar links), chat and
@@ -230,14 +262,13 @@ env var in the MCP config:
 
 ```json
 "catknows": {
-  "command": "/absolute/path/to/catknows/.venv/bin/python",
-  "args": ["-m", "catknows.mcp_server"],
+  "command": "/absolute/path/to/.venv/bin/skool-mcp-server",
   "env": { "CATKNOWS_ALLOW_WRITE": "1" }
 }
 ```
 
 Without the flag the server has **35 tools** and your AI can't even see the
-write tools; with it, **83 tools**. With the flag, three guards remain: your
+write tools; with it, **84 tools**. With the flag, three guards remain: your
 MCP client asks permission before every tool call, the tools are draft-first
 (the AI must show you the draft, then call again with `confirm=true`), and
 emailing all members (`notify_members`) is a separate explicit switch. Test in
@@ -309,7 +340,9 @@ Three doors, one engine — pick whichever fits your setup:
 - **Claude Code:** `/catknows-update`.
 - **Terminal:** `python -m catknows.update`.
 
-All three refuse to touch local changes and only fast-forward. **Afterwards,
+Installed with pip, they upgrade from PyPI (same as `pip install -U
+skool-mcp-server` by hand). From source, they refuse to touch local changes and
+only fast-forward. **Either way, afterwards
 reconnect your AI client once** — a running MCP server keeps the old code
 loaded until it restarts.
 
@@ -359,9 +392,9 @@ likes/upvoters · single-member profiles · community About, rules and level nam
 leaderboards · calendar · classroom · discovery · admin metrics (owner only) ·
 chat channels & messages · download links for uploaded files · your communities
 & roles · pending join requests (with the applicants' survey answers, emails
-masked). Full list and JSON shapes in **[docs/API.md](docs/API.md)**.
+masked). Full list and JSON shapes in **[docs/API.md](https://github.com/nklsschroeer707/catknows/blob/main/docs/API.md)**.
 
-**Market research from the discovery pages** ([docs/API.md §6](docs/API.md#6-discovery-the-global-leaderboard--scraping-any-community)):
+**Market research from the discovery pages** ([docs/API.md §6](https://github.com/nklsschroeer707/catknows/blob/main/docs/API.md#6-discovery-the-global-leaderboard--scraping-any-community)):
 the global **revenue leaderboard** (top 100 communities with real monthly
 recurring revenue), the top-1000 board, and — for *any* community without
 joining — its price, plan, size, active plugins, and owner. Plus any member's
@@ -369,7 +402,7 @@ public profile stats.
 
 The reference also documents Skool's **write** endpoints — creating posts (with
 GIFs, images, videos, polls, attachments, category labels, and email broadcast),
-commenting, and sending DMs — in [docs/API.md §5](docs/API.md#5-writing-to-skool-posts-polls-gifs-images-videos-dms).
+commenting, and sending DMs — in [docs/API.md §5](https://github.com/nklsschroeer707/catknows/blob/main/docs/API.md#5-writing-to-skool-posts-polls-gifs-images-videos-dms).
 The client implements the everyday ones: `create_post`, `create_comment` (one
 tool for both a comment and a reply) and `send_dm` — all three with optional
 file **attachments**: pass local paths and they are uploaded for you
@@ -437,14 +470,14 @@ your disk).
 5. **Write** — one Markdown note per member/post with frontmatter.
 
 Details, including why a browser instead of a raw HTTP client, are in
-[docs/API.md §0](docs/API.md#0-the-two-things-that-make-it-work).
+[docs/API.md §0](https://github.com/nklsschroeer707/catknows/blob/main/docs/API.md#0-the-two-things-that-make-it-work).
 
 ---
 
 ## Contributing
 
 PRs welcome — new endpoints, other output targets (Notion, CSV, a CRM),
-other languages ported from [docs/API.md](docs/API.md). The API reference is the
+other languages ported from [docs/API.md](https://github.com/nklsschroeer707/catknows/blob/main/docs/API.md). The API reference is the
 source of truth; keep it in sync with the code.
 
 ## Community
@@ -456,9 +489,15 @@ customer here — you're a co-builder.
 
 ### ▸ [**Visit us here → skool.com/cat-knows-1423**](https://www.skool.com/cat-knows-1423/about) ◂
 
+## Glama
+
+[![catknows MCP server](https://glama.ai/mcp/servers/nklsschroeer707/catknows/badges/score.svg)](https://glama.ai/mcp/servers/nklsschroeer707/catknows)
+
+catknows is listed on Glama. There you can browse the tools, see the quality score, and try the server with MCP Inspector.
+
 ## License
 
-MIT. See [LICENSE](LICENSE) and [LEGAL.md](LEGAL.md) for the ToS caveats.
+MIT. See [LICENSE](https://github.com/nklsschroeer707/catknows/blob/main/LICENSE) and [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md) for the ToS caveats.
 
 <div align="center">
 

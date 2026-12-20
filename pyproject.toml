@@ -1,10 +1,18 @@
 [project]
 name = "catknows"
-version = "0.2.0"
-description = "catknows — your Skool data, in your AI. Free, open-source bridge from Skool's private API to Claude, ChatGPT, and any MCP-capable tool. Runs on your machine. You own it."
+version = "0.2.2"
+description = "Open-source Skool MCP server for Claude, ChatGPT & Cursor. 84 tools, so you don't need to pay for sh*t."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
+authors = [{ name = "Niklas Schröer" }]
+keywords = ["skool", "skool-mcp", "skool-mcp-server", "skool-api", "mcp", "mcp-server", "model-context-protocol", "claude", "chatgpt", "cursor", "skool-analytics", "skool-crm", "skool-automation"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Software Development :: Libraries",
+]
 dependencies = [
     "curl_cffi>=0.7",
     "playwright>=1.40",
@@ -21,6 +29,12 @@ mcp = ["mcp>=1.2"]
 # wsproto/websockets it answers every upgrade with a 404. The failure looks like
 # a routing bug, not a missing package.
 hosted = ["mcp>=1.2", "pyjwt>=2.8", "cryptography>=42", "wsproto>=1.2"]
+
+[project.urls]
+Homepage = "https://catknows.app"
+Repository = "https://github.com/nklsschroeer707/catknows"
+Changelog = "https://github.com/nklsschroeer707/catknows/blob/main/CHANGELOG.md"
+Community = "https://www.skool.com/cat-knows-1423"
 
 [project.scripts]
 catknows = "catknows.__main__:main"

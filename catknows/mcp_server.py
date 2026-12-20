@@ -1315,7 +1315,7 @@ def list_my_communities(raw: bool = False) -> list[dict]:
 
 @mcp.tool()
 def update_catknows(confirm: bool = False) -> dict:
-    """Update the local catknows install from GitHub (pull + reinstall + self-check).
+    """Update the local catknows install (git checkout: pull + reinstall; pip install: upgrade from PyPI).
 
     confirm=false (default) only reports the current version and what's new —
     nothing is changed. Call again with confirm=true to install. Afterwards
@@ -2682,6 +2682,12 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         "description. Skool's editor allows 1000 plain characters; a longer text is "
         "probably refused."
     )
+    _NV_BENEFITS_FREE = (
+        "Not verified live: the free tier's lines go through Skool's general group "
+        "update. catknows sends only the lines, then compares name, description, "
+        "pricing model, privacy, prices and products before and after, and says "
+        "SENT, CHECK GROUP if anything else changed. This REPLACES every free line."
+    )
     _NV_COMMENTS = (
         "Not verified: who the server lets switch comments (the web client offers it to "
         "admins and moderators) and whether existing comments stay visible while "
@@ -2852,6 +2858,72 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           not_verified=_NV_ABOUT)
         answer = _get_client().update_about_description(community_slug, description)
         return {"status": "updated", "answer": _safe_raw(answer)}
+
+    @mcp.tool()
+    def set_tier_benefits(community_slug: str, tier: str, benefits: list[str],
+                          confirm: bool = False) -> dict:
+        """REPLACE the benefit lines one tier shows on the community's pricing cards (admin): free, standard, premium or vip.
+
+        benefits is the whole new list, one line each: at most 6 lines of at
+        most 88 characters (an emoji counts 2). A line ending in two newlines
+        keeps the empty line after it, as get_community_about shows. Prices
+        and members stay as they are. Draft-first: confirm=false shows the lines now and the new
+        ones and changes nothing. Call again with confirm=true once the user
+        approved them; the answer says whether Skool shows them after
+        (and, for free, whether other settings of the community changed).
+        """
+        skool = _skool()
+        if tier not in skool.BENEFIT_TIERS:
+            return {"status": f"REFUSED — tier must be one of: {', '.join(skool.BENEFIT_TIERS)}"}
+        try:
+            lines = skool.check_tier_benefits(benefits)
+        except ValueError as e:
+            return {"status": f"REFUSED — {e} Nothing was changed."}
+        from .http import SkoolSecurityChallenge
+
+        client = _get_client()
+        before = client.community_about(community_slug)
+        try:
+            now = normalize.tier_benefits(before, tier)
+        except ValueError as e:
+            return {"status": f"REFUSED — {e}; nothing was changed."}
+        shown = {"community": community_slug, "tier": tier,
+                 "benefits_now": now["benefits"], "benefits_new": lines}
+        if now["benefits"] == lines:
+            return {"status": "unchanged — the tier shows these lines already", **shown}
+        if not confirm:
+            # The paid call is verified live (2026-12-20), the free one is not.
+            return _draft("DRAFT — nothing was changed", "would_set_benefits", shown,
+                          not_verified=_NV_BENEFITS_FREE if tier == "free" else "")
+        client.set_tier_benefits(community_slug, tier, lines, product_id=now["product_id"])
+        # The write is out. From here nothing raises except Skool's security
+        # question: a failed read-back is reported, not thrown. The write emptied
+        # the read cache, so this is Skool's own state.
+        after, seen = None, None
+        try:
+            after = client.community_about(community_slug)
+            seen = normalize.tier_benefits(after, tier)["benefits"]
+            why = "Skool's About page shows other lines"
+        except SkoolSecurityChallenge:
+            raise
+        except Exception as e:  # noqa: BLE001 — the write already went out
+            why = f"reading back failed ({type(e).__name__}: {e})"
+        # The free tier goes through Skool's general group update: everything
+        # else about the community must look exactly as before.
+        changed = normalize.group_changes(before, after) if after is not None else {}
+        if changed:
+            status = ("SENT, CHECK GROUP — other settings of the community look different "
+                      "after the write; see group_changes and fix them in Skool")
+        elif seen == lines:
+            status = "benefits set"
+        elif seen and [s.rstrip("\n") for s in seen] == [s.rstrip("\n") for s in lines]:
+            status = "benefits set, but Skool keeps other line endings; compare benefits_read_back"
+        else:
+            status = f"SENT, NOT CONFIRMED — {why}; compare benefits_read_back"
+        out = {"status": status, **shown, "benefits_read_back": seen}
+        if changed:
+            out["group_changes"] = changed
+        return out
 
     @mcp.tool()
     def set_post_comments(community_slug: str, post_id: str, enabled: bool,
@@ -3508,6 +3580,7 @@ _DESTRUCTIVE = {
     "set_notification_setting", "set_community_images", "add_about_media",
     "move_about_media", "remove_about_media", "update_my_profile", "duplicate_course_item",
     "move_category", "create_sidebar_link", "update_sidebar_link", "delete_sidebar_link",
+    "set_tier_benefits",
 }
 
 # Titles shown in the client's own tool list (Claude's Actions panel, for one).
