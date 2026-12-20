@@ -1,0 +1,20 @@
+# catknows
+
+> catknows is an open-source MCP server that connects your Skool account to AI apps such as Claude, ChatGPT, Gemini and Meta AI. You ask about your communities, members, posts, comments, DMs, Classroom and Discovery rank in plain language. Free to run on your own computer (MIT licence), or $7 a month hosted in Germany. Independent and unofficial, not affiliated with Skool.
+
+Author: Niklas Schröer. Source code: https://github.com/nklsschroeer707/catknows
+
+## Start here
+- [catknows, the Skool MCP server](https://catknows.app/): what it does, prices, live numbers from the catnose community
+- [FAQ](https://catknows.app/faq): what to ask, what it can't do, what it costs, where your password goes
+
+## Trust and legal
+- [Privacy policy](https://catknows.app/privacy)
+- [Data processing agreement](https://catknows.app/dpa)
+- [Legal and responsible use](https://catknows.app/legal)
+- [Imprint](https://catknows.app/impressum)
+
+## Optional
+- [GitHub repository](https://github.com/nklsschroeer707/catknows): code, issues, install steps
+- [catnose community on Skool](https://www.skool.com/cat-knows-1423/about): where users share what they build with it
+- MCP endpoint for hosted accounts: https://mcp.catknows.app/mcp (sign-in required)

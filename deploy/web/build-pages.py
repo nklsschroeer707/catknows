@@ -1,0 +1,797 @@
+#!/usr/bin/env python3
+"""Turn deploy/web/content/**/*.md into static pages for catknows.app.
+
+    python3 deploy/web/build-pages.py           # build, write, check
+    python3 deploy/web/build-pages.py --check   # build in memory, fail if the
+                                                # files on disk are out of date
+
+Writes:
+    deploy/web/pages/<slug>.html    one per content file (slug may nest: a/b/c)
+    deploy/web/sitemap.xml          every indexable page, generated and hand-written
+    deploy/web/llms.txt             the same list, for AI agents
+    deploy/web/index.html           only the block between the seo:begin/end
+    deploy/web/impressum.html       markers in <head> (canonical, OG, JSON-LD)
+
+The server (catknows/dashboard.py) serves pages/<slug>.html at /<slug>, and
+robots/sitemap/llms by exact name. It never reads the Markdown.
+
+No dependencies: front matter and Markdown are parsed by the small readers
+below, which accept exactly what the content contract in README.md allows and
+refuse the rest with a message naming file and problem. A build that fails is
+the point: a page with a 170-character description or a dead internal link
+must not reach the site quietly.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import html
+import importlib.util
+import json
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+DEPLOY = HERE.parent
+REPO = DEPLOY.parent
+CONTENT = HERE / "content"
+PAGES_OUT = HERE / "pages"
+
+sys.path.insert(0, str(HERE))
+import site_meta  # noqa: E402
+
+# The look (style, cat mark) is build-legal.py's, so every sub-page matches.
+_spec = importlib.util.spec_from_file_location("build_legal", HERE / "build-legal.py")
+build_legal = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(build_legal)
+
+TITLE_MAX = 60
+DESCRIPTION_MAX = 155
+SCHEMAS = ("article", "howto", "software", "faq", "none")
+REQUIRED = ("slug", "title", "description", "h1", "updated", "schema")
+OPTIONAL = ("faq", "noindex", "label", "published")
+
+SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*")
+
+# Hand-written and legal pages the server already publishes: (path, source of
+# its content for <lastmod>, page name for llms.txt, one line for llms.txt).
+LEGACY = [
+    ("", HERE / "index.html", "catknows, the Skool MCP server",
+     "what it does, prices, live numbers from the catnose community"),
+    ("faq", DEPLOY / "FAQ.md", "FAQ",
+     "what to ask, what it can't do, what it costs, where your password goes"),
+    ("privacy", DEPLOY / "PRIVACY.md", "Privacy policy", ""),
+    ("dpa", DEPLOY / "DPA.md", "Data processing agreement", ""),
+    ("legal", REPO / "LEGAL.md", "Legal and responsible use", ""),
+    ("impressum", HERE / "impressum.html", "Imprint", ""),
+]
+LEGACY_PATHS = {p for p, *_ in LEGACY if p}
+
+# First path segments a page may not take: the dashboard's own routes, the
+# machine files and the legal pages. A slug here would be shadowed or shadow.
+RESERVED = LEGACY_PATHS | {
+    "index", "auth", "connect", "media", "session", "pages", "content",
+    "bg", "robots", "sitemap", "llms", "favicon", "apple-touch-icon", "icon-512",
+    "well-known",
+}
+
+# Paths that are not pages but are fine to link to.
+OTHER_TARGETS = {"robots.txt", "sitemap.xml", "llms.txt", "connect", "auth/login"}
+
+
+class ContentError(ValueError):
+    """A content file breaks the contract. The message names file and rule."""
+
+
+# -- front matter ----------------------------------------------------------------
+
+def _scalar(raw: str, where: str):
+    raw = raw.strip()
+    if raw in ("true", "false"):
+        return raw == "true"
+    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in "\"'":
+        inner = raw[1:-1]
+        if raw[0] == '"':
+            inner = inner.replace('\\"', '"').replace("\\\\", "\\")
+        else:
+            inner = inner.replace("''", "'")
+        return inner
+    if raw.startswith(("[", "{", "|", ">", "&", "*", "!")):
+        raise ContentError(f"{where}: YAML feature not supported here: {raw[:20]!r} "
+                           "(quote the value if it is text)")
+    return raw
+
+
+def parse_front_matter(text: str, where: str) -> tuple[dict, str]:
+    """`---` block of `key: value` lines plus an optional `faq:` list of q/a.
+
+    A deliberate subset of YAML: scalars (quoted or bare), true/false, and one
+    list of mappings. Anything else is an error rather than a guess."""
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        raise ContentError(f"{where}: must start with a '---' front matter block")
+    try:
+        end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
+    except StopIteration:
+        raise ContentError(f"{where}: front matter is not closed with '---'") from None
+
+    meta: dict = {}
+    i = 1
+    while i < end:
+        line = lines[i]
+        if not line.strip() or line.lstrip().startswith("#"):
+            i += 1
+            continue
+        m = re.match(r"^([a-z_][a-z0-9_]*):(.*)$", line)
+        if not m:
+            raise ContentError(f"{where}: line {i + 1}: expected 'key: value', got {line!r}")
+        key, rest = m.group(1), m.group(2).strip()
+        if key in meta:
+            raise ContentError(f"{where}: '{key}' appears twice")
+        if key not in REQUIRED + OPTIONAL:
+            raise ContentError(f"{where}: unknown field '{key}' "
+                               f"(allowed: {', '.join(REQUIRED + OPTIONAL)})")
+        if key == "faq":
+            if rest:
+                raise ContentError(f"{where}: 'faq:' takes a list on the following lines")
+            items: list[dict] = []
+            i += 1
+            while i < end and (lines[i].startswith((" ", "\t", "-")) or not lines[i].strip()):
+                item_line = lines[i]
+                if not item_line.strip():
+                    i += 1
+                    continue
+                mi = re.match(r"^\s*-\s+([qa]):(.*)$", item_line)
+                mc = re.match(r"^\s+([qa]):(.*)$", item_line)
+                if mi:
+                    items.append({mi.group(1): _scalar(mi.group(2), where)})
+                elif mc and items:
+                    if mc.group(1) in items[-1]:
+                        raise ContentError(f"{where}: faq item has '{mc.group(1)}' twice")
+                    items[-1][mc.group(1)] = _scalar(mc.group(2), where)
+                else:
+                    raise ContentError(f"{where}: line {i + 1}: faq entries are "
+                                       f"'- q: ...' followed by '  a: ...'")
+                i += 1
+            meta["faq"] = items
+            continue
+        meta[key] = _scalar(rest, where)
+        i += 1
+    return meta, "\n".join(lines[end + 1:])
+
+
+# -- markdown --------------------------------------------------------------------
+
+_CODE = re.compile(r"`([^`]+)`")
+_IMAGE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)\)")
+_LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
+_AUTOLINK = re.compile(r"&lt;(https?://[^\s&]+)&gt;")
+_BOLD = re.compile(r"\*\*(.+?)\*\*")
+_ITALIC = re.compile(r"(?<![*\w])\*([^*\s][^*]*?)\*(?![*\w])|(?<![\w])_([^_\s][^_]*?)_(?![\w])")
+_SLOT = re.compile(r"\x00(\d+)\x00")
+
+
+@dataclass
+class Rendered:
+    html: str
+    links: list[str] = field(default_factory=list)
+    headings: list[tuple[int, str, str]] = field(default_factory=list)
+    steps: list[str] = field(default_factory=list)   # first ordered list, as text
+
+
+def _check_href(href: str, where: str) -> str:
+    if href.startswith(("https://", "http://", "mailto:", "#")):
+        return href
+    if href.startswith("/") and not href.startswith("//"):
+        return href
+    raise ContentError(f"{where}: link {href!r} must be absolute ('/skool-mcp', "
+                       f"'https://…') or an anchor ('#setup')")
+
+
+class Markdown:
+    """The Markdown the content contract allows: headings 2-6, paragraphs,
+    lists (nested by indent), tables, fenced code, blockquotes, rules, links,
+    images, **bold**, *italic*, `code`. Raw HTML is escaped, never passed
+    through; HTML comments are dropped (notes for editors)."""
+
+    def __init__(self, where: str):
+        self.where = where
+        self.out = Rendered("")
+        self._ids: dict[str, int] = {}
+
+    # inline
+    def inline(self, text: str) -> str:
+        slots: list[str] = []
+
+        def stash(s: str) -> str:
+            slots.append(s)
+            return f"\x00{len(slots) - 1}\x00"
+
+        text = _CODE.sub(lambda m: stash(f"<code>{html.escape(m.group(1))}</code>"), text)
+
+        def image(m: re.Match) -> str:
+            src = _check_href(m.group(2), self.where)
+            self.out.links.append(src)
+            return stash(f'<img src="{html.escape(src)}" alt="{html.escape(m.group(1))}" '
+                         f'loading="lazy">')
+
+        text = _IMAGE.sub(image, text)
+
+        def link(m: re.Match) -> str:
+            href = _check_href(m.group(2), self.where)
+            self.out.links.append(href)
+            label = self.inline(m.group(1))
+            return stash(f'<a href="{html.escape(href)}">{label}</a>')
+
+        text = _LINK.sub(link, text)
+        text = html.escape(text, quote=False)
+
+        def auto(m: re.Match) -> str:
+            href = html.unescape(m.group(1))
+            self.out.links.append(href)
+            return f'<a href="{html.escape(href)}">{m.group(1)}</a>'
+
+        text = _AUTOLINK.sub(auto, text)
+        text = _BOLD.sub(r"<strong>\1</strong>", text)
+        text = _ITALIC.sub(lambda m: f"<em>{m.group(1) or m.group(2)}</em>", text)
+        while _SLOT.search(text):
+            text = _SLOT.sub(lambda m: slots[int(m.group(1))], text)
+        return text
+
+    def _id(self, text: str) -> str:
+        base = re.sub(r"[^a-z0-9]+", "-", html.unescape(re.sub(r"<[^>]+>", "", text)).lower()).strip("-") or "section"
+        n = self._ids.get(base, 0)
+        self._ids[base] = n + 1
+        return base if n == 0 else f"{base}-{n + 1}"
+
+    # blocks
+    def convert(self, md: str) -> Rendered:
+        md = re.sub(r"<!--.*?-->", "", md, flags=re.S)
+        lines = md.replace("\t", "    ").split("\n")
+        parts: list[str] = []
+        i = 0
+        while i < len(lines):
+            line = lines[i]
+            stripped = line.strip()
+            if not stripped:
+                i += 1
+                continue
+            if stripped.startswith("```"):
+                lang = stripped[3:].strip()
+                block = []
+                i += 1
+                while i < len(lines) and not lines[i].strip().startswith("```"):
+                    block.append(lines[i])
+                    i += 1
+                if i >= len(lines):
+                    raise ContentError(f"{self.where}: code block opened with ``` is never closed")
+                i += 1
+                cls = f' class="language-{html.escape(lang)}"' if re.fullmatch(r"[\w+-]+", lang or "-") and lang else ""
+                parts.append(f"<pre><code{cls}>{html.escape(chr(10).join(block))}</code></pre>")
+                continue
+            m = re.match(r"^(#{1,6})\s+(.*?)\s*#*\s*$", line)
+            if m:
+                level = len(m.group(1))
+                if level == 1:
+                    raise ContentError(f"{self.where}: '# {m.group(2)}' — the page's only H1 "
+                                       "comes from the front matter field h1; start at '##'")
+                inner = self.inline(m.group(2))
+                hid = self._id(inner)
+                self.out.headings.append((level, hid, inner))
+                parts.append(f'<h{level} id="{hid}">{inner}</h{level}>')
+                i += 1
+                continue
+            if re.fullmatch(r"(-{3,}|\*{3,}|_{3,})", stripped):
+                parts.append("<hr>")
+                i += 1
+                continue
+            if stripped.startswith("|"):
+                rows = []
+                while i < len(lines) and lines[i].strip().startswith("|"):
+                    rows.append(lines[i].strip())
+                    i += 1
+                parts.append(self.table(rows))
+                continue
+            if stripped.startswith(">"):
+                block = []
+                while i < len(lines) and lines[i].strip().startswith(">"):
+                    block.append(re.sub(r"^\s*>\s?", "", lines[i]))
+                    i += 1
+                inner = Markdown(self.where)
+                inner._ids = self._ids
+                r = inner.convert("\n".join(block))
+                self.out.links += r.links
+                parts.append(f"<blockquote>{r.html}</blockquote>")
+                continue
+            if re.match(r"^\s*([-*+]|\d+\.)\s+", line):
+                html_list, i = self.list_block(lines, i)
+                parts.append(html_list)
+                continue
+            para = [stripped]
+            i += 1
+            while i < len(lines) and lines[i].strip() and not re.match(
+                r"^\s*(#{1,6}\s|\||>|```|([-*+]|\d+\.)\s|(-{3,}|\*{3,})\s*$)", lines[i]
+            ):
+                para.append(lines[i].strip())
+                i += 1
+            parts.append(f"<p>{self.inline(' '.join(para))}</p>")
+        self.out.html = "\n".join(parts)
+        return self.out
+
+    def table(self, rows: list[str]) -> str:
+        cells = [[c.strip() for c in r.strip("|").split("|")] for r in rows]
+        if len(cells) < 2 or not all(re.fullmatch(r":?-{3,}:?", c) for c in cells[1]):
+            raise ContentError(f"{self.where}: a table needs a header row and a '|---|' separator")
+        head, body = cells[0], cells[2:]
+        out = ['<div class="tablewrap"><table>', "<thead><tr>"]
+        out += [f"<th>{self.inline(c)}</th>" for c in head]
+        out.append("</tr></thead><tbody>")
+        for row in body:
+            if len(row) != len(head):
+                raise ContentError(f"{self.where}: table row has {len(row)} cells, "
+                                   f"header has {len(head)}: {row}")
+            out.append("<tr>" + "".join(f"<td>{self.inline(c)}</td>" for c in row) + "</tr>")
+        out.append("</tbody></table></div>")
+        return "".join(out)
+
+    def list_block(self, lines: list[str], i: int) -> tuple[str, int]:
+        first = re.match(r"^(\s*)([-*+]|\d+\.)\s+", lines[i])
+        indent = len(first.group(1))
+        ordered = first.group(2)[0].isdigit()
+        items: list[list[str]] = []   # each: [text, nested html...]
+        texts: list[str] = []
+        while i < len(lines):
+            line = lines[i]
+            m = re.match(r"^(\s*)([-*+]|\d+\.)\s+(.*)$", line)
+            if m and len(m.group(1)) == indent and m.group(2)[0].isdigit() == ordered:
+                items.append([m.group(3).strip()])
+                texts.append(m.group(3).strip())
+                i += 1
+            elif m and len(m.group(1)) > indent and items:
+                nested, i = self.list_block(lines, i)
+                items[-1].append(nested)
+            elif line.strip() and items and len(line) - len(line.lstrip()) > indent and not m:
+                items[-1][0] += " " + line.strip()   # continuation line
+                texts[-1] += " " + line.strip()
+                i += 1
+            elif not line.strip() and i + 1 < len(lines) and re.match(
+                    rf"^\s{{{indent}}}([-*+]|\d+\.)\s+|^\s{{{indent + 1},}}\S", lines[i + 1]):
+                i += 1   # loose list: blank line between items
+            else:
+                break
+        tag = "ol" if ordered else "ul"
+        if ordered and not self.out.steps:
+            self.out.steps = [_plain(t) for t in texts]
+        body = "".join(
+            "<li>" + self.inline(it[0]) + "".join(it[1:]) + "</li>" for it in items)
+        return f"<{tag}>{body}</{tag}>", i
+
+
+def _plain(md_inline: str) -> str:
+    """Inline Markdown to plain text (for JSON-LD)."""
+    t = _CODE.sub(r"\1", md_inline)
+    t = _IMAGE.sub(r"\1", t)
+    t = _LINK.sub(r"\1", t)
+    t = re.sub(r"\*\*|__|(?<!\w)[*_]|[*_](?!\w)", "", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+# -- pages -----------------------------------------------------------------------
+
+@dataclass
+class Page:
+    source: Path
+    slug: str
+    title: str
+    description: str
+    h1: str
+    updated: str
+    schema: str
+    noindex: bool = False
+    label: str = ""
+    published: str = ""
+    faq: list[dict] = field(default_factory=list)
+    body: Rendered | None = None
+
+    @property
+    def url(self) -> str:
+        return site_meta.url_for(self.slug)
+
+    @property
+    def out(self) -> Path:
+        return PAGES_OUT / f"{self.slug}.html"
+
+
+def _date(value, field_name: str, where: str) -> str:
+    try:
+        d = dt.date.fromisoformat(str(value))
+    except ValueError:
+        raise ContentError(f"{where}: {field_name} must be YYYY-MM-DD, got {value!r}") from None
+    if d > dt.date.today():
+        raise ContentError(f"{where}: {field_name} {d} is in the future")
+    return d.isoformat()
+
+
+def _lint_claims(text: str, where: str) -> None:
+    """House rules for public text that a build can check."""
+    for m in re.finditer(r"(?i)\b(un)?official\b", text):
+        if m.group(1):
+            continue
+        before = text[max(0, m.start() - 24):m.start()].lower()
+        if not re.search(r"\b(not|no|isn't|is not|never)\b", before):
+            raise ContentError(f"{where}: says 'official' ({text[max(0, m.start() - 30):m.end() + 20]!r}). "
+                               "catknows is independent and unofficial; only 'not official' is allowed")
+    if re.search(r"\b83\s+(MCP\s+)?tools\b", text) and not (
+            "35" in text and re.search(r"CATKNOWS_ALLOW_WRITE|write", text, re.I)):
+        raise ContentError(f"{where}: mentions 83 tools without saying that 35 are on "
+                           "without the write switch (CATKNOWS_ALLOW_WRITE)")
+    if "TODO" in text:
+        raise ContentError(f"{where}: contains TODO")
+
+
+def load(path: Path) -> Page:
+    where = str(path.relative_to(REPO)) if path.is_relative_to(REPO) else str(path)
+    meta, body = parse_front_matter(path.read_text(encoding="utf-8"), where)
+    missing = [k for k in REQUIRED if not str(meta.get(k, "")).strip()]
+    if missing:
+        raise ContentError(f"{where}: missing field(s): {', '.join(missing)}")
+    slug = str(meta["slug"]).strip()
+    if not SLUG_RE.fullmatch(slug):
+        raise ContentError(f"{where}: slug {slug!r} must be lowercase words joined by '-', "
+                           "segments by '/', no leading or trailing slash")
+    if slug.split("/")[0] in RESERVED:
+        raise ContentError(f"{where}: slug {slug!r} collides with an existing route")
+    if len(slug) > 90:
+        raise ContentError(f"{where}: slug is longer than 90 characters")
+    title, desc = str(meta["title"]).strip(), str(meta["description"]).strip()
+    if len(title) > TITLE_MAX:
+        raise ContentError(f"{where}: title is {len(title)} characters, max {TITLE_MAX}: {title!r}")
+    if len(desc) > DESCRIPTION_MAX:
+        raise ContentError(f"{where}: description is {len(desc)} characters, "
+                           f"max {DESCRIPTION_MAX}")
+    if desc == title:
+        raise ContentError(f"{where}: description repeats the title")
+    schema = str(meta["schema"]).strip()
+    if schema not in SCHEMAS:
+        raise ContentError(f"{where}: schema must be one of {', '.join(SCHEMAS)}, got {schema!r}")
+    for k in ("noindex",):
+        if k in meta and not isinstance(meta[k], bool):
+            raise ContentError(f"{where}: {k} must be true or false")
+    faq = meta.get("faq", [])
+    for n, item in enumerate(faq, 1):
+        if set(item) != {"q", "a"} or not all(str(v).strip() for v in item.values()):
+            raise ContentError(f"{where}: faq item {n} needs both q and a")
+    if schema == "faq" and not faq:
+        raise ContentError(f"{where}: schema faq needs a faq: list")
+    page = Page(
+        source=path, slug=slug, title=title, description=desc, h1=str(meta["h1"]).strip(),
+        updated=_date(meta["updated"], "updated", where), schema=schema,
+        noindex=bool(meta.get("noindex", False)), label=str(meta.get("label", "")).strip(),
+        published=_date(meta["published"], "published", where) if meta.get("published") else "",
+        faq=faq,
+    )
+    page.body = Markdown(where).convert(body)
+    if not page.body.html.strip() and not faq:
+        raise ContentError(f"{where}: the page has no body text")
+    if schema == "howto" and not page.body.steps:
+        raise ContentError(f"{where}: schema howto needs a numbered list (the steps)")
+    _lint_claims("\n".join([title, desc, page.h1, body] +
+                           [f"{x['q']} {x['a']}" for x in faq]), where)
+    return page
+
+
+def load_all(content: Path = CONTENT) -> list[Page]:
+    pages = [load(p) for p in sorted(content.rglob("*.md")) if p.name != "README.md"]
+    seen: dict[str, Path] = {}
+    for kind in ("slug", "title", "description"):
+        seen = {}
+        for p in pages:
+            v = getattr(p, kind)
+            if v in seen:
+                raise ContentError(f"{p.source.name} and {seen[v].name} share the same {kind}: {v!r}")
+            seen[v] = p.source
+    return pages
+
+
+# -- rendering -------------------------------------------------------------------
+
+PAGE_STYLE = build_legal.STYLE + """
+.crumbs { font-family: var(--mono); font-size: 0.78rem; color: var(--dim);
+          margin: -8px 0 18px; }
+.crumbs ol { list-style: none; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 0; }
+.crumbs li { margin: 0; font-size: inherit; color: var(--dim); }
+.crumbs li + li::before { content: "/"; margin: 0 8px; color: var(--muted); }
+.crumbs a { color: var(--dim); text-decoration: none; }
+.crumbs a:hover { color: var(--ink); text-decoration: underline; }
+.crumbs [aria-current] { color: var(--ink); }
+.card img { max-width: 100%; height: auto; border-radius: 8px; }
+.card li > ul, .card li > ol { margin-top: 8px; }
+.more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+"""
+
+
+def _crumbs(page: Page, by_slug: dict[str, Page]) -> list[tuple[str, str]]:
+    """Home, every parent that exists as a page, then this page."""
+    out = [("catknows", site_meta.url_for(""))]
+    parts = page.slug.split("/")
+    for n in range(1, len(parts)):
+        parent = by_slug.get("/".join(parts[:n]))
+        if parent:
+            out.append((parent.label or parent.h1, parent.url))
+    out.append((page.label or page.h1, page.url))
+    return out
+
+
+def _nice_date(iso: str) -> str:
+    d = dt.date.fromisoformat(iso)
+    return f"{d.day} {d.strftime('%B')} {d.year}"
+
+
+def _jsonld_nodes(page: Page, crumbs: list[tuple[str, str]]) -> list[dict]:
+    url = page.url
+    nodes = [site_meta.ORG, site_meta.PERSON, site_meta.WEBSITE]
+    page_type = "FAQPage" if page.schema == "faq" else "WebPage"
+    extra: dict = {"author": {"@id": site_meta.PERSON_ID}}
+    if page.published:
+        extra["datePublished"] = page.published
+    if page.schema == "faq":
+        extra["mainEntity"] = [
+            {"@type": "Question", "name": _plain(x["q"]),
+             "acceptedAnswer": {"@type": "Answer", "text": _plain(x["a"])}}
+            for x in page.faq
+        ]
+    nodes.append(site_meta.webpage(url, page.title, page.description, modified=page.updated,
+                                   page_type=page_type, about_app=page.schema == "software",
+                                   extra=extra))
+    nodes.append(site_meta.breadcrumb(url, crumbs))
+    if page.schema in ("article", "howto"):
+        art = {
+            "@type": "TechArticle", "@id": f"{url}#article", "headline": page.h1,
+            "description": page.description, "inLanguage": "en",
+            "author": {"@id": site_meta.PERSON_ID}, "publisher": {"@id": site_meta.ORG_ID},
+            "dateModified": page.updated, "mainEntityOfPage": {"@id": f"{url}#page"},
+            "image": site_meta.OG_IMAGE, "about": {"@id": site_meta.APP_ID},
+        }
+        if page.published:
+            art["datePublished"] = page.published
+        nodes.append(art)
+    if page.schema == "howto":
+        nodes.append({
+            "@type": "HowTo", "@id": f"{url}#howto", "name": page.h1,
+            "description": page.description, "dateModified": page.updated,
+            "step": [{"@type": "HowToStep", "position": n, "text": s}
+                     for n, s in enumerate(page.body.steps, 1)],
+        })
+    if page.schema in ("software", "article", "howto"):
+        nodes.append(site_meta.SOFTWARE)
+    return nodes
+
+
+FOOT = ('<a href="/faq">FAQ</a><a href="/privacy">Privacy Policy</a>'
+        '<a href="/dpa">Data Processing Agreement</a><a href="/legal">Legal &amp; Responsible Use</a>'
+        '<a href="/impressum">Imprint</a>')
+
+
+def render(page: Page, by_slug: dict[str, Page]) -> str:
+    e = html.escape
+    crumbs = _crumbs(page, by_slug)
+    crumb_html = "".join(
+        f'<li aria-current="page">{e(name)}</li>' if n == len(crumbs) - 1
+        else f'<li><a href="{e(url.removeprefix(site_meta.ORIGIN) or "/")}">{e(name)}</a></li>'
+        for n, (name, url) in enumerate(crumbs))
+    faq_html = ""
+    if page.faq:
+        md = Markdown(str(page.source))
+        md._ids = {}
+        qa = "\n".join(f'<h3 id="{md._id(md.inline(x["q"]))}">{md.inline(x["q"])}</h3>\n'
+                       f'<p>{md.inline(x["a"])}</p>' for x in page.faq)
+        page.body.links += md.out.links
+        faq_html = f'\n  <section class="card" aria-labelledby="questions">\n<h2 id="questions">Questions</h2>\n{qa}\n  </section>'
+    hub = "" if page.slug == "skool-mcp" else '<a class="back" href="/skool-mcp">Skool MCP overview &rarr;</a>'
+    head = "\n".join([
+        f"<title>{e(page.title)}</title>",
+        f'<meta name="description" content="{e(page.description)}">',
+        site_meta.head_tags(url=page.url, title=page.title, description=page.description,
+                            og_type="article", noindex=page.noindex, modified=page.updated),
+        site_meta.jsonld(_jsonld_nodes(page, crumbs)),
+    ])
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+{head}
+<style>{PAGE_STYLE}</style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    {build_legal.MARK}
+    <a class="home" href="/">&larr; Back to catknows.app</a>
+  </div>
+  <nav class="crumbs" aria-label="Breadcrumb"><ol>{crumb_html}</ol></nav>
+  <div class="header">
+    <h1>{e(page.h1)}</h1>
+    <p>Last updated <time datetime="{page.updated}">{_nice_date(page.updated)}</time> &middot; by {e(site_meta.AUTHOR)}</p>
+  </div>
+  <article class="card">
+{page.body.html}
+  </article>{faq_html}
+  <div class="more">
+    <a class="back" href="/">&larr; catknows.app</a>
+    {hub}
+  </div>
+  <div class="foot">
+    {FOOT}
+  </div>
+</div>
+</body>
+</html>
+"""
+
+
+# -- sitemap, llms.txt, hand-written heads -------------------------------------
+
+def sitemap(pages: list[Page]) -> str:
+    rows = []
+    for path, source, *_ in LEGACY:
+        lastmod = site_meta.git_date(source)
+        lm = f"<lastmod>{lastmod}</lastmod>" if lastmod else ""
+        rows.append(f"  <url><loc>{site_meta.url_for(path)}</loc>{lm}</url>")
+    for p in pages:
+        if not p.noindex:
+            rows.append(f"  <url><loc>{p.url}</loc><lastmod>{p.updated}</lastmod></url>")
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + "\n".join(rows) + "\n</urlset>\n")
+
+
+LLMS_INTRO = """# catknows
+
+> catknows is an open-source MCP server that connects your Skool account to AI apps such as Claude, ChatGPT, Gemini and Meta AI. You ask about your communities, members, posts, comments, DMs, Classroom and Discovery rank in plain language. Free to run on your own computer (MIT licence), or $7 a month hosted in Germany. Independent and unofficial, not affiliated with Skool.
+
+Author: Niklas Schröer. Source code: https://github.com/nklsschroeer707/catknows
+"""
+
+
+def llms_txt(pages: list[Page]) -> str:
+    out = [LLMS_INTRO, "## Start here"]
+    for path, _, name, line in LEGACY[:2]:
+        out.append(f"- [{name}]({site_meta.url_for(path)}): {line}")
+    indexable = [p for p in pages if not p.noindex]
+    if indexable:
+        out += ["", "## Guides"]
+        out += [f"- [{p.title}]({p.url}): {p.description}" for p in indexable]
+    out += ["", "## Trust and legal"]
+    for path, _, name, _ in LEGACY[2:]:
+        out.append(f"- [{name}]({site_meta.url_for(path)})")
+    out += ["", "## Optional",
+            f"- [GitHub repository]({site_meta.REPO_URL}): code, issues, install steps",
+            f"- [catnose community on Skool]({site_meta.COMMUNITY_URL}): where users share what they build with it",
+            "- MCP endpoint for hosted accounts: https://mcp.catknows.app/mcp (sign-in required)",
+            ""]
+    return "\n".join(out)
+
+
+SEO_BEGIN = "<!-- seo:begin (written by deploy/web/build-pages.py; edit there, not here) -->"
+SEO_END = "<!-- seo:end -->"
+_SEO_BLOCK = re.compile(re.escape(SEO_BEGIN) + r".*?" + re.escape(SEO_END) + r"\n?", re.S)
+
+
+def _head_value(page_html: str, pattern: str, what: str, name: str) -> str:
+    m = re.search(pattern, page_html, re.S)
+    if not m:
+        raise ContentError(f"{name}: no {what} found in <head>")
+    return html.unescape(m.group(1)).strip()
+
+
+def inject_head(page_html: str, name: str, block: str) -> str:
+    """Put `block` between the seo markers, right after the description meta
+    (or after <title> where there is none). Idempotent."""
+    page_html = _SEO_BLOCK.sub("", page_html)
+    wrapped = f"{SEO_BEGIN}\n{block}\n{SEO_END}\n"
+    m = (re.search(r'<meta name="description"[^>]*>\n', page_html)
+         or re.search(r"</title>\n", page_html))
+    if not m:
+        raise ContentError(f"{name}: cannot find where to put the head block")
+    return page_html[:m.end()] + wrapped + page_html[m.end():]
+
+
+def handwritten_heads() -> dict[Path, str]:
+    """index.html and impressum.html: title and description stay as written
+    by hand; this only adds what is derived from them."""
+    out = {}
+    index = (HERE / "index.html").read_text(encoding="utf-8")
+    title = _head_value(index, r"<title>(.*?)</title>", "<title>", "index.html")
+    desc = _head_value(index, r'<meta name="description" content="([^"]*)"', "description", "index.html")
+    home = site_meta.url_for("")
+    nodes = [site_meta.ORG, site_meta.PERSON, site_meta.WEBSITE, site_meta.SOFTWARE,
+             site_meta.webpage(home, title, desc, about_app=True, has_breadcrumb=False)]
+    out[HERE / "index.html"] = inject_head(index, "index.html", "\n".join([
+        site_meta.head_tags(url=home, title=title, description=desc),
+        site_meta.jsonld(nodes)]))
+
+    imp = (HERE / "impressum.html").read_text(encoding="utf-8")
+    title = _head_value(imp, r"<title>(.*?)</title>", "<title>", "impressum.html")
+    desc = ("Impressum von catknows nach § 5 DDG: Anbieter Niklas Schröer, "
+            "Kontakt und Verantwortlicher für den Inhalt.")
+    url = site_meta.url_for("impressum")
+    crumbs = [("catknows", home), ("Impressum", url)]
+    nodes = [site_meta.ORG, site_meta.PERSON, site_meta.WEBSITE,
+             site_meta.webpage(url, title, desc, lang="de"), site_meta.breadcrumb(url, crumbs)]
+    has_desc = '<meta name="description"' in _SEO_BLOCK.sub("", imp)
+    out[HERE / "impressum.html"] = inject_head(imp, "impressum.html", "\n".join(
+        ([] if has_desc else [f'<meta name="description" content="{html.escape(desc)}">'])
+        + [site_meta.head_tags(url=url, title=title, description=desc, locale="de_DE"),
+           site_meta.jsonld(nodes)]))
+    return out
+
+
+# -- build -----------------------------------------------------------------------
+
+def known_targets(pages: list[Page]) -> set[str]:
+    return ({"/"} | {f"/{p}" for p in LEGACY_PATHS} | {f"/{p.slug}" for p in pages}
+            | {f"/{t}" for t in OTHER_TARGETS})
+
+
+def build(content: Path = CONTENT) -> dict[Path, str]:
+    """Everything this script writes, as {path: text}. Raises ContentError."""
+    pages = load_all(content)
+    by_slug = {p.slug: p for p in pages}
+    files: dict[Path, str] = {}
+    for p in pages:
+        files[p.out] = render(p, by_slug)
+    targets = known_targets(pages)
+    for p in pages:
+        for href in p.body.links:
+            if not href.startswith("/"):
+                continue
+            path = href.split("#")[0].split("?")[0]
+            if path.startswith("/media/"):
+                continue
+            if path not in targets:
+                raise ContentError(f"{p.source.name}: link to {href!r}, which is no page on the site")
+    files[HERE / "sitemap.xml"] = sitemap(pages)
+    files[HERE / "llms.txt"] = llms_txt(pages)
+    files.update(handwritten_heads())
+    return files
+
+
+def main(argv: list[str]) -> int:
+    try:
+        files = build(CONTENT)
+    except ContentError as err:
+        print(f"build-pages: {err}", file=sys.stderr)
+        return 1
+    if "--check" in argv:
+        stale = [str(p.relative_to(REPO)) for p, text in files.items()
+                 if not p.exists() or p.read_text(encoding="utf-8") != text]
+        on_disk = set(PAGES_OUT.rglob("*.html")) if PAGES_OUT.exists() else set()
+        stale += [f"{p.relative_to(REPO)} (no source)" for p in on_disk - set(files)]
+        if stale:
+            print("build-pages: out of date, run python3 deploy/web/build-pages.py:\n  "
+                  + "\n  ".join(stale), file=sys.stderr)
+            return 1
+        print(f"build-pages: {len(files)} files up to date")
+        return 0
+    # Pages whose source is gone must go too, or they stay published.
+    if PAGES_OUT.exists():
+        for old in PAGES_OUT.rglob("*.html"):
+            if old not in files:
+                old.unlink()
+    for path, text in files.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    if PAGES_OUT.exists():   # drop directories left empty by removed pages
+        for d in sorted(PAGES_OUT.rglob("*"), reverse=True):
+            if d.is_dir() and not any(d.iterdir()):
+                d.rmdir()
+    n = sum(1 for p in files if p.is_relative_to(PAGES_OUT))
+    print(f"build-pages: {n} pages, sitemap.xml, llms.txt, heads of index.html and impressum.html")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
