@@ -1,13 +1,13 @@
 [project]
 name = "skool-mcp-server"
-version = "0.2.1"
+version = "0.2.2"
 description = "Open-source Skool MCP server for Claude, ChatGPT & Cursor. 84 tools, so you don't need to pay for sh*t. Short name for catknows."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Niklas Schröer" }]
 keywords = ["skool", "skool-mcp", "skool-mcp-server", "skool-api", "mcp", "mcp-server", "model-context-protocol", "claude", "chatgpt", "cursor"]
-dependencies = ["catknows[mcp]>=0.2.1"]
+dependencies = ["catknows[mcp]>=0.2.2"]
 
 [project.urls]
 Homepage = "https://catknows.app"

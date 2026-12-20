@@ -10,16 +10,18 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
-## Unreleased
+## 2026-12-20 (0.2.2)
 
 ### Added
 - **Change the lines on your pricing cards.** `set_tier_benefits` replaces
   the benefit lines of one tier (free, standard, premium or vip): at most 6
   lines of at most 88 characters, as in Skool's own form. Draft-first, shows
   the lines now next to the new ones, never touches a price, and reads the
-  tier back after the write. Admins with billing rights only. Not yet run
-  against Skool: whether Skool takes the lines in the form catknows sends is
-  what the first real run shows. 35 tools without the write switch, 84 with it.
+  tier back after the write. Admins with billing rights only. Premium and VIP
+  were set live on 2026-12-20. The free tier is not tested live yet: it goes
+  through Skool's general community update, so catknows compares the
+  community before and after and tells you if anything else changed.
+  35 tools without the write switch, 84 with it.
 - **`get_community_about` shows the free tier.** Free and freemium communities
   get a last `tiers` entry `tier: "free"` with its lines, and every paid entry
   says whether it is still on sale (`active`).
