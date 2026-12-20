@@ -22,7 +22,7 @@ The only way workspaces touch Skool. Never import the Python client directly.
 | `get_member_course_progress` | slug, member_id | admin only: per course the lessons, how many this member completed, percent, and whether they have access (`member_id` from `list_members`) |
 | `get_member_invoices` | slug, member_id, invoice_id="", limit=10, offset=0, product_type="" | admin only: this member's invoices in your community: amount, currency, status, charge attempts, dates, refunded/disputed; `invoice_id` adds fees and the decline code. Never card data or e-mail addresses |
 | `get_follows` | user_name, direction=followers\|following, limit=1000, offset=0 | who follows that user / whom they follow: name, handle, bio, location, `you_follow`. Works on any profile, no slug needed. `total` = Skool's count |
-| `get_community_about` | slug | public profile incl. pricing model + `tiers`, `images` (icon, favicon, cover, cover_small addresses) and `media` (the About strip: attachment_id, kind, url) — works WITHOUT membership (see skool-quirks.md) |
+| `get_community_about` | slug | public profile incl. pricing model + `tiers` (per product: `tier`, `benefits`, `active`; free and freemium communities end with a `tier: "free"` entry), `images` (icon, favicon, cover, cover_small addresses) and `media` (the About strip: attachment_id, kind, url) — works WITHOUT membership (see skool-quirks.md) |
 | `get_community_rules` | slug | the community's rules as Skool sends them: **raw** (through the secret scrub, nothing renamed or filled in). The page reads a `rules` list with a `title` and a `content` per rule, but the answer's shape was **not run live**. It is what every member sees. Archived communities stay readable. Writing rules is not available. Not run live yet (docs/API.md §1.11) |
 | `get_community_levels` | slug | what the community calls its levels, as Skool sends it: **raw**, through the scrub, not reshaped (the Leaderboards page shows `[{number, title, …}]` to every member; that this call answers the same is **not verified**). `get_leaderboard` carries level names with each level's share of members and unlocks too. Renaming a level is not available. Not run live yet (docs/API.md §1.11) |
 | `get_discovery` | page=1, query="" | one page (~30) of Skool's top-1000 board; pages 1–34; filter locally. `query` searches like the discovery page's search box |
@@ -58,6 +58,17 @@ everyone) unless the human explicitly asked for that.
 `premium` or `vip` for free (admin only; `member_id` = the `skool_id` from
 `list_members`). Draft-first; a member who pays is refused; `standard` takes a
 gifted tier back. One member per call, and never a whole list in one go.
+
+`set_tier_benefits(slug, tier, benefits)` REPLACES the lines one tier shows on
+the pricing cards (`free`, `standard`, `premium`, `vip`; admin with billing
+rights). `benefits` is the whole new list: at most 6 lines, each at most 88
+characters (an emoji counts 2), no line breaks inside. Lines come back and go
+out as Skool stores them, ending in `\n`; one ending in `\n\n` has an empty line
+after it on the card, so keep that ending when you copy it. Only the tier's ACTIVE product
+is changed; never a price, never a new product. Draft-first: the draft shows
+`benefits_now` and `benefits_new`. After `confirm=true` it reads the tier back:
+`benefits set`, or `SENT, NOT CONFIRMED` with `benefits_read_back`. Whether
+Skool wants the lines as a list or one JSON text is not verified (docs/API.md §6.5c).
 
 `create_comment(slug, post_id, content, parent_comment_id="")` covers both
 cases: leave `parent_comment_id` empty to comment under the post, set it to a

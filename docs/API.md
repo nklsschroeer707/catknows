@@ -1880,6 +1880,7 @@ GET /_next/data/{buildId}/{slug}/about.json?group={slug}
 | `displayPrice` | `{"currency":"usd","amount":900,"recurring_interval":"month"}` — real price (amount in **cents**) |
 | `membershipModel` | 1 = free, 2 = paid, 3 = freemium, 4 = tiers, 5 = one-time; absent on many free groups. Tiers always carry an entry `displayPrice` — only 1/3/absent join free |
 | `freeTrialEnabled` | 1 when a paid group offers a free trial |
+| `freeBenefits` | the free tier's lines on the pricing cards, a JSON string (§6.5c); paid tiers' lines are in `pageProps.groupMembershipProducts[].metadata.benefits` |
 | `plan` | `basic` ($9/mo tier) or `pro` ($99/mo tier) |
 | `totalMembers`, `totalOnlineMembers`, `totalAdmins`, `totalPosts` | community size & activity |
 | `numCourses`, `numModules`, `totalRules` | classroom & rules footprint |
@@ -2069,6 +2070,55 @@ status, attempts and amounts (main unit: `7.0` = $7) and nothing else; there is
 no raw view of an invoice. Tools: `get_member_course_progress`,
 `get_member_invoices`. Refunding, retrying a charge and cancelling a
 subscription are on the same admin window and are **not built**.
+
+### 6.5c Tier benefits (the lines on the pricing cards) — admin
+
+> **Status: read from Skool's own page code (Nov 2026), never run against Skool
+> by catknows.** One thing is open: whether the write wants the lines as a JSON
+> **array** or as one JSON **string** holding that array (the form the about
+> payload stores). catknows sends an array; `SkoolClient.BENEFITS_WIRE`
+> (`"list"` or `"json"`) switches both calls in one place, and the tool reads
+> the tier back after every write, so a form Skool ignores shows up as
+> "SENT, NOT CONFIRMED".
+
+**Reading** (public, `about.json`, §6.3):
+
+- Paid tiers: `pageProps.groupMembershipProducts[]` with `id`, `tier`
+  (`standard`, `premium`, `vip`), `activatedAt`, `deactivatedAt` and
+  `metadata.benefits`, a JSON **string** of a list whose lines each end in
+  `"\n"`. Skool never deletes a product: a new price is a new product, the old
+  one gets `deactivatedAt` and can still be in the list. Only a product with
+  an empty `deactivatedAt` (or Go's zero time `0001-01-01…`) is on sale.
+- Free tier: `pageProps.currentGroup.metadata.freeBenefits`, same JSON string.
+  catknows treats it as shown for free (1) and freemium (3) communities; a
+  tiers (4) community carries it too, as a leftover nobody sees.
+
+**Writing** (Settings → Pricing, billing admins):
+
+```
+PUT https://api2.skool.com/groups/{gid}/membership-products/{product_id}
+{"benefits": ["Line one\n", "Line two\n"]}
+
+PUT https://api2.skool.com/groups/{gid}
+{"free_benefits": ["Line one\n", "Line two\n"]}
+```
+
+The same `updateMembershipProduct` call also takes `{activate}` and the
+pricing form creates products with prices: catknows sends **neither**. The
+form's limits: at most **6** lines per tier, each at most **88** characters as
+JavaScript counts them (UTF-16 code units, so an emoji counts 2).
+
+**Line endings matter.** Every stored line ends in `"\n"`; one ending in
+`"\n\n"` carries an empty line after it on the card (seen live on a premium
+card, 2026-12-20). catknows compares and writes lines in that stored form: it
+adds a missing `"\n"`, keeps the newlines a caller put at the end, and leaves
+them out of the 88.
+
+Implemented as `normalize.tier_benefits()` (finds the one active product of a
+tier, refuses none or two), `SkoolClient.set_tier_benefits()` and the
+`set_tier_benefits` MCP tool (draft-first, reads the tier back).
+`get_community_about` lists every product with `active` and, for free and
+freemium communities, a last `tier: "free"` entry.
 
 ### 6.6 ⚠️ Sensitive fields in your OWN account payloads
 

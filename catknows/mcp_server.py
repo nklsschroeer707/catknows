@@ -2344,6 +2344,11 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         "description. Skool's editor allows 1000 plain characters; a longer text is "
         "probably refused."
     )
+    _NV_BENEFITS = (
+        "Not verified: whether Skool takes the lines as a list or as one JSON text "
+        "(catknows sends a list); the read-back after the write tells. This REPLACES "
+        "every line of this tier on the public pricing cards. Prices stay as they are."
+    )
     _NV_COMMENTS = (
         "Not verified: who the server lets switch comments (the web client offers it to "
         "admins and moderators) and whether existing comments stay visible while "
@@ -2514,6 +2519,53 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           not_verified=_NV_ABOUT)
         answer = _get_client().update_about_description(community_slug, description)
         return {"status": "updated", "answer": _safe_raw(answer)}
+
+    @mcp.tool()
+    def set_tier_benefits(community_slug: str, tier: str, benefits: list[str],
+                          confirm: bool = False) -> dict:
+        """REPLACE the benefit lines one tier shows on the community's pricing cards (admin): free, standard, premium or vip.
+
+        benefits is the whole new list, one line each: at most 6 lines of at
+        most 88 characters (an emoji counts 2). A line ending in two newlines
+        keeps the empty line after it, as get_community_about shows. Prices
+        and members stay as they are. Draft-first: confirm=false shows the lines now and the new
+        ones and changes nothing. Call again with confirm=true once the user
+        approved them; the answer says whether Skool shows them after.
+        """
+        skool = _skool()
+        if tier not in skool.BENEFIT_TIERS:
+            return {"status": f"REFUSED — tier must be one of: {', '.join(skool.BENEFIT_TIERS)}"}
+        try:
+            lines = skool.check_tier_benefits(benefits)
+        except ValueError as e:
+            return {"status": f"REFUSED — {e} Nothing was changed."}
+        client = _get_client()
+        try:
+            now = normalize.tier_benefits(client.community_about(community_slug), tier)
+        except ValueError as e:
+            return {"status": f"REFUSED — {e}; nothing was changed."}
+        shown = {"community": community_slug, "tier": tier,
+                 "benefits_now": now["benefits"], "benefits_new": lines}
+        if now["benefits"] == lines:
+            return {"status": "unchanged — the tier shows these lines already", **shown}
+        if not confirm:
+            return _draft("DRAFT — nothing was changed", "would_set_benefits", shown,
+                          not_verified=_NV_BENEFITS)
+        client.set_tier_benefits(community_slug, tier, lines, product_id=now["product_id"])
+        # The write emptied the read cache: this is Skool's own state.
+        try:
+            seen = normalize.tier_benefits(client.community_about(community_slug), tier)["benefits"]
+        except ValueError as e:
+            seen, why = None, str(e)
+        else:
+            why = "Skool's About page shows other lines"
+        if seen == lines:
+            status = "benefits set"
+        elif seen and [s.rstrip("\n") for s in seen] == [s.rstrip("\n") for s in lines]:
+            status = "benefits set, but Skool keeps other line endings; compare benefits_read_back"
+        else:
+            status = f"SENT, NOT CONFIRMED — {why}; compare benefits_read_back"
+        return {"status": status, **shown, "benefits_read_back": seen}
 
     @mcp.tool()
     def set_post_comments(community_slug: str, post_id: str, enabled: bool,
@@ -3170,6 +3222,7 @@ _DESTRUCTIVE = {
     "set_notification_setting", "set_community_images", "add_about_media",
     "move_about_media", "remove_about_media", "update_my_profile", "duplicate_course_item",
     "move_category", "create_sidebar_link", "update_sidebar_link", "delete_sidebar_link",
+    "set_tier_benefits",
 }
 
 

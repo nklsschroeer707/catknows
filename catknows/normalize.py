@@ -808,24 +808,95 @@ def about_pricing(data: dict) -> dict:
     groups (3) never do — joining is free, and the tiers in
     ``pageProps.groupMembershipProducts`` only carry billing-product *ids*,
     not amounts, so ``price`` stays None for them.
+
+    ``tiers`` lists every product with its ``benefits`` as Skool stores them
+    and ``active`` (False once a product was switched off). Free and freemium
+    communities get one more entry, last, ``tier: "free"``, with the free
+    tier's lines from ``metadata.freeBenefits``.
     """
     # ponytail: tier amounts would need an api2 billing-products call; add if needed
     pp = data.get("pageProps") or {}
     md = (pp.get("currentGroup") or {}).get("metadata") or {}
     price = maybe_json(md.get("displayPrice"))
-    model = md.get("membershipModel")
+    model = _MEMBERSHIP_MODELS.get(md.get("membershipModel"), md.get("membershipModel"))
     tiers = [
         {
             "tier": p.get("tier"),
             "benefits": maybe_json((p.get("metadata") or {}).get("benefits")),
+            "active": product_active(p),
         }
         for p in pp.get("groupMembershipProducts") or []
     ]
+    # The free tier has no product: its lines live on the group itself. Appended
+    # last so the paid entries keep their places; only where a free tier exists.
+    if model in _FREE_TIER_MODELS:
+        tiers.append({"tier": "free", "benefits": maybe_json(md.get("freeBenefits")) or [],
+                      "active": True})
     return {
-        "membership_model": _MEMBERSHIP_MODELS.get(model, model),
+        "membership_model": model,
         "price": price,
         "tiers": tiers,
     }
+
+
+# Models whose pricing cards include a free tier. A "tiers" community also
+# carries `freeBenefits`, but there it is a leftover nobody sees.
+_FREE_TIER_MODELS = ("free", "freemium")
+
+
+def product_active(product: dict) -> bool:
+    """True while a membership product is on sale (``deactivatedAt`` empty).
+
+    Skool never deletes a product: a new price is a new product and the old one
+    gets ``deactivatedAt``. Go's zero time (``0001-01-01…``) counts as empty.
+    """
+    off = product.get("deactivatedAt")
+    return not off or str(off).startswith("0001-01-01")
+
+
+def benefit_lines(value) -> list[str]:
+    """Benefit lines from a JSON string or a list, exactly as Skool stores them.
+
+    Each line normally ends in ``"\n"``, some in ``"\n\n"`` (an empty line
+    after it on the card), so the endings are kept: comparing and writing back
+    must not lose one.
+    """
+    value = maybe_json(value)
+    if not isinstance(value, list):
+        return []
+    return [b for b in value if isinstance(b, str)]
+
+
+def tier_benefits(data: dict, tier: str) -> dict:
+    """The benefit lines one tier shows now, and where they are written.
+
+    ``{"tier", "product_id", "benefits"}`` from a raw about payload.
+    ``product_id`` is "" for ``free`` (its lines are on the group) and the one
+    ACTIVE product of a paid tier otherwise. Raises ``ValueError`` when the
+    community has no such tier, only switched-off products for it, or more
+    than one active product (which one to change would be a guess).
+    """
+    pp = data.get("pageProps") or {}
+    md = (pp.get("currentGroup") or {}).get("metadata") or {}
+    model = _MEMBERSHIP_MODELS.get(md.get("membershipModel"), md.get("membershipModel"))
+    if tier == "free":
+        if model not in _FREE_TIER_MODELS:
+            raise ValueError(f"this community has no free tier (pricing model: {model})")
+        return {"tier": "free", "product_id": "",
+                "benefits": benefit_lines(md.get("freeBenefits"))}
+    products = [p for p in pp.get("groupMembershipProducts") or [] if p.get("tier") == tier]
+    active = [p for p in products if product_active(p)]
+    if not active:
+        off = f" ({len(products)} switched off)" if products else ""
+        raise ValueError(f"this community has no active {tier} tier{off}")
+    if len(active) > 1:
+        raise ValueError(f"this community has {len(active)} active {tier} products; "
+                         "which one to change is not clear")
+    product = active[0]
+    if not product.get("id"):
+        raise ValueError(f"the {tier} tier came without a product id")
+    return {"tier": tier, "product_id": product["id"],
+            "benefits": benefit_lines((product.get("metadata") or {}).get("benefits"))}
 
 
 def _either(d: dict, camel: str, snake: str, default=None):
@@ -1010,9 +1081,16 @@ if __name__ == "__main__":
     assert ap["membership_model"] == "freemium", "freemium model map failed"
     assert ap["price"] is None, "freemium must have no join price"
     assert ap["tiers"][0]["benefits"] == ["a"], "tier benefits parse failed"
+    assert ap["tiers"][0]["active"] is True, "a product without deactivatedAt is on sale"
+    assert ap["tiers"][-1] == {"tier": "free", "benefits": [], "active": True}, ap
     paid = about_pricing({"pageProps": {"currentGroup": {"metadata": {
         "membershipModel": 2, "displayPrice": '{"amount":900}'}}}})
     assert paid["price"]["amount"] == 900, "paid displayPrice parse failed"
+    assert paid["tiers"] == [], "a paid community has no free tier"
+    assert not product_active({"deactivatedAt": "2026-11-01T10:00:00Z"})
+    assert product_active({"deactivatedAt": "0001-01-01T00:00:00Z"}), "Go zero time is empty"
+    assert benefit_lines('["a\\n","b\\n\\n"]') == ["a\n", "b\n\n"] == benefit_lines(["a\n", "b\n\n", 3])
+    assert benefit_lines(None) == [] == benefit_lines("not json")
 
     m = member({"id": "u1", "name": "Ann", "member": {"role": "admin"},
                 "metadata": {"online": True, "lastOffline": ns,

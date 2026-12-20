@@ -251,7 +251,8 @@ Then just talk to your AI:
 the write tools — creating, editing and deleting posts and comments
 (`create_post`, `create_comment`, `edit_post`, `edit_comment`, `delete_post`,
 `delete_comment`), `send_dm`, join-request decisions (`review_join_request`),
-gifted tiers (`set_member_tier`),
+gifted tiers (`set_member_tier`), the lines on the pricing cards
+(`set_tier_benefits`),
 the classroom writers (courses, pages, drip, folders, share key, import),
 calendar events, small post actions (likes, pins, categories, the About text,
 the comments switch, follows, category order, sidebar links), chat and
@@ -267,7 +268,7 @@ env var in the MCP config:
 ```
 
 Without the flag the server has **35 tools** and your AI can't even see the
-write tools; with it, **83 tools**. With the flag, three guards remain: your
+write tools; with it, **84 tools**. With the flag, three guards remain: your
 MCP client asks permission before every tool call, the tools are draft-first
 (the AI must show you the draft, then call again with `confirm=true`), and
 emailing all members (`notify_members`) is a separate explicit switch. Test in
