@@ -177,9 +177,9 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p>Two of them are about safety on purpose. When your AI can post and DM as you, I want the careful way to be the default way.</p>
 <h2 id="where-skills-work">Where skills work</h2>
 <p>Skills over MCP were in public beta in Claude and Claude Code when I shipped this (<a href="https://claude.com/resources/articles/skills-over-mcp-tasks-and-more">Anthropic's article</a>). I tested them in Claude Code. ChatGPT didn't load them at that time.</p>
-<p>In Claude Code 2.1.331 or newer, type <code>/</code> and then <code>catknows</code>. You see two skills at a time, arrow down shows all six. On Team and Enterprise plans, an owner has to switch on skills for connectors in the organization settings first.</p>
+<p>In Claude Code 2.1.331 or newer, type <code>/</code> and then <code>catknows</code>. You see two skills at a time, arrow down shows all six. On Team plans, an owner has to switch on skills for connectors in the organization settings first.</p>
 <p><img src="/media/blog-skills-claude-code.jpg" alt="Claude Code after typing slash and catknows: two catknows skills, community-checkup and message-safely, with the hint that arrow down shows all six" width="1400" height="788" loading="lazy"></p>
-<p><em>What you see in Claude Code. Arrow down shows the other four.</em></p>
+<p><em>Illustration of what you see in Claude Code. Arrow down shows the other four.</em></p>
 <p>One thing I learned the hard way: after a server update it took about 15 minutes until Claude Code showed the new skills. My server delivered all six the whole time. If they're missing, wait a bit before you start debugging.</p>
 <h2 id="how-to-get-the-update">How to get the update</h2>
 <ul><li>Hosted: you already have it. Nothing to do. Hosted is $7 a month or $77 a year.</li><li>On your own computer: tell your AI "update catknows", or run <code>pip install -U skool-mcp-server</code>. Reconnect your AI app once afterwards. Self-hosted is free forever.</li></ul>

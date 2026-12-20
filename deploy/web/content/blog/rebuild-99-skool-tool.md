@@ -35,7 +35,7 @@ I like paying for software that saves me time. I don't like paying $99 a month f
 
 ## What the desk does
 
-I called the prompt a "community desk". Once it's running, you get:
+I called the prompt a "community desk". It's built to give you:
 
 - Follow-ups. Your AI finds chats where you asked something and got no answer for 2 days, and writes a new message for each person.
 - Members who cancel. You see them on the same day, with a draft for the ones you already talked to.
@@ -46,7 +46,7 @@ I called the prompt a "community desk". Once it's running, you get:
 
 ![A chat with an AI: the user writes "run my desk", the AI shows a desk report with 3 new members, 1 cancelling, 6 chats with no answer, 2 keyword hits and five drafted rows, the user answers "yes, not 3", and the AI confirms 3 messages and 1 post sent](/media/blog-desk-report.jpg)
 
-*One day with the desk. Sample data, the names are made up.*
+*How one day with the desk is meant to look. It's a mock-up with sample data and made-up names, and the $1,188 is the self-hosted case.*
 
 Under the hood it's just catknows tools your AI already has over [MCP](https://modelcontextprotocol.io): [reading your DMs](/tools/read-dms), listing members by status, reading comments, [sending DMs](/tools/send-dm) and creating posts. Every one of them is on the [tools page](/tools).
 
@@ -72,7 +72,7 @@ These are inside the prompt, and I asked everyone to leave them in:
 - 2 follow-ups per person at most, and none after they answer
 - a full stop for the day when Skool gives an error
 
-Nothing goes out while you sleep. You say one sentence a day and you see every text before it leaves. I built it like that on purpose, because Skool blocks accounts that send like a robot.
+Nothing goes out while you sleep. You say one sentence a day and you see every text before it leaves. I built it like that on purpose, because an account that sends like a robot is exactly the kind of thing I'd expect Skool to block.
 
 The risk is real, too. catknows uses Skool's private endpoints. Skool's terms may forbid automated access, and using catknows could put your account at risk. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). Test it in a small or private community first. These DMs go out as you.
 
@@ -113,6 +113,7 @@ Run it once and tell me in catnose what your first desk report said. I want to s
 - 21 likes and 26 comments: the catnose post, counted on 20 December 2026.
 - 27 messages, 6 and 5 rows, 18 to 5 follow-ups, 12 keyword hits and the real run: my own test runs of the prompt on catnose on 12 December 2026. The real run only read, it sent nothing.
 - The safety rules and the 20 newest chats: written into the prompt itself.
+- Not run live yet: sending, tags and planned posts. I only tested those in dry runs.
 - The member reactions: comments under the catnose post, summed up without names.
 
 ## About the author

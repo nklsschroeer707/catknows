@@ -75,11 +75,11 @@ Two of them are about safety on purpose. When your AI can post and DM as you, I 
 
 Skills over MCP were in public beta in Claude and Claude Code when I shipped this ([Anthropic's article](https://claude.com/resources/articles/skills-over-mcp-tasks-and-more)). I tested them in Claude Code. ChatGPT didn't load them at that time.
 
-In Claude Code 2.1.331 or newer, type `/` and then `catknows`. You see two skills at a time, arrow down shows all six. On Team and Enterprise plans, an owner has to switch on skills for connectors in the organization settings first.
+In Claude Code 2.1.331 or newer, type `/` and then `catknows`. You see two skills at a time, arrow down shows all six. On Team plans, an owner has to switch on skills for connectors in the organization settings first.
 
 ![Claude Code after typing slash and catknows: two catknows skills, community-checkup and message-safely, with the hint that arrow down shows all six](/media/blog-skills-claude-code.jpg)
 
-*What you see in Claude Code. Arrow down shows the other four.*
+*Illustration of what you see in Claude Code. Arrow down shows the other four.*
 
 One thing I learned the hard way: after a server update it took about 15 minutes until Claude Code showed the new skills. My server delivered all six the whole time. If they're missing, wait a bit before you start debugging.
 
