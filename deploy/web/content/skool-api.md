@@ -106,7 +106,7 @@ catknows is independent and unofficial, not affiliated with Skool. It drives you
 
 ## Price
 
-Self-hosted is free. I have no plans to charge for it. Hosted costs $7 a month or $77 a year, paid as Premium in catnose. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), 20.12.2026 --> As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md Zeilen Nr. 3, 4, 8 ($15 bis $299/Monat), 20.12.2026; Gegenprüfung Punkt 1 --> More on prices and accounts is in the [FAQ](/faq).
+Self-hosted is free forever. Hosted costs $7 a month or $77 a year, paid as Premium in catnose. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), 20.12.2026 --> As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md Zeilen Nr. 3, 4, 8 ($15 bis $299/Monat), 20.12.2026; Gegenprüfung Punkt 1 --> More on prices and accounts is in the [FAQ](/faq).
 
 ## About the author
 

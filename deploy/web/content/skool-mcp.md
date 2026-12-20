@@ -14,7 +14,7 @@ faq:
   - q: "Can I use a Skool MCP with ChatGPT?"
     a: "Yes, if your plan lets you add a custom MCP server. Go to chatgpt.com/plugins, click the plus button, pick Add custom MCP server and paste https://mcp.catknows.app/mcp. As of December 2026, OpenAI lists this for Business and Enterprise/Edu, in the browser only."
   - q: "Is there a free Skool MCP?"
-    a: "catknows is free when you run it on your own computer, and I have no plans to charge for that. The hosted version on my server costs $7 a month or $77 a year."
+    a: "catknows is free when you run it on your own computer, and that part stays free forever. The hosted version on my server costs $7 a month or $77 a year."
   - q: "Where is the Skool MCP on GitHub?"
     a: "The code is at github.com/nklsschroeer707/catknows under the MIT licence. The hosted service runs the same code."
   - q: "Is Skool a CRM?"
@@ -83,7 +83,7 @@ There are two ways. Same code, it just runs in a different place.
 
 | | On my server (hosted) | On your computer (self-hosted) |
 |---|---|---|
-| Price | $7 a month or $77 a year | Free. I have no plans to charge for it. |
+| Price | $7 a month or $77 a year | Free forever |
 | You install | Nothing | Python 3.10 or newer, in a terminal |
 | Your phone | Works in the Claude app after setup on a computer | Your computer must be on |
 | Writing (posts, DMs, courses) | On, every write is draft first | Off until you switch it on |
@@ -190,7 +190,7 @@ Test writing in a private community first. These posts and DMs go out as you.
 
 | Way | Price |
 |---|---|
-| On your own computer | $0. I have no plans to charge for it. |
+| On your own computer | $0, forever |
 | On my server (hosted) | $7 a month or $77 a year, paid as Premium in catnose |
 | VIP in catnose | $67 a month, with nothing extra on purpose |
 
