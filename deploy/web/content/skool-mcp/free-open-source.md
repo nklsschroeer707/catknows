@@ -88,7 +88,7 @@ catknows is polite to Skool on purpose. It pauses 0.8 seconds between pages and 
 ## The honest limits
 
 - It's unofficial. It uses the private endpoints skool.com's own site uses, and it can break when Skool changes its site. <!-- Quelle: README.md Warnhinweis „Unofficial & unstable“ -->
-- Writing is off. You get 35 reading tools. The 48 for posts, comments, DMs and courses appear only with `CATKNOWS_ALLOW_WRITE=1` in your MCP config. Every tool is listed on the [tools page](/tools). <!-- Quelle: catknows/mcp_server.py, @mcp.tool gezählt 20.12.2026: 35 + 48 -->
+- Writing is off. You get 35 reading tools. The 49 for posts, comments, DMs and courses appear only with `CATKNOWS_ALLOW_WRITE=1` in your MCP config. Every tool is listed on the [tools page](/tools). <!-- Quelle: catknows/mcp_server.py (Zweig tier-benefits 738edf8), list_tools gezählt 20.12.2026: 35 + 49 -->
 - Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) -->
 - Not in the ChatGPT app. ChatGPT only connects to servers on the internet. <!-- Quelle: help.openai.com/en/articles/12584461, gelesen 20.12.2026 --> Details in the [ChatGPT guide](/skool-mcp/chatgpt).
 - Your computer has to be on. Your phone can't reach it.

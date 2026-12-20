@@ -68,7 +68,7 @@ Reading is on, writing is off. To let the agent post, comment or DM, add an `env
 }
 ```
 
-Without the switch Cursor sees 35 tools, with it 83. <!-- Quelle: catknows/mcp_server.py origin/main e7c761c, @mcp.tool gezählt 20.12.2026: 35 + 48 im Block CATKNOWS_ALLOW_WRITE --> Every write is a draft first, then a second call with your yes. Try it in a private community, these posts go out as you. Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) --> Every tool, read and write, is listed on the [tools page](/tools).
+Without the switch Cursor sees 35 tools, with it 84. <!-- Quelle: catknows/mcp_server.py Zweig tier-benefits 738edf8, list_tools gezählt 20.12.2026: 35 + 49 mit CATKNOWS_ALLOW_WRITE --> Every write is a draft first, then a second call with your yes. Try it in a private community, these posts go out as you. Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) --> Every tool, read and write, is listed on the [tools page](/tools).
 
 ## The editor trick: your community as files
 

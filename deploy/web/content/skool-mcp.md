@@ -164,7 +164,7 @@ Updating is `pip install -U skool-mcp-server`, or just tell your AI "update catk
 
 ## Which tools does the Skool MCP have?
 
-Run it yourself and catknows has 83 tools. Out of the box only the 35 reading tools are on. The 48 writing tools show up when you switch writing on, and until then your AI can't even see them. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (origin/main e7c761c), @mcp.tool gezählt 20.12.2026: 35 außerhalb, 48 innerhalb des Blocks CATKNOWS_ALLOW_WRITE -->
+Run it yourself and catknows has 84 tools. Out of the box only the 35 reading tools are on. The 49 writing tools show up when you switch writing on, and until then your AI can't even see them. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (Zweig tier-benefits 738edf8), list_tools gezählt 20.12.2026: 35 ohne, 84 mit CATKNOWS_ALLOW_WRITE=1 -->
 
 | Area | Read (always on) | Write (with the switch) |
 |---|---|---|
@@ -173,12 +173,12 @@ Run it yourself and catknows has 83 tools. Out of the box only the 35 reading to
 | DMs and chat | [`list_chat_channels`](/tools/list-chat-channels), [`read_dms`](/tools/read-dms) | [`send_dm`](/tools/send-dm), [`start_dm`](/tools/start-dm), `mark_chat_read`, `mark_chat_unread`, `mark_all_chats_read` |
 | Classroom | [`get_classroom`](/tools/get-classroom), [`get_course_tree`](/tools/get-course-tree) | `create_course`, `create_course_item`, `update_course_item`, `duplicate_course_item`, `move_course_item`, `delete_course_item`, `publish_course`, `set_course_drip`, `move_course_to_folder`, `create_course_share_key`, `import_course` |
 | Calendar | [`get_calendar`](/tools/get-calendar) | [`create_calendar_event`](/tools/create-calendar-event), `update_calendar_event`, `delete_calendar_event` |
-| Community setup | `get_community_about`, `get_community_rules`, `get_community_levels`, `get_sidebar_links` | `update_about_description`, `set_community_images`, `add_about_media`, `move_about_media`, `remove_about_media`, `create_category`, `rename_category`, `move_category`, `delete_category`, `create_sidebar_link`, `update_sidebar_link`, `delete_sidebar_link` |
+| Community setup | `get_community_about`, `get_community_rules`, `get_community_levels`, `get_sidebar_links` | `update_about_description`, `set_community_images`, `add_about_media`, `move_about_media`, `remove_about_media`, `create_category`, `rename_category`, `move_category`, `delete_category`, `create_sidebar_link`, `update_sidebar_link`, `delete_sidebar_link`, `set_tier_benefits` |
 | Numbers and Discovery | [`get_admin_metrics`](/tools/get-admin-metrics), [`get_growth`](/tools/get-growth), [`get_leaderboard`](/tools/get-leaderboard), [`get_discovery`](/tools/get-discovery), `get_discovery_rank`, `get_revenue_leaderboard` | |
 | Notifications | `get_notifications`, `get_notification_settings` | `mark_notification_read`, `mark_all_notifications_read`, `set_notification_setting` |
 | You and catknows | `login_to_skool`, `list_my_communities`, `update_catknows` (self-hosted), [`pull_to_vault`](/tools/pull-to-vault) (self-hosted) | `update_my_profile` |
 
-The hosted version has no vault export, because my server isn't allowed to write to your disk. It has a tool that makes it forget your Skool login instead, so it's 83 there too. <!-- Quelle: catknows/mcp_server.py (origin/hosted-mcp c007683, seo-website 6e03c38): forget_skool_session nur bei sessions.enabled(), pull_to_vault nur ohne; Messung hosted list_tools 83 (l-claude-chatgpt-verzeichnis.md) --> Every tool with what it does is on the [tools page](/tools).
+The hosted version has no vault export, because my server isn't allowed to write to your disk. It has a tool that makes it forget your Skool login instead, so it's 84 there too. <!-- Quelle: catknows/mcp_server.py (seo-website nach Merge tier-benefits, 20.12.2026): forget_skool_session nur bei sessions.enabled(), pull_to_vault nur ohne, also 84 wie selbst betrieben; früher gemessen hosted list_tools 83 vor set_tier_benefits (l-claude-chatgpt-verzeichnis.md) --> Every tool with what it does is on the [tools page](/tools).
 
 ### How writing stays safe
 

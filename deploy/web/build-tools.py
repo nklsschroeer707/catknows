@@ -97,7 +97,7 @@ GROUPS: list[tuple[str, str, list[str]]] = [
         "get_community_about", "get_community_rules", "get_community_levels",
         "get_sidebar_links", "update_about_description", "set_community_images",
         "add_about_media", "move_about_media", "remove_about_media", "create_sidebar_link",
-        "update_sidebar_link", "delete_sidebar_link"]),
+        "update_sidebar_link", "delete_sidebar_link", "set_tier_benefits"]),
     ("Growth and admin numbers", "metrics", [
         "get_admin_metrics", "get_growth"]),
     ("Discovery and leaderboards", "discovery", [

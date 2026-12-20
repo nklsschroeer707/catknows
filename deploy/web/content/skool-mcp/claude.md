@@ -71,7 +71,7 @@ On Windows the command ends in `.venv\Scripts\skool-mcp-server.exe`, with double
 4. Quit Claude Desktop completely and open it again. Closing the window isn't enough. <!-- Quelle: modelcontextprotocol.io connect-local-servers, Schritt 4, gelesen 20.12.2026 -->
 5. Ask your first question. A browser window opens once for the Skool login, then it stays quiet. <!-- Quelle: README.md, Abschnitt MCP („On the first tool call a browser window opens once“) -->
 
-Want Claude to post and DM for you too? Add `"env": { "CATKNOWS_ALLOW_WRITE": "1" }` under `command`. Without it Claude sees the 35 reading tools, with it all 83. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py origin/main e7c761c, @mcp.tool gezählt 20.12.2026: 35 außerhalb, 48 im Block CATKNOWS_ALLOW_WRITE --> Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) -->
+Want Claude to post and DM for you too? Add `"env": { "CATKNOWS_ALLOW_WRITE": "1" }` under `command`. Without it Claude sees the 35 reading tools, with it all 84. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py Zweig tier-benefits 738edf8, list_tools gezählt 20.12.2026: 35 ohne, 49 dazu mit CATKNOWS_ALLOW_WRITE --> Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) -->
 
 ## Way 3: Claude Code, one command
 
