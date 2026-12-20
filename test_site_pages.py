@@ -281,12 +281,12 @@ def refuses(src: str, why: str, *more: str):
 
 with tempfile.TemporaryDirectory() as d:   # the good one builds
     Path(d, "a.md").write_text(page_src(extra="faq:\n  - q: Is it free?\n    a: Yes, **on your computer**.\n",
-                                        body="## Steps\n\n1. One\n2. Two\n\n| a | b |\n|---|---|\n| `x<y` | [faq](/faq#cost) |\n\nSee [`get_x` **tool**](/faq).\n\n```bash\necho '<b>'\n```\n\n<script>alert(1)</script>"))
+                                        body="## Steps\n\n1. One\n2. Two\n\n| a | b |\n|---|---|\n| `x<y` | [faq](/test-page#steps) |\n\nSee [`get_x` **tool**](/faq).\n\n```bash\necho '<b>'\n```\n\n<script>alert(1)</script>"))
     built = bp.build(Path(d))
     out = built[bp.PAGES_OUT / "test-page.html"]
     ok("<script>alert" not in out and "&lt;script&gt;" in out, "raw HTML must be escaped")
     ok("<code>x&lt;y</code>" in out and "echo &#x27;&lt;b&gt;&#x27;" in out, "code escaped")
-    ok('<a href="/faq#cost">faq</a>' in out, "internal link with anchor")
+    ok('<a href="/test-page#steps">faq</a>' in out, "internal link with anchor")
     ok('<a href="/faq"><code>get_x</code> <strong>tool</strong></a>' in out, "code inside a link label")
     ok('<h2 id="steps">Steps</h2>' in out, "heading ids")
     ok("<strong>on your computer</strong>" in out and "Is it free?" in out, "faq visible")
@@ -328,12 +328,30 @@ refuses(page_src().replace("updated: 2026-12-01", "updated: 2999-01-01"), "futur
 refuses(page_src().replace("h1: A page\n", ""), "missing h1")
 refuses(page_src(), "duplicate slug", page_src(title="Other", desc="Other description."))
 refuses(page_src(), "duplicate description", page_src(slug="other", title="Other"))
+for claim in ("It is not only an official partner.", "OFFICIALLY the best.",
+              "Officially supported.", "The OFFICIAL server.", "Official Skool tool.",
+              "No, it is official.", "Not affiliated, but official.", "an official-looking app"):
+    refuses(page_src(body=claim), f"official claim: {claim!r}")
+for marker in ("todo write this", "TODO", "Todo: fix", "FIXME later", "xxx", "TBD.",
+               "<!-- todo: hidden in a comment -->"):
+    refuses(page_src(body=f"Text. {marker}"), f"editor marker: {marker!r}")
+refuses(page_src(body="See [x](/faq#gibtsnicht)."), "dead anchor on another page")
+refuses(page_src(body="See [x](#gibtsnicht)."), "dead anchor on the same page")
+refuses(page_src(body="See [x](/test-page#gibtsnicht)."), "dead anchor via own path")
+refuses(page_src(body="See [x](/media/../etc/passwd)."), "media link outside the allowlist")
+refuses(page_src(body="See [x](/media/nope.mp4)."), "media link to a missing file")
+refuses(page_src(body="See [x](/session/delete)."), "POST-only route is no link target")
+refuses(page_src(body="See [x](/auth/nope)."), "unknown route under /auth")
 with tempfile.TemporaryDirectory() as d:   # allowed phrasing passes
-    Path(d, "a.md").write_text(page_src(body="catknows is not an official Skool product. "
-                                             "Unofficial, too. 83 tools with "
-                                             "CATKNOWS_ALLOW_WRITE=1, 35 without."))
+    Path(d, "a.md").write_text(page_src(body=(
+        "## Setup\n\ncatknows is not an official Skool product. Skool has no official API. "
+        "It's not official. It isn't official. It isn’t an official app. "
+        "Unofficial, too. UNOFFICIAL. Keep a to-do list. 83 tools with "
+        "CATKNOWS_ALLOW_WRITE=1, 35 without. [up](#setup), [login](/auth/login?register=1), "
+        "[home](/), [image](/media/og-image.jpg), [privacy](/privacy), [dpa](/dpa), "
+        "[faq](/faq), [robots](/robots.txt), [connect](/connect).")))
     bp.build(Path(d))
-    ok(True, "allowed phrasing")
+    ok(True, "allowed phrasing and real link targets")
 
 # main() exits non-zero on a bad page
 with tempfile.TemporaryDirectory() as d:

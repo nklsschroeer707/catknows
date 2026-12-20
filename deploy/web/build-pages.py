@@ -24,6 +24,7 @@ must not reach the site quietly.
 
 from __future__ import annotations
 
+import ast
 import datetime as dt
 import html
 import importlib.util
@@ -77,8 +78,9 @@ RESERVED = LEGACY_PATHS | {
     "well-known",
 }
 
-# Paths that are not pages but are fine to link to.
-OTHER_TARGETS = {"robots.txt", "sitemap.xml", "llms.txt", "connect", "auth/login"}
+# Paths that are not pages but are fine to link to come from the server itself
+# (server_routes below reads its Route table), so they cannot drift.
+DASHBOARD = REPO / "catknows" / "dashboard.py"
 
 
 class ContentError(ValueError):
@@ -419,21 +421,36 @@ def _date(value, field_name: str, where: str) -> str:
     return d.isoformat()
 
 
+# "official" may only appear plainly negated, right in front of it: "not
+# official", "no official", "not an official", "isn't official" (or the word
+# "unofficial", which never matches \bofficial). Anything in between ("not
+# only an official partner") or any other form ("officially", "OFFICIAL",
+# "Official") is refused: a negation further away does not negate the claim.
+_OFFICIAL = re.compile(r"(?i)\bofficial\w*")
+_NEGATED = re.compile(r"(?i)\b(?:not|no|isn['’]t|is\s+not)\s+(?:an?\s+)?$")
+# Editor markers, whole words in any case. Prose writes "to-do", which these
+# never match; "todo list" is refused on purpose, a false alarm costs one word.
+_MARKER = re.compile(r"(?i)\b(?:todo|todos|fixme|xxx|tbd)\b")
+
+
 def _lint_claims(text: str, where: str) -> None:
-    """House rules for public text that a build can check."""
-    for m in re.finditer(r"(?i)\b(un)?official\b", text):
-        if m.group(1):
+    """House rules for public text that a build can check. Runs on the source,
+    HTML comments included: a TODO hidden in a comment is still a TODO."""
+    for m in _OFFICIAL.finditer(text):
+        before = text[max(0, m.start() - 24):m.start()]
+        if m.group(0) == "official" and _NEGATED.search(before):
             continue
-        before = text[max(0, m.start() - 24):m.start()].lower()
-        if not re.search(r"\b(not|no|isn't|is not|never)\b", before):
-            raise ContentError(f"{where}: says 'official' ({text[max(0, m.start() - 30):m.end() + 20]!r}). "
-                               "catknows is independent and unofficial; only 'not official' is allowed")
+        raise ContentError(f"{where}: says {m.group(0)!r} "
+                           f"({text[max(0, m.start() - 30):m.end() + 20]!r}). catknows is "
+                           "independent and unofficial; only 'not official', 'no official', "
+                           "'not an official', 'isn't official' or 'unofficial' are allowed")
     if re.search(r"\b83\s+(MCP\s+)?tools\b", text) and not (
             "35" in text and re.search(r"CATKNOWS_ALLOW_WRITE|write", text, re.I)):
         raise ContentError(f"{where}: mentions 83 tools without saying that 35 are on "
                            "without the write switch (CATKNOWS_ALLOW_WRITE)")
-    if "TODO" in text:
-        raise ContentError(f"{where}: contains TODO")
+    if m := _MARKER.search(text):
+        raise ContentError(f"{where}: contains the editor marker {m.group(0)!r} "
+                           "(write 'to-do' in prose)")
 
 
 def load(path: Path) -> Page:
@@ -736,9 +753,82 @@ def handwritten_heads() -> dict[Path, str]:
 
 # -- build -----------------------------------------------------------------------
 
+def server_routes(dashboard: Path = DASHBOARD) -> tuple[set[str], set[str]]:
+    """What catknows/dashboard.py really answers to on GET, read with ast (no
+    import): the fixed Route paths and MACHINE_FILES, and the LANDING_MEDIA
+    names under /media/. So a link to /auth/login is valid because the route
+    exists, not because a list here says so."""
+    tree = ast.parse(dashboard.read_text(encoding="utf-8"))
+    paths: set[str] = set()
+    media: set[str] = set()
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Call) and getattr(node.func, "id", "") == "Route"
+                and node.args and isinstance(node.args[0], ast.Constant)
+                and isinstance(node.args[0].value, str) and "{" not in node.args[0].value):
+            methods = next((k.value for k in node.keywords if k.arg == "methods"), None)
+            if methods is not None and "GET" not in ast.literal_eval(methods):
+                continue
+            paths.add(node.args[0].value)
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(
+                node.targets[0], ast.Name):
+            name = node.targets[0].id
+            if name == "MACHINE_FILES" and isinstance(node.value, ast.Dict):
+                paths |= {f"/{k.value}" for k in node.value.keys}
+            if name == "LANDING_MEDIA":
+                media |= {c.value for c in ast.walk(node.value)
+                          if isinstance(c, ast.Constant) and isinstance(c.value, str)}
+    return paths, media
+
+
 def known_targets(pages: list[Page]) -> set[str]:
-    return ({"/"} | {f"/{p}" for p in LEGACY_PATHS} | {f"/{p.slug}" for p in pages}
-            | {f"/{t}" for t in OTHER_TARGETS})
+    routes, _ = server_routes()
+    return ({"/"} | {f"/{p}" for p in LEGACY_PATHS} | {f"/{p.slug}" for p in pages} | routes)
+
+
+_ID = re.compile(r'\bid="([^"]+)"')
+
+
+def page_anchors(files: dict[Path, str], pages: list[Page]) -> dict[str, set[str]]:
+    """{path: ids on that page} for the generated pages (as built now) and
+    the hand-written and legal ones (as on disk)."""
+    out = {f"/{p.slug}": set(_ID.findall(files[p.out])) for p in pages}
+    for path, *_ in LEGACY:
+        f = HERE / f"{path or 'index'}.html"
+        out[f"/{path}"] = set(_ID.findall(f.read_text(encoding="utf-8"))) if f.exists() else set()
+    return out
+
+
+def check_links(pages: list[Page], files: dict[Path, str]) -> None:
+    """Every internal link goes to a page or route that exists, every #anchor
+    to an id on that page, every /media/ link to a file the server serves."""
+    targets = known_targets(pages)
+    _, media = server_routes()
+    anchors = page_anchors(files, pages)
+    for p in pages:
+        for href in p.body.links:
+            if href.startswith("#"):
+                if href[1:] not in anchors[f"/{p.slug}"]:
+                    raise ContentError(f"{p.source.name}: link to {href!r}, no such id on this page")
+                continue
+            if not href.startswith("/"):
+                continue
+            rest, _, frag = href.partition("#")
+            path = rest.split("?")[0]
+            if path.startswith("/media/"):
+                name = path.removeprefix("/media/")
+                if name not in media or not (HERE / name).is_file():
+                    raise ContentError(f"{p.source.name}: link to {href!r}, which the server "
+                                       "does not serve (LANDING_MEDIA in dashboard.py)")
+                continue
+            if path not in targets:
+                raise ContentError(f"{p.source.name}: link to {href!r}, which is no page on the site")
+            if frag:
+                if path not in anchors:
+                    raise ContentError(f"{p.source.name}: link to {href!r}, an anchor on a "
+                                       "page this build cannot see")
+                if frag not in anchors[path]:
+                    raise ContentError(f"{p.source.name}: link to {href!r}, no id "
+                                       f"{frag!r} on {path}")
 
 
 def build(content: Path = CONTENT) -> dict[Path, str]:
@@ -748,16 +838,7 @@ def build(content: Path = CONTENT) -> dict[Path, str]:
     files: dict[Path, str] = {}
     for p in pages:
         files[p.out] = render(p, by_slug)
-    targets = known_targets(pages)
-    for p in pages:
-        for href in p.body.links:
-            if not href.startswith("/"):
-                continue
-            path = href.split("#")[0].split("?")[0]
-            if path.startswith("/media/"):
-                continue
-            if path not in targets:
-                raise ContentError(f"{p.source.name}: link to {href!r}, which is no page on the site")
+    check_links(pages, files)
     files[HERE / "sitemap.xml"] = sitemap(pages)
     files[HERE / "llms.txt"] = llms_txt(pages)
     files.update(handwritten_heads())
