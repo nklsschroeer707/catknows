@@ -1138,7 +1138,7 @@ def list_my_communities(raw: bool = False) -> list[dict]:
 
 @mcp.tool()
 def update_catknows(confirm: bool = False) -> dict:
-    """Update the local catknows install from GitHub (pull + reinstall + self-check).
+    """Update the local catknows install (git checkout: pull + reinstall; pip install: upgrade from PyPI).
 
     confirm=false (default) only reports the current version and what's new —
     nothing is changed. Call again with confirm=true to install. Afterwards

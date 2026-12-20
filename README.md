@@ -3,7 +3,7 @@
 
 <img src="https://raw.githubusercontent.com/nklsschroeer707/catknows/main/docs/assets/Logo%20Square.png" alt="catknows" width="280">
 
-# `catknows.`
+# `catknows.` The Skool MCP server
 
 ### ▸ Your Skool data, in your AI ◂
 
@@ -297,9 +297,7 @@ by running the stdio server once locally, or set `CATKNOWS_COOKIE`.
 
 ## Keeping it updated
 
-**Installed with pip?** Run `pip install -U skool-mcp-server` in your venv.
-
-**Installed from source?** Three doors, one engine — pick whichever fits your setup:
+Three doors, one engine — pick whichever fits your setup:
 
 - **Any AI, no terminal:** tell your connected AI *"update catknows"* — the
   `update_catknows` MCP tool first shows what's new (nothing changes), and
@@ -307,7 +305,9 @@ by running the stdio server once locally, or set `CATKNOWS_COOKIE`.
 - **Claude Code:** `/catknows-update`.
 - **Terminal:** `python -m catknows.update`.
 
-All three refuse to touch local changes and only fast-forward. **Either way, afterwards
+Installed with pip, they upgrade from PyPI (same as `pip install -U
+skool-mcp-server` by hand). From source, they refuse to touch local changes and
+only fast-forward. **Either way, afterwards
 reconnect your AI client once** — a running MCP server keeps the old code
 loaded until it restarts.
 
