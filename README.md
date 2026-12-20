@@ -1,6 +1,7 @@
+<!-- mcp-name: io.github.nklsschroeer707/catknows -->
 <div align="center">
 
-<img src="docs/assets/Logo%20Square.png" alt="catknows" width="280">
+<img src="https://raw.githubusercontent.com/nklsschroeer707/catknows/main/docs/assets/Logo%20Square.png" alt="catknows" width="280">
 
 # `catknows.`
 
@@ -17,9 +18,9 @@ Skool has no API. catknows is the one.
 
 `#skool` &nbsp;·&nbsp; `#mcp` &nbsp;·&nbsp; `#open-source` &nbsp;·&nbsp; `#free-forever` &nbsp;·&nbsp; `#own-your-data`
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg?style=flat-square)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg?style=flat-square)](https://github.com/nklsschroeer707/catknows/blob/main/LICENSE)
 [![Price](https://img.shields.io/badge/price-%240%20forever-22c55e.svg?style=flat-square)](#why-its-free)
-[![Python](https://img.shields.io/badge/python-3.10+-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
+[![Python](https://img.shields.io/badge/python-3.10+-3776AB.svg?style=flat-square&logo=python&logoColor=white)](https://github.com/nklsschroeer707/catknows/blob/main/pyproject.toml)
 [![Playwright](https://img.shields.io/badge/playwright-driven-2EAD33.svg?style=flat-square&logo=playwright&logoColor=white)](https://playwright.dev)
 [![Platform](https://img.shields.io/badge/macOS%20·%20Linux%20·%20Windows-lightgrey.svg?style=flat-square)](#quick-start)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-ff69b4.svg?style=flat-square)](#contributing)
@@ -81,19 +82,19 @@ top of it. And because it's open source, where catknows goes next is decided by
 the people who use it, not a pricing page.
 
 - 🧠 **Talk to your own data in the AI you already use.** MCP server for Claude, ChatGPT, Notion, Cursor & co. — [plug it in](#plug-it-into-your-ai-mcp).
-- 🤖 **21 ready-made agent jobs.** [`workspaces/`](workspaces/START-HERE.md) — every job is a folder your AI can run: member lists, digests, fan rankings, classroom research, backups, one big report. Acting jobs (posting, DMs, issues) never fire without your explicit approval.
+- 🤖 **21 ready-made agent jobs.** [`workspaces/`](https://github.com/nklsschroeer707/catknows/blob/main/workspaces/START-HERE.md) — every job is a folder your AI can run: member lists, digests, fan rankings, classroom research, backups, one big report. Acting jobs (posting, DMs, issues) never fire without your explicit approval.
 - 🆓 **Free forever, open source (MIT).** No trial, no seat limits, no locked endpoints. See [Why it's free](#why-its-free).
 - 🔒 **Runs on your machine, with your login.** Your data never leaves your house — there's no "us" server in the loop.
 - ☁️ **Or skip the setup entirely.** [catknows.app](https://catknows.app) is the same bridge, hosted — no Python, no terminal. Free while it's small; the code here stays free forever either way.
 - 🛡️ **Secrets never leak into your AI.** Skool's payloads secretly carry credential-class fields — Zapier keys, Stripe payout ids, billing details. catknows scrubs every one of them out before any data reaches your AI or your disk. The same goes for what Skool shows only admins about each member (join answers, signup location, who approved them), and applicants' email addresses come out masked unless you ask for them.
 - 🗂️ **Or take the raw data anywhere** — clean Obsidian vault, raw JSON, a CSV, a spreadsheet, your own tooling.
-- 📖 **[Full API reference →](docs/API.md)** — every endpoint, header, and JSON field documented. Hand it to Claude/Codex and it builds a client in any language.
-- 📜 **[Changelog →](CHANGELOG.md)** — what shipped, in plain words.
+- 📖 **[Full API reference →](https://github.com/nklsschroeer707/catknows/blob/main/docs/API.md)** — every endpoint, header, and JSON field documented. Hand it to Claude/Codex and it builds a client in any language.
+- 📜 **[Changelog →](https://github.com/nklsschroeer707/catknows/blob/main/CHANGELOG.md)** — what shipped, in plain words.
 
 > ⚠️ **Unofficial & unstable.** This talks to Skool's undocumented endpoints by
 > driving your own logged-in browser session. It is not affiliated with Skool
 > and can break when they change their site. Use it on communities you have
-> access to, and respect [Skool's ToS](LEGAL.md).
+> access to, and respect [Skool's ToS](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md).
 
 ---
 
@@ -177,7 +178,7 @@ tree  = client.comments(posts[0]["post"]["id"], gid)
 ```
 
 Every method returns the **raw Skool JSON** (nothing hidden), and `normalize.*`
-flattens it into tidy records. See [`examples/quickstart.py`](examples/quickstart.py).
+flattens it into tidy records. See [`examples/quickstart.py`](https://github.com/nklsschroeer707/catknows/blob/main/examples/quickstart.py).
 
 ---
 
@@ -325,9 +326,9 @@ likes/upvoters · single-member profiles · community About, rules and level nam
 leaderboards · calendar · classroom · discovery · admin metrics (owner only) ·
 chat channels & messages · download links for uploaded files · your communities
 & roles · pending join requests (with the applicants' survey answers, emails
-masked). Full list and JSON shapes in **[docs/API.md](docs/API.md)**.
+masked). Full list and JSON shapes in **[docs/API.md](https://github.com/nklsschroeer707/catknows/blob/main/docs/API.md)**.
 
-**Market research from the discovery pages** ([docs/API.md §6](docs/API.md#6-discovery-the-global-leaderboard--scraping-any-community)):
+**Market research from the discovery pages** ([docs/API.md §6](https://github.com/nklsschroeer707/catknows/blob/main/docs/API.md#6-discovery-the-global-leaderboard--scraping-any-community)):
 the global **revenue leaderboard** (top 100 communities with real monthly
 recurring revenue), the top-1000 board, and — for *any* community without
 joining — its price, plan, size, active plugins, and owner. Plus any member's
@@ -335,7 +336,7 @@ public profile stats.
 
 The reference also documents Skool's **write** endpoints — creating posts (with
 GIFs, images, videos, polls, attachments, category labels, and email broadcast),
-commenting, and sending DMs — in [docs/API.md §5](docs/API.md#5-writing-to-skool-posts-polls-gifs-images-videos-dms).
+commenting, and sending DMs — in [docs/API.md §5](https://github.com/nklsschroeer707/catknows/blob/main/docs/API.md#5-writing-to-skool-posts-polls-gifs-images-videos-dms).
 The client implements the everyday ones: `create_post`, `create_comment` (one
 tool for both a comment and a reply) and `send_dm` — all three with optional
 file **attachments**: pass local paths and they are uploaded for you
@@ -403,14 +404,14 @@ your disk).
 5. **Write** — one Markdown note per member/post with frontmatter.
 
 Details, including why a browser instead of a raw HTTP client, are in
-[docs/API.md §0](docs/API.md#0-the-two-things-that-make-it-work).
+[docs/API.md §0](https://github.com/nklsschroeer707/catknows/blob/main/docs/API.md#0-the-two-things-that-make-it-work).
 
 ---
 
 ## Contributing
 
 PRs welcome — new endpoints, other output targets (Notion, CSV, a CRM),
-other languages ported from [docs/API.md](docs/API.md). The API reference is the
+other languages ported from [docs/API.md](https://github.com/nklsschroeer707/catknows/blob/main/docs/API.md). The API reference is the
 source of truth; keep it in sync with the code.
 
 ## Community
@@ -424,7 +425,7 @@ customer here — you're a co-builder.
 
 ## License
 
-MIT. See [LICENSE](LICENSE) and [LEGAL.md](LEGAL.md) for the ToS caveats.
+MIT. See [LICENSE](https://github.com/nklsschroeer707/catknows/blob/main/LICENSE) and [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md) for the ToS caveats.
 
 <div align="center">
 
