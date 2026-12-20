@@ -114,12 +114,22 @@ Body in Markdown. Start at `##`; the H1 comes from `h1`.
   `>` quotes, `---` rules, `[links](…)`, `![images](/media/…)`, `**bold**`,
   `*italic*`, `` `code` ``. Raw HTML is shown as text, never rendered.
   `<!-- comments -->` are dropped (notes for editors).
-- **Links** are absolute (`/skool-mcp`, `/faq#cost`, `https://…`) or anchors
-  (`#setup`). An internal link to a page that does not exist fails the build.
-- **House rules the build checks**: no "official" (only "not official" /
-  "unofficial"); "83 tools" only together with the 35 that are on without
-  `CATKNOWS_ALLOW_WRITE`; no `TODO`. It cannot check competitor names or made-up
-  numbers; that stays a review job.
+- **Links** are absolute (`/skool-mcp`, `/skool-mcp#setup`, `https://…`) or
+  anchors (`#setup`). The build fails on an internal link to a page that does
+  not exist, on an `#anchor` that is no `id` on the target page (generated
+  pages as built, the hand-written and legal ones as on disk), and on a
+  `/media/…` link the server does not serve (`LANDING_MEDIA`). Links to server
+  routes (`/auth/login?register=1`, `/connect`, `/robots.txt`) are valid
+  because `build-pages.py` reads the GET routes out of `catknows/dashboard.py`,
+  not from a list of its own.
+- **House rules the build checks** (on the source, comments included):
+  "official" only plainly negated right in front of it ("not official", "no
+  official", "not an official", "isn't official") or as "unofficial";
+  "officially", "Official", "OFFICIAL" and "not only an official …" fail.
+  "83 tools" only together with the 35 that are on without
+  `CATKNOWS_ALLOW_WRITE`. No editor markers `TODO`, `FIXME`, `XXX`, `TBD` as
+  whole words in any case, so prose writes "to-do". It cannot check
+  competitor names or made-up numbers; that stays a review job.
 
 Every generated page carries: title, description, canonical
 `https://catknows.app/<slug>`, Open Graph and Twitter card (`og-image.jpg`),
