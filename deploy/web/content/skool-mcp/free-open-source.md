@@ -25,7 +25,7 @@ Some paid Skool tools charge a monthly fee to hand back data that was yours alre
 
 Yes, and here's what "free" means in this case:
 
-- MIT License. Use it, change it, fork it, ship it in your own product. <!-- Quelle: LICENSE (MIT License, „Copyright (c) 2026 catknows contributors“), /home/nkls/catknows-seo + origin/main e7c761c -->
+- MIT License. Use it, change it, fork it, ship it in your own product. <!-- Quelle: LICENSE (MIT License, „Copyright (c) 2026 catknows contributors“), origin/main e7c761c -->
 - No trial, no seat limit, no locked endpoints. The free version can write a vault to your disk. Hosted can't. <!-- Quelle: README.md „Why it's free“ + „What about the hosted service?“; mcp_server.py pull_to_vault nur ohne sessions.enabled() -->
 - On PyPI as `skool-mcp-server` and `catknows`, version 0.2.1. <!-- Quelle: plan-skool-mcp-nummer-1-2026-12-20.md, Key Takeaways (PyPI live 20.12.2026, 0.2.1); pyproject.toml version 0.2.1 -->
 - Listed in the MCP Registry at registry.modelcontextprotocol.io as `io.github.nklsschroeer707/catknows`. <!-- Quelle: plan-skool-mcp-nummer-1-2026-12-20.md, Key Takeaways; README.md Zeile 1 mcp-name -->
