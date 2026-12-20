@@ -21,17 +21,29 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DEPLOY = HERE.parent
+sys.path.insert(0, str(HERE))
+import site_meta  # noqa: E402  (canonical, Open Graph, JSON-LD: shared with build-pages.py)
 
-# (source, output, page title, subtitle)
+# (source, output, page title, subtitle, meta description)
+# The description is search-result text only, never shown on the page; keep it
+# under 155 characters and different on every page.
 PAGES = [
-    ("FAQ.md", "faq.html", "Frequently Asked Questions", "what to ask, what it costs, what it can’t do"),
-    ("PRIVACY.md", "privacy.html", "Privacy Policy", "catknows hosted MCP server"),
-    ("DPA.md", "dpa.html", "Data Processing Agreement", "GDPR art. 28 · catknows hosted"),
+    ("FAQ.md", "faq.html", "Frequently Asked Questions", "what to ask, what it costs, what it can’t do",
+     "catknows FAQ: what to ask your AI about your Skool community, what it can’t do, "
+     "what hosted costs, where your password goes and what is stored."),
+    ("PRIVACY.md", "privacy.html", "Privacy Policy", "catknows hosted MCP server",
+     "Privacy policy of the hosted catknows MCP server: what is stored, for how long, "
+     "where it runs in Germany, and your rights under the GDPR."),
+    ("DPA.md", "dpa.html", "Data Processing Agreement", "GDPR art. 28 · catknows hosted",
+     "Data processing agreement (GDPR art. 28) for the hosted catknows MCP server: "
+     "subject, duration, security measures and sub-processors."),
     # Lives in the repo root, not deploy/ — it's about the tool, not the service,
     # but users following a link from the privacy policy still need to land on it.
     # Literal characters, not entities: the subtitle is escaped on the way out,
     # so an "&mdash;" here reaches the page as visible text.
-    ("../LEGAL.md", "legal.html", "Legal & Responsible Use", "catknows — the tool"),
+    ("../LEGAL.md", "legal.html", "Legal & Responsible Use", "catknows — the tool",
+     "Legal and responsible-use notes for catknows, the independent and unofficial "
+     "open-source Skool MCP tool: what it does, what it never does."),
 ]
 
 STYLE = """
@@ -140,7 +152,7 @@ def _inline(text: str) -> str:
         label, href = m.group(1), m.group(2)
         # Cross-document links point at the sibling page, not the .md file.
         target = href.split("#")[0].rsplit("/", 1)[-1]
-        for src, out, title, _ in PAGES:
+        for src, out, title, *_ in PAGES:
             if target and target == src.rsplit("/", 1)[-1]:
                 # Extensionless: the server publishes /legal, not /legal.html,
                 # so writing the filename here was a 404 on every page.
@@ -298,13 +310,27 @@ def convert(md: str) -> str:
     return "\n".join(x for x in out if x)
 
 
-def page(title: str, subtitle: str, body: str, out: str) -> str:
+def head_meta(title: str, description: str, out: str) -> str:
+    """Description, canonical, Open Graph and JSON-LD for one legal page."""
+    url = site_meta.url_for(out[:-5])
+    crumbs = [("catknows", site_meta.url_for("")), (title, url)]
+    nodes = [site_meta.ORG, site_meta.PERSON, site_meta.WEBSITE,
+             site_meta.webpage(url, title, description),
+             site_meta.breadcrumb(url, crumbs)]
+    return "\n".join([
+        f'<meta name="description" content="{html.escape(description)}">',
+        site_meta.head_tags(url=url, title=f"catknows. {title}", description=description),
+        site_meta.jsonld(nodes),
+    ])
+
+
+def page(title: str, subtitle: str, body: str, out: str, description: str = "") -> str:
     """One page. The mark and the pill both go home — a reader who lands
     here from a search result needs a way back that is visible without
     scrolling to the bottom."""
     nav = "".join(
         f'<a href="/{o[:-5]}">{html.escape(t)}</a>'
-        for _, o, t, _ in PAGES
+        for _, o, t, *_ in PAGES
         if o != out
     )
     return f"""<!DOCTYPE html>
@@ -313,6 +339,7 @@ def page(title: str, subtitle: str, body: str, out: str) -> str:
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>catknows. {html.escape(title)}</title>
+{head_meta(title, description, out)}
 <style>{STYLE}</style>
 </head>
 <body>
@@ -339,15 +366,16 @@ def page(title: str, subtitle: str, body: str, out: str) -> str:
 
 
 def main() -> int:
-    for src, out, title, subtitle in PAGES:
+    for src, out, title, subtitle, description in PAGES:
+        assert len(description) <= 155, f"{out}: description is {len(description)} > 155 characters"
         md = (DEPLOY / src).read_text(encoding="utf-8")
         (HERE / out).write_text(
-            page(title, subtitle, convert(md), out), encoding="utf-8"
+            page(title, subtitle, convert(md), out, description), encoding="utf-8"
         )
         print(f"{src} -> deploy/web/{out}")
 
     # Operator TODOs must not reach a published page; they're notes to Niklas.
-    for _, out, _, _ in PAGES:
+    for _, out, *_ in PAGES:
         text = (HERE / out).read_text(encoding="utf-8")
         assert "TODO" not in text, f"{out} still carries a TODO — check the comment stripper"
     print("no TODOs leaked into the HTML")
@@ -356,19 +384,19 @@ def main() -> int:
     # keeps the extension is a 404 for every visitor. This shipped once.
     dead = re.findall(r'href="(?!https?:|mailto:|#)([^"]*\.html[^"]*)"',
                       "".join((HERE / out).read_text(encoding="utf-8")
-                              for _, out, _, _ in PAGES))
+                              for _, out, *_ in PAGES))
     assert not dead, f"internal links still carry .html: {sorted(set(dead))}"
 
     # A double-escaped entity renders as its own source text ("&mdash;" on the
     # page). Shipped once, in the one subtitle that was written as an entity.
     # A bare "&amp;" is correct — that's a literal & in prose.
-    for _, out, _, _ in PAGES:
+    for _, out, *_ in PAGES:
         text = (HERE / out).read_text(encoding="utf-8")
         bad = re.findall(r"&amp;(?=[a-zA-Z]+;|#\d+;)", text)
         assert not bad, f"{out} double-escapes an entity — it will render as text"
 
     # And a reader who lands here from a search result needs a way home.
-    for _, out, _, _ in PAGES:
+    for _, out, *_ in PAGES:
         text = (HERE / out).read_text(encoding="utf-8")
         assert 'href="/"' in text, f"{out} has no link back to the landing page"
     print("internal links extensionless, every page links home")
