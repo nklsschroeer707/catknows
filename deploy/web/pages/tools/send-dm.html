@@ -110,7 +110,7 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <body>
 <div class="container">
   <div class="topbar">
-    <a class="mark" href="/" aria-label="catknows &mdash; home">
+    <a class="mark" href="/" aria-label="catknows home">
       <svg viewBox="0 0 500 200" aria-hidden="true">
         <path class="whisker" d="M18 62 C 80 58, 148 70, 205 92"/>
         <path class="whisker" d="M10 96 C 76 94, 146 98, 205 104"/>
@@ -141,7 +141,7 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <h2 id="what-comes-back">What comes back</h2>
 <p>The first call is only a preview. For an invented chat it could look like this:</p>
 <div class="tablewrap"><table><thead><tr><th>Field</th><th>Preview</th></tr></thead><tbody><tr><td>status</td><td>draft, nothing was sent</td></tr><tr><td>chat</td><td>Example Ella Sample</td></tr><tr><td>text</td><td>Hey Ella :) here's the replay from Thursday, sorry it took a while!</td></tr><tr><td>attachments</td><td>replay-notes.pdf, 240 KB</td></tr></tbody></table></div>
-<p>After your yes, the same call runs with <code>confirm=true</code> and the answer says <code>sent</code>.</p>
+<p>The table is simplified for reading: the real preview is called <code>would_send</code> and names the chat by its <code>channel_id</code>, with more fields. After your yes, the same call runs with <code>confirm=true</code> and the answer says <code>sent</code>.</p>
 <h2 id="parameters">Parameters</h2>
 <div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>channel_id</code></td><td>text</td><td>required</td><td>The chat to write into. The id comes from list_chat_channels.</td></tr><tr><td><code>content</code></td><td>text</td><td>required</td><td>The message text, exactly as it should arrive.</td></tr><tr><td><code>attachments</code></td><td>text</td><td>empty</td><td>Paths of files on the computer catknows runs on (images, PDFs, GIFs), separated by commas. Uploaded only after your yes.</td></tr><tr><td><code>confirm</code></td><td>true / false</td><td><code>false</code></td><td>false returns a preview and sends nothing. true sends it, once you approved the text.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
@@ -154,9 +154,9 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
   <section class="card" aria-labelledby="questions">
 <h2 id="questions">Questions</h2>
 <h3 id="can-i-send-a-dm-to-all-my-members-at-once">Can I send a DM to all my members at once?</h3>
-<p>No. catknows has no bulk send, and I won't build one. Write to people one by one, like a person would.</p>
+<p>No. catknows has no bulk send, and I won't build one. Write to people one at a time.</p>
 <h3 id="does-the-message-come-from-me-or-from-a-bot">Does the message come from me or from a bot?</h3>
-<p>From you. It's sent with your account, exactly like typing it in Skool's chat.</p>
+<p>From your account, through the same call Skool's chat window uses. Nothing is sent before you said yes to the exact text.</p>
 <h3 id="can-i-attach-a-file">Can I attach a file?</h3>
 <p>Yes, any file on the computer catknows runs on. The preview lists name, type and size, and nothing uploads before your yes.</p>
   </section>

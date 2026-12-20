@@ -14,7 +14,7 @@ related: list_members, start_dm, get_member_course_progress
 ## why
 `search_members` answers the small question "who is that?" without loading the whole member list. You type an @ in a Skool comment, a little box pops up with names. That box is exactly what this tool asks.
 
-A typical case: somebody writes "Sarah from the Tuesday call said..." and I have no idea which of the four Sarahs in the community that is. Or I want to send a DM, check course progress, look at someone's points. All of those need the person's handle or id first, and scrolling 2,000 members for it is silly.
+A typical case: somebody writes "Sarah from the Tuesday call said...", and say your community has four Sarahs. Which one is it? Or you want to send a DM, check course progress, look at someone's points. All of those need the person's handle or id first, and scrolling 2,000 members for it is silly.
 
 So your AI calls `search_members` with the name, gets up to seven hits with handle, id, points and level, and picks the right one with you. It's the usual first step before anything that's about one person.
 

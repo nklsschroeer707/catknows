@@ -115,7 +115,7 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 
 # The landing page's mark, copied verbatim from index.html minus the animation
 # hooks (--len/--delay drive the draw, which these pages don't run).
-MARK = """<a class="mark" href="/" aria-label="catknows &mdash; home">
+MARK = """<a class="mark" href="/" aria-label="catknows home">
       <svg viewBox="0 0 500 200" aria-hidden="true">
         <path class="whisker" d="M18 62 C 80 58, 148 70, 205 92"/>
         <path class="whisker" d="M10 96 C 76 94, 146 98, 205 104"/>

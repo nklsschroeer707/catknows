@@ -117,8 +117,10 @@ for n in notes:
     ok(sorted(params) == with_write[n], f"{n}: parameters {params}, server has {with_write[n]}")
     terms = "Skool&#x27;s terms may forbid automated access" in page or \
         "Skool's terms may forbid automated access" in page
-    ok(terms == (n in writers), f"{n}: Skool terms line {'missing' if n in writers else 'on a read tool'}")
-    if n in writers:
+    # Write tools, plus the one bulk reader (pull_to_vault: hundreds of calls).
+    risky = n in writers or n == "pull_to_vault"
+    ok(terms == risky, f"{n}: Skool terms line {'missing' if risky else 'on a read tool'}")
+    if risky:
         ok(bt.LEGAL_URL in page, f"{n}: no LEGAL.md link")
     body = html.unescape(re.sub(r"<[^>]+>", "", page.split("<article", 1)[1]))
     ok("—" not in body and "–" not in body, f"{n}: page contains a dash")
@@ -179,6 +181,35 @@ refuses("a note for a tool that doesn't exist", note_edit=lambda nd: shutil.copy
     nd / "read_dms.md", nd / "no_such_tool.md"))
 refuses("a new tool in no group", server_edit=lambda src: src + (
     "\n\n@mcp.tool()\ndef brand_new_tool() -> dict:\n    \"\"\"New.\"\"\"\n    return {}\n"))
+
+# -- numbers in the notes are bound to the code -------------------------------------
+from types import SimpleNamespace  # noqa: E402
+real_notes = bt.read_notes()
+bt.check_code_facts(real_notes)
+ok(True, "the notes' numbers match the code")
+with tempfile.TemporaryDirectory() as d:
+    for wrong in ("Never more than 5 hits.", "Title at most 40 characters.",
+                  "One call gives at most 500 members.", "catknows waits 0.3 seconds between"):
+        f = Path(d, "x.md")
+        f.write_text(wrong)
+        try:
+            bt.check_code_facts({**real_notes, "x": SimpleNamespace(source=f)})
+        except bt.ToolError:
+            ok(True, f"refuses {wrong!r}")
+        else:
+            ok(False, f"accepted a number the code does not have: {wrong!r}")
+    tree = Path(d, "repo")   # the code changes, the note does not: the build must notice
+    (tree / "catknows").mkdir(parents=True)
+    for name in ("client.py", "mcp_server.py"):
+        (tree / "catknows" / name).write_text((ROOT / "catknows" / name).read_text())
+    cp = tree / "catknows" / "client.py"
+    cp.write_text(cp.read_text().replace("SEARCH_USERS_LIMIT = 7", "SEARCH_USERS_LIMIT = 5"))
+    try:
+        bt.check_code_facts(real_notes, repo=tree)
+    except bt.ToolError:
+        ok(True, "SEARCH_USERS_LIMIT 7 -> 5 breaks the build")
+    else:
+        ok(False, "SEARCH_USERS_LIMIT changed and the notes still say 7")
 
 # -- what is on disk is what the build makes ---------------------------------------
 stale = [str(p) for p, t in files.items() if not p.exists() or p.read_text(encoding="utf-8") != t]

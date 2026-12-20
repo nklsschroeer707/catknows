@@ -34,7 +34,7 @@ The first call is only a preview. For an invented chat it could look like this:
 | text | Hey Ella :) here's the replay from Thursday, sorry it took a while! |
 | attachments | replay-notes.pdf, 240 KB |
 
-After your yes, the same call runs with `confirm=true` and the answer says `sent`.
+The table is simplified for reading: the real preview is called `would_send` and names the chat by its `channel_id`, with more fields. After your yes, the same call runs with `confirm=true` and the answer says `sent`.
 
 ## limits
 - Needs the write switch (`CATKNOWS_ALLOW_WRITE=1`).
@@ -45,8 +45,8 @@ After your yes, the same call runs with `confirm=true` and the answer says `sent
 
 ## faq
 Q: Can I send a DM to all my members at once?
-A: No. catknows has no bulk send, and I won't build one. Write to people one by one, like a person would.
+A: No. catknows has no bulk send, and I won't build one. Write to people one at a time.
 Q: Does the message come from me or from a bot?
-A: From you. It's sent with your account, exactly like typing it in Skool's chat.
+A: From your account, through the same call Skool's chat window uses. Nothing is sent before you said yes to the exact text.
 Q: Can I attach a file?
 A: Yes, any file on the computer catknows runs on. The preview lists name, type and size, and nothing uploads before your yes.

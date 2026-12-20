@@ -72,7 +72,7 @@ You check it, especially the poll options. After your yes, the same call runs wi
 - Needs the write switch (`CATKNOWS_ALLOW_WRITE=1`).
 - Draft first, always. The first call posts nothing.
 - `notify_members` e-mails everyone in the community. Your AI should only set it when you said so in plain words.
-- Never on a schedule or in a loop. Skool removes API-written posts now and then, and a repeating pattern is what got flagged in the one measured case. If you want to post as a routine, run catknows on your own computer.
+- Never on a schedule or in a loop. Skool removes API-written posts now and then, and a repeating pattern is what got flagged in the one measured case. That goes for a self-hosted install too. Every post starts with you: you ask for it, your AI drafts it, you read it and say yes.
 - On the hosted server, posting is paused right now: you get the finished text to paste into Skool's editor yourself. A poll, file or video can't be pasted, so those you create in Skool directly.
 - Attachments are files on the machine catknows runs on. On the hosted server your AI can't attach a file from your laptop, add media in Skool's editor instead.
 

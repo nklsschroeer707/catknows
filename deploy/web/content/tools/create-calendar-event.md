@@ -53,7 +53,7 @@ The draft for an invented weekly call:
 | reminder | e-mail one day before |
 | status | draft, nothing created |
 
-After your yes, the same call runs with `confirm=true` and the event is in the calendar.
+The table is simplified for reading: the real draft hands back the request catknows would send to Skool as `event`, with more fields. After your yes, the same call runs with `confirm=true` and the event is in the calendar.
 
 ## Parameters
 

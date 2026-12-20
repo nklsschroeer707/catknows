@@ -2,7 +2,7 @@
 title: "Skool admin metrics in Claude: get_admin_metrics"
 description: "get_admin_metrics reads the numbers behind your Skool admin dashboard: total and active members over 30 days, plus a year of daily activity."
 h1: get_admin_metrics, total vs. active members over time
-related: get_growth, get_leaderboard, list_members, get_discovery_rank
+related: get_growth, get_leaderboard, list_members
 ---
 
 ## params
@@ -36,7 +36,7 @@ A made-up community, as your AI might summarise the answer:
 The real answer has the series as points (value and time) that your AI reads and condenses like this.
 
 ## limits
-- Only for communities you own or admin.
+- Only for communities you own.
 - The range is fixed at 30 days. Skool refuses 7d, 60d, 90d, 1y and the rest, so don't bother asking for those. The year-long daily activity comes along anyway.
 - The answer is passed through as Skool sends it (with secrets removed), not reshaped. Your AI does the reading.
 - Visitors, sign-ups and conversion are not in here. Those live in `get_growth`.
@@ -47,4 +47,4 @@ A: The member series covers 30 days, that's all Skool accepts. The daily activit
 Q: What's the difference to get_growth?
 A: This one is about members and activity. `get_growth` is about new people: visitors to your about page, sign-ups, conversion and new MRR.
 Q: Does it work for a community I'm only a member of?
-A: No. Skool only hands these numbers to owners and admins.
+A: No. Skool only hands these numbers to the owner.

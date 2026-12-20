@@ -110,7 +110,7 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <body>
 <div class="container">
   <div class="topbar">
-    <a class="mark" href="/" aria-label="catknows &mdash; home">
+    <a class="mark" href="/" aria-label="catknows home">
       <svg viewBox="0 0 500 200" aria-hidden="true">
         <path class="whisker" d="M18 62 C 80 58, 148 70, 205 92"/>
         <path class="whisker" d="M10 96 C 76 94, 146 98, 205 104"/>
@@ -141,7 +141,7 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <h2 id="what-comes-back">What comes back</h2>
 <p>The draft for an invented member:</p>
 <div class="tablewrap"><table><thead><tr><th>Field</th><th>Draft</th></tr></thead><tbody><tr><td>status</td><td>draft, nothing was sent</td></tr><tr><td>community</td><td>my-community</td></tr><tr><td>to</td><td>Example Jonas Sample (user id from the member list)</td></tr><tr><td>text</td><td>Hey Jonas, saw your intro about the bakery, love it :) the pricing module is in the classroom, want me to point you to the right lesson?</td></tr></tbody></table></div>
-<p>After your yes, the real call comes back with the new chat's id and <code>new_conversation: true</code>.</p>
+<p>The table is simplified for reading: the real draft is called <code>would_send</code>, names the person by <code>user_id</code> and has more fields. After your yes, the real call comes back with the new chat's id and <code>new_conversation: true</code>.</p>
 <h2 id="parameters">Parameters</h2>
 <div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>community_slug</code></td><td>text</td><td>required</td><td>A community you and the member are both in, from its skool.com address.</td></tr><tr><td><code>user_id</code></td><td>text</td><td>required</td><td>The member's id from list_members or search_members.</td></tr><tr><td><code>content</code></td><td>text</td><td>required</td><td>The first message. Required, an empty one is refused.</td></tr><tr><td><code>confirm</code></td><td>true / false</td><td><code>false</code></td><td>false sends nothing and opens nothing. true opens the chat and sends, after you approved.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>

@@ -66,8 +66,7 @@ With a search, `rank` is the place in that search and `total_ranked` says how ma
 
 ## Related tools
 
-- [`get_discovery_rank`](/tools/get-discovery-rank): Get your community's discovery standing (owner only): overall rank + category rank.
-- [`get_revenue_leaderboard`](/tools/get-revenue-leaderboard): Skool's top-earning communities, the "games" leaderboard in the Skoolers community.
 - [`get_leaderboard`](/tools/get-leaderboard): A community's leaderboard: who has the most points.
+- [`get_growth`](/tools/get-growth): Growth of a community you own, as on its admin dashboard.
 
 All tools, grouped: [the catknows tool list](/tools).

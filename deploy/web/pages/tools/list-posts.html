@@ -110,7 +110,7 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <body>
 <div class="container">
   <div class="topbar">
-    <a class="mark" href="/" aria-label="catknows &mdash; home">
+    <a class="mark" href="/" aria-label="catknows home">
       <svg viewBox="0 0 500 200" aria-hidden="true">
         <path class="whisker" d="M18 62 C 80 58, 148 70, 205 92"/>
         <path class="whisker" d="M10 96 C 76 94, 146 98, 205 104"/>
@@ -133,7 +133,7 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
   </div>
   <article class="card">
 <p><code>list_posts</code> is how your AI reads the feed of a Skool community: titles, authors, likes, comment counts, the text itself, the category, and whether there are new comments you haven't seen.</p>
-<p>A morning in a community usually starts with "what happened while I slept?". Scrolling the feed answers that, slowly. Asking "what's new since yesterday, and which posts have unanswered questions?" answers it in one go. My favourite part is the <code>unread_only</code> filter: it only returns posts you haven't opened, so your AI doesn't summarise stuff you already read.</p>
+<p>A morning in a community usually starts with "what happened while I slept?". Scrolling the feed answers that, slowly. Asking "what's new since yesterday, and which posts have unanswered questions?" answers it in one go. The handy part is the <code>unread_only</code> filter: it only returns posts you haven't opened, so your AI doesn't summarise stuff you already read.</p>
 <p>The <code>author</code> filter is great for a different job. "Show me everything Example Jana ever posted" gives a complete list of the posts she created, not posts that just mention her. Handy before a call with a member, or when you want to feature someone's best work.</p>
 <div class="tablewrap"><table><thead><tr><th>At a glance</th><th></th></tr></thead><tbody><tr><td>Tool name</td><td><code>list_posts</code></td></tr><tr><td>Reads or writes</td><td>reads, changes nothing on Skool</td></tr><tr><td>Needs the write switch</td><td>no, on by default</td></tr><tr><td>Runs on</td><td>self-hosted and hosted</td></tr><tr><td>Gives back</td><td>a list of records (JSON)</td></tr></tbody></table></div>
 <h2 id="what-to-ask-your-ai">What to ask your AI</h2>

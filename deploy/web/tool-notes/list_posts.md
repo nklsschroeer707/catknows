@@ -18,7 +18,7 @@ related: get_post_comments, create_post, pull_to_vault, list_members
 ## why
 `list_posts` is how your AI reads the feed of a Skool community: titles, authors, likes, comment counts, the text itself, the category, and whether there are new comments you haven't seen.
 
-A morning in a community usually starts with "what happened while I slept?". Scrolling the feed answers that, slowly. Asking "what's new since yesterday, and which posts have unanswered questions?" answers it in one go. My favourite part is the `unread_only` filter: it only returns posts you haven't opened, so your AI doesn't summarise stuff you already read.
+A morning in a community usually starts with "what happened while I slept?". Scrolling the feed answers that, slowly. Asking "what's new since yesterday, and which posts have unanswered questions?" answers it in one go. The handy part is the `unread_only` filter: it only returns posts you haven't opened, so your AI doesn't summarise stuff you already read.
 
 The `author` filter is great for a different job. "Show me everything Example Jana ever posted" gives a complete list of the posts she created, not posts that just mention her. Handy before a call with a member, or when you want to feature someone's best work.
 

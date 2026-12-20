@@ -17,7 +17,7 @@ faq:
 
 `read_dms` loads the messages of one Skool chat: who wrote what, when, plus file names and links of anything attached. Newest last, so it reads like the conversation itself.
 
-Why you'd want your AI to read a DM instead of you: long chats with members you coach, where you forgot what you promised three weeks ago. "What did I tell Example Ella about the replay, and did I send it?" is a question I can't answer by scrolling at 11 pm. Your AI can, and it quotes the message.
+Why you'd want your AI to read a DM instead of you: long chats with members you coach, where you forgot what you promised three weeks ago. "What did I tell Example Ella about the replay, and did I send it?" is a question that is hard to answer by scrolling late at night. Your AI can, and it quotes the message.
 
 It's also the step before writing back. If you want help with a reply, the AI should know the conversation first. Read, then draft, then you decide.
 

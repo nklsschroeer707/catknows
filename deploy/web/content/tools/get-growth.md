@@ -70,7 +70,6 @@ Your AI might add: "Most new members came directly, so your own links work bette
 ## Related tools
 
 - [`get_admin_metrics`](/tools/get-admin-metrics): Get admin metrics for a community you own (growth, engagement).
-- [`get_discovery_rank`](/tools/get-discovery-rank): Get your community's discovery standing (owner only): overall rank + category rank.
 - [`get_member_invoices`](/tools/get-member-invoices): One member's invoices and payment attempts in your community (admin only).
 - [`list_members`](/tools/list-members): List members of a Skool community: name, role, points, level, last-active, and more.
 

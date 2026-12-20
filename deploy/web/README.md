@@ -183,6 +183,12 @@ dash (— or –) in a note. Tools without a note get no page at all, not a
 docstring is the thin page search engines punish. More pages = more notes,
 one batch at a time.
 
+Numbers a note states that the code decides (7 search hits, 30/300 calendar
+characters, 200 rows, the 0.8 s pause in a pull, …) are listed in `CODE_FACTS`
+in `build-tools.py`; the build fails when a note and the code disagree. Notes
+kept back from publishing (too thin for now) sit in `tool-notes/held/`, which
+the build does not read.
+
 `test_tool_pages.py` compares /tools and every parameter table with what the
 running server registers, and checks the quality bar and the refusals.
 

@@ -110,7 +110,7 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <body>
 <div class="container">
   <div class="topbar">
-    <a class="mark" href="/" aria-label="catknows &mdash; home">
+    <a class="mark" href="/" aria-label="catknows home">
       <svg viewBox="0 0 500 200" aria-hidden="true">
         <path class="whisker" d="M18 62 C 80 58, 148 70, 205 92"/>
         <path class="whisker" d="M10 96 C 76 94, 146 98, 205 104"/>
@@ -145,9 +145,9 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <h2 id="parameters">Parameters</h2>
 <div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>What it means</th></tr></thead><tbody><tr><td><code>community_slug</code></td><td>text</td><td>required</td><td>Your community, the part after skool.com/.</td></tr><tr><td><code>range</code></td><td>text</td><td><code>30d</code></td><td>The time window. Skool only accepts 30d, every other value is refused.</td></tr></tbody></table></div>
 <h2 id="limits-and-gotchas">Limits and gotchas</h2>
-<ul><li>Only for communities you own or admin.</li><li>The range is fixed at 30 days. Skool refuses 7d, 60d, 90d, 1y and the rest, so don't bother asking for those. The year-long daily activity comes along anyway.</li><li>The answer is passed through as Skool sends it (with secrets removed), not reshaped. Your AI does the reading.</li><li>Visitors, sign-ups and conversion are not in here. Those live in <code>get_growth</code>.</li></ul>
+<ul><li>Only for communities you own.</li><li>The range is fixed at 30 days. Skool refuses 7d, 60d, 90d, 1y and the rest, so don't bother asking for those. The year-long daily activity comes along anyway.</li><li>The answer is passed through as Skool sends it (with secrets removed), not reshaped. Your AI does the reading.</li><li>Visitors, sign-ups and conversion are not in here. Those live in <code>get_growth</code>.</li></ul>
 <h2 id="related-tools">Related tools</h2>
-<ul><li><a href="/tools/get-growth"><code>get_growth</code></a>: Growth of a community you own, as on its admin dashboard.</li><li><a href="/tools/get-leaderboard"><code>get_leaderboard</code></a>: A community's leaderboard: who has the most points.</li><li><a href="/tools/list-members"><code>list_members</code></a>: List members of a Skool community: name, role, points, level, last-active, and more.</li><li><a href="/tools/get-discovery-rank"><code>get_discovery_rank</code></a>: Get your community's discovery standing (owner only): overall rank + category rank.</li></ul>
+<ul><li><a href="/tools/get-growth"><code>get_growth</code></a>: Growth of a community you own, as on its admin dashboard.</li><li><a href="/tools/get-leaderboard"><code>get_leaderboard</code></a>: A community's leaderboard: who has the most points.</li><li><a href="/tools/list-members"><code>list_members</code></a>: List members of a Skool community: name, role, points, level, last-active, and more.</li></ul>
 <p>All tools, grouped: <a href="/tools">the catknows tool list</a>.</p>
   </article>
   <section class="card" aria-labelledby="questions">
@@ -157,7 +157,7 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <h3 id="what-s-the-difference-to-get-growth">What's the difference to get_growth?</h3>
 <p>This one is about members and activity. <code>get_growth</code> is about new people: visitors to your about page, sign-ups, conversion and new MRR.</p>
 <h3 id="does-it-work-for-a-community-i-m-only-a-member-of">Does it work for a community I'm only a member of?</h3>
-<p>No. Skool only hands these numbers to owners and admins.</p>
+<p>No. Skool only hands these numbers to the owner.</p>
   </section>
   <div class="more">
     <a class="back" href="/">&larr; catknows.app</a>

@@ -41,6 +41,7 @@ Inside: `my-community/members/` and `my-community/posts/`, one note each, plus `
 - If Skool answers 401, 403 or 429, asks its security question, or repeats a 202, the pull stops at once and asks nothing more. The notes already written stay. Don't restart it right away, give it time.
 - As a regular member you only get the members Skool shows you, which is the first page. The answer then says `members_capped_by_role`, so nobody mistakes the vault for the full roster.
 - What you pull is personal data of real people. Keep the folder private.
+- A big community means many calls to Skool: one for every post with comments. catknows waits 0.8 seconds between comment threads, because faster pulls got blocked, so a few hundred posts take minutes. Take it slowly, pull now and then, not every hour. Skool's terms may forbid automated access, and using catknows could put your account at risk. Read [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md) before a big pull.
 
 ## faq
 Q: Can I use this on the hosted version of catknows?

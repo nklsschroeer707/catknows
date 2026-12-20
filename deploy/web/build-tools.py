@@ -346,6 +346,8 @@ def page_markdown(tool: Tool, note: Note, by_name: dict[str, Tool], updated: str
         if r not in by_name:
             raise ToolError(f"{where}: related tool {r!r} does not exist")
     access = ("writes to Skool" if tool.write else "reads, changes nothing on Skool")
+    if tool.name == "pull_to_vault":   # reads Skool, but writes on your disk
+        access = "reads, changes nothing on Skool; writes files on your computer"
     switch = (f"only with `{WRITE_SWITCH}=1`" if tool.write else "no, on by default")
     where_runs = {"local": "your own computer only (not on the hosted server)",
                   "hosted": "the hosted server only", "": "self-hosted and hosted"}[tool.only]
@@ -427,8 +429,9 @@ def overview_markdown(tools: list[Tool], notes: dict[str, Note], updated: str) -
         "",
         f"catknows gives your AI {c['all']} tools for Skool. {c['read']} of them read and "
         f"are on from the start, they change nothing on Skool. The other {c['write']} write (post, send a DM, change a course) "
-        f"and they only exist after you set `{WRITE_SWITCH}=1` in your MCP config. Until then "
-        "your AI can't even see them.",
+        f"and they only exist once `{WRITE_SWITCH}=1` is set. In your own install you set it "
+        "in your MCP config. On the hosted server I set it for everyone, and posting and "
+        "commenting there are paused for now. Until the switch is on, your AI can't even see them.",
         "",
         "You never call these by name. You ask your AI something like \"who joined this week?\" "
         "and it picks the tool. This list is for the curious, and for checking what is possible "
@@ -507,6 +510,47 @@ def quality(pages: dict[str, str], notes: dict[str, Note]) -> list[dict]:
     return rows
 
 
+# Numbers the notes state that the code decides. Each fact: the code file, a
+# pattern whose group is the number in the code, and patterns whose group is
+# the same number in a note. The build fails when a note says another number
+# than the code, or when no note says it any more (then this list is stale).
+CODE_FACTS = [
+    ("search hits", "catknows/client.py", r"SEARCH_USERS_LIMIT = (\d+)",
+     [r"[Nn]ever (?:sends )?more than (\d+)", r"[Aa]t most (\d+) hits", r"only (\d+) results",
+      r"limit: 1 to (\d+)"]),
+    ("calendar title", "catknows/client.py", r"CALENDAR_TITLE_MAX = (\d+)",
+     [r"[Tt]itle at most (\d+) characters"]),
+    ("calendar description", "catknows/client.py", r"CALENDAR_DESCRIPTION_MAX = (\d+)",
+     [r"description at most (\d+)"]),
+    ("rows per call", "catknows/mcp_server.py", r"ceiling = 30 if raw else (\d+)",
+     [r"[Aa]t most (\d+) (?:members|posts) per call", r"gives at most (\d+) members"]),
+    ("description cut", "catknows/mcp_server.py", r"desc\[:(\d+)\]",
+     [r"[Dd]escriptions are cut at (\d+) characters"]),
+    ("pause in a pull", "catknows/client.py", r'CATKNOWS_PAGE_DELAY", "([\d.]+)"',
+     [r"waits ([\d.]+) seconds"]),
+]
+
+
+def check_code_facts(notes: dict[str, "Note"], repo: Path = REPO) -> None:
+    texts = {n: note.source.read_text(encoding="utf-8") for n, note in notes.items()}
+    for name, path, code_re, note_res in CODE_FACTS:
+        m = re.search(code_re, (repo / path).read_text(encoding="utf-8"))
+        if not m:
+            raise ToolError(f"code fact '{name}': {code_re!r} not found in {path}")
+        want = m.group(1)
+        hits = 0
+        for n, text in texts.items():
+            for rx in note_res:
+                for h in re.finditer(rx, text):
+                    hits += 1
+                    if h.group(1) != want:
+                        raise ToolError(f"tool-notes/{n}.md says {h.group(0)!r}, but {path} "
+                                        f"has {want} ({name})")
+        if not hits:
+            raise ToolError(f"code fact '{name}': no note states it any more; "
+                            "update CODE_FACTS in build-tools.py")
+
+
 def check_quality(rows: list[dict]) -> None:
     bad = [r for r in rows if r["own_words"] < QUALITY_MIN_WORDS
            or r["overlap"] >= QUALITY_MAX_OVERLAP]
@@ -571,6 +615,8 @@ def build(server: Path = SERVER, notes_dir: Path = NOTES,
     if unknown:
         raise ToolError(f"tool-notes for tools the code does not have: {unknown}")
     check_titles(notes)
+    if notes_dir == NOTES:
+        check_code_facts(notes)
     pages: dict[str, str] = {}
     for n, note in notes.items():
         for r in note.related:

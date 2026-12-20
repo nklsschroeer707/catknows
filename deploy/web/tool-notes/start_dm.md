@@ -33,7 +33,7 @@ The draft for an invented member:
 | to | Example Jonas Sample (user id from the member list) |
 | text | Hey Jonas, saw your intro about the bakery, love it :) the pricing module is in the classroom, want me to point you to the right lesson? |
 
-After your yes, the real call comes back with the new chat's id and `new_conversation: true`.
+The table is simplified for reading: the real draft is called `would_send`, names the person by `user_id` and has more fields. After your yes, the real call comes back with the new chat's id and `new_conversation: true`.
 
 ## limits
 - Needs the write switch (`CATKNOWS_ALLOW_WRITE=1`).

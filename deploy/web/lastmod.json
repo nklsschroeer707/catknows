@@ -1,7 +1,7 @@
 {
  "/": {
   "date": "2026-12-20",
-  "sha256": "192b15d4478f5d6a06fcf69a2cf279fc77333a2d87a3a087798ac02930ef57cb"
+  "sha256": "8beb6f1f11827ab159b72aa798c9a216ee78a414596ca68536c38a8a26a4b96a"
  },
  "/dpa": {
   "date": "2026-08-11",
@@ -13,7 +13,7 @@
  },
  "/impressum": {
   "date": "2026-12-20",
-  "sha256": "9162bb90933bcbee3f2c9b094f4d5772603604b865709fd4853f4d58da759517"
+  "sha256": "d9140d6825d052a821041d3036e16bacfca1f13bf5efffa070bfcbdf0cb32892"
  },
  "/legal": {
   "date": "2026-08-17",

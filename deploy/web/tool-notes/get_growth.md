@@ -2,7 +2,7 @@
 title: "Skool growth stats with AI: visitors, sign-ups, MRR"
 description: "get_growth reads your Skool admin dashboard: about-page visitors, sign-ups, conversion, new MRR, sources, plus retention and MRR charts. Last 30 days."
 h1: get_growth, where your new Skool members come from
-related: get_admin_metrics, get_discovery_rank, get_member_invoices, list_members
+related: get_admin_metrics, get_member_invoices, list_members
 ---
 
 ## params
