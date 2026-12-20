@@ -656,10 +656,27 @@ def render(page: Page, by_slug: dict[str, Page]) -> str:
 
 # -- sitemap, llms.txt, hand-written heads -------------------------------------
 
-def sitemap(pages: list[Page]) -> str:
+LASTMOD = HERE / "lastmod.json"
+
+
+def legacy_lastmod(lm: site_meta.Lastmod) -> dict[str, str]:
+    """{path: date} for the hand-written and legal pages: the day their
+    source text last changed (the seo block in <head> does not count, the
+    build writes it)."""
+    out = {}
+    for path, source, *_ in LEGACY:
+        if not source.exists():
+            continue
+        text = _SEO_BLOCK.sub("", source.read_text(encoding="utf-8"))
+        out[path] = lm.date(f"/{path}", text, seed=site_meta.git_date(source))
+    return out
+
+
+def sitemap(pages: list[Page], lastmods: dict[str, str] | None = None) -> str:
+    lastmods = lastmods or {}
     rows = []
     for path, source, *_ in LEGACY:
-        lastmod = site_meta.git_date(source)
+        lastmod = lastmods.get(path)
         lm = f"<lastmod>{lastmod}</lastmod>" if lastmod else ""
         rows.append(f"  <url><loc>{site_meta.url_for(path)}</loc>{lm}</url>")
     for p in pages:
@@ -839,7 +856,9 @@ def build(content: Path = CONTENT) -> dict[Path, str]:
     for p in pages:
         files[p.out] = render(p, by_slug)
     check_links(pages, files)
-    files[HERE / "sitemap.xml"] = sitemap(pages)
+    lm = site_meta.Lastmod(LASTMOD)
+    files[HERE / "sitemap.xml"] = sitemap(pages, legacy_lastmod(lm))
+    files[LASTMOD] = lm.text()
     files[HERE / "llms.txt"] = llms_txt(pages)
     files.update(handwritten_heads())
     return files

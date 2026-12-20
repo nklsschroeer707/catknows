@@ -184,6 +184,12 @@ refuses("a new tool in no group", server_edit=lambda src: src + (
 stale = [str(p) for p, t in files.items() if not p.exists() or p.read_text(encoding="utf-8") != t]
 ok(not stale, f"run python3 deploy/web/build-tools.py: {stale}")
 ok(bt.main(["--check"]) == 0, "build-tools --check fails")
+_Lastmod = bt.site_meta.Lastmod
+bt.site_meta.Lastmod = lambda path: _Lastmod(path, today="2099-01-01")
+try:
+    ok(bt.main(["--check"]) == 0, "build-tools --check must not depend on today's date")
+finally:
+    bt.site_meta.Lastmod = _Lastmod
 
 print(f"tool pages self-check OK ({checks} checks, {len(listed)} tools on /tools, "
       f"{len(notes)} tool pages)")

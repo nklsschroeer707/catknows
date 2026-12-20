@@ -541,14 +541,28 @@ def table(rows: list[dict]) -> str:
 
 # -- build --------------------------------------------------------------------------
 
-def _updated(path: Path) -> str:
-    import datetime
-    return site_meta.git_date(path) or datetime.date.today().isoformat()
+_UPDATED = "updated: @@updated@@"
+_UPDATED_RE = re.compile(r"(?m)^updated: (\d{4}-\d{2}-\d{2})$")
+
+
+def _dated(lm: site_meta.Lastmod, key: str, md: str, out: Path) -> str:
+    """Fill in `updated:`: the day this page's text last changed (see
+    site_meta.Lastmod), not the day of a commit. The first time, the date
+    already on disk is kept if the text is the same."""
+    seed = None
+    if out.exists():
+        old = out.read_text(encoding="utf-8")
+        m = _UPDATED_RE.search(old)
+        if m and _UPDATED_RE.sub(_UPDATED, old, count=1) == md:
+            seed = m.group(1)
+    return md.replace(_UPDATED, f"updated: {lm.date(key, md, seed=seed)}", 1)
 
 
 def build(server: Path = SERVER, notes_dir: Path = NOTES,
           content: Path = CONTENT) -> tuple[dict[Path, str], list[dict]]:
     """Everything this script writes, as {path: text}, and the quality rows."""
+    lm = site_meta.Lastmod(content / "tools" / "lastmod.json")
+    placeholder = _UPDATED.removeprefix("updated: ")
     tools = read_tools(server)
     check_groups(tools)
     by_name = {t.name: t for t in tools}
@@ -563,11 +577,16 @@ def build(server: Path = SERVER, notes_dir: Path = NOTES,
             if r not in notes:
                 raise ToolError(f"tool-notes/{n}.md: related tool {r!r} has no page "
                                 "(link only to tools with a note)")
-        pages[n] = page_markdown(by_name[n], note, by_name, _updated(note.source))
+        pages[n] = page_markdown(by_name[n], note, by_name, placeholder)
     rows = quality(pages, notes)
     check_quality(rows)
-    files = {content / f"{by_name[n].slug}.md": md for n, md in pages.items()}
-    files[content / "tools.md"] = overview_markdown(tools, notes, _updated(server))
+    files = {}
+    for n, md in pages.items():
+        out = content / f"{by_name[n].slug}.md"
+        files[out] = _dated(lm, by_name[n].slug, md, out)
+    out = content / "tools.md"
+    files[out] = _dated(lm, "tools", overview_markdown(tools, notes, placeholder), out)
+    files[lm.path] = lm.text()
     return files, rows
 
 
@@ -599,7 +618,7 @@ def main(argv: list[str]) -> int:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
     print(table(rows))
-    print(f"build-tools: /tools + {len(files) - 1} tool pages; now run build-pages.py")
+    print(f"build-tools: /tools + {len(files) - 2} tool pages; now run build-pages.py")
     return 0
 
 

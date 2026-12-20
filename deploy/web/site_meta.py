@@ -186,13 +186,52 @@ def head_tags(*, url: str, title: str, description: str, og_type: str = "website
     return "\n".join(lines)
 
 
+class Lastmod:
+    """Dates that move only when the content moves.
+
+    A small JSON file next to the generated files keeps, per key, a hash of
+    the content and the date it was first seen with that hash. Same hash:
+    the stored date, whatever day it is and whatever git did (commits on
+    another day, rebases, a dirty tree). New hash: today. So `--check` on a
+    tree built and committed together never reports a difference, and the
+    date a reader sees is the day the text last changed.
+
+    The file is one of the build's outputs: it is written with the pages and
+    compared by `--check` like them. `seed` is used once, for a key the file
+    does not know yet (the first build after this was introduced)."""
+
+    def __init__(self, path: Path, today: str | None = None):
+        import datetime
+        self.path = path
+        self.today = today or datetime.date.today().isoformat()
+        try:
+            self.old = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.old = {}
+        self.new: dict[str, dict[str, str]] = {}
+
+    def date(self, key: str, content: str, seed: str | None = None) -> str:
+        import hashlib
+        digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        old = self.old.get(key)
+        if old and old.get("sha256") == digest:
+            date = old["date"]
+        elif old is None and seed:
+            date = seed
+        else:
+            date = self.today
+        self.new[key] = {"sha256": digest, "date": date}
+        return date
+
+    def text(self) -> str:
+        return json.dumps(self.new, indent=1, sort_keys=True) + "\n"
+
+
 def git_date(path: Path) -> str | None:
     """Date (YYYY-MM-DD) of the last commit that touched `path`, or None.
 
-    Used as <lastmod> for the hand-written and legal pages: the date their
-    content last changed, not the date the sitemap was built. A file with
-    uncommitted changes counts as changed today, so building before and after
-    the commit gives the same sitemap."""
+    Only a seed for Lastmod now, used once for a page it does not know yet.
+    A file with uncommitted changes counts as changed today."""
     try:
         dirty = subprocess.run(
             ["git", "status", "--porcelain", "--", path.name],

@@ -365,5 +365,21 @@ with tempfile.TemporaryDirectory() as d:
 # -- what is on disk is what the build makes -------------------------------------
 ok(bp.main(["--check"]) == 0, "deploy/web is out of date: run python3 deploy/web/build-pages.py")
 
+# -- lastmod follows the content, not the calendar or git ---------------------------
+_Lastmod = bp.site_meta.Lastmod
+with mock.patch.object(bp.site_meta, "Lastmod", lambda path: _Lastmod(path, today="2099-01-01")):
+    ok(bp.main(["--check"]) == 0, "--check must not depend on today's date")
+with tempfile.TemporaryDirectory() as d:
+    lm = _Lastmod(Path(d, "lastmod.json"), today="2030-05-05")
+    ok(lm.date("/x", "text one", seed="2020-01-01") == "2020-01-01", "seed for a new key")
+    Path(d, "lastmod.json").write_text(lm.text())
+    same = _Lastmod(Path(d, "lastmod.json"), today="2031-01-01")
+    ok(same.date("/x", "text one", seed="1999-01-01") == "2020-01-01", "same text keeps its date")
+    moved = _Lastmod(Path(d, "lastmod.json"), today="2031-01-01")
+    ok(moved.date("/x", "text two", seed="1999-01-01") == "2031-01-01", "changed text gets today")
+    ok(moved.text() != lm.text(), "and the manifest changes with it, so --check notices")
+sm = (WEB / "sitemap.xml").read_text()
+ok("<lastmod>2099" not in sm, "no lastmod from the future")
+
 print(f"site pages self-check OK ({checks} checks, {len(pages)} generated pages, "
       f"{len(indexable)} indexable)")

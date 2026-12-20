@@ -16,6 +16,7 @@ Standalone HTML, no dependencies, no build tooling on the host. Upload and done.
 | `pages/<slug>.html` | `catknows.app/<slug>` | `content/**/*.md` via `build-pages.py` |
 | `content/tools.md`, `content/tools/*.md` | `catknows.app/tools[/<tool>]` | `../../catknows/mcp_server.py` + `tool-notes/*.md` via `build-tools.py` |
 | `sitemap.xml`, `llms.txt` | `catknows.app/…` | `build-pages.py` (never by hand) |
+| `lastmod.json`, `content/tools/lastmod.json` | not served | `build-pages.py`, `build-tools.py`: content hash and date per page |
 | `robots.txt` | `catknows.app/robots.txt` | hand-written |
 | `favicon.ico/.svg`, `apple-touch-icon.png`, `icon-512.png` | `catknows.app/…` | `build-assets.py` |
 | `og-image.jpg` | `catknows.app/media/og-image.jpg` | `build-assets.py`, from the poster |
@@ -69,6 +70,15 @@ python3 deploy/web/build-pages.py           # writes pages/, sitemap.xml, llms.t
                                             # and the <head> block of index.html + impressum.html
 python3 deploy/web/build-pages.py --check   # fails if anything on disk is out of date
 ```
+
+Dates follow the text, not the calendar: `<lastmod>` of the hand-written and
+legal pages and `updated:` of the generated tool pages come from
+`lastmod.json` files, which keep a hash of each page's text and the day that
+text first appeared (`site_meta.Lastmod`). Unchanged text keeps its date
+whatever day it is, so `--check` on a tree that was built and committed
+together never reports a difference; changed text gets today's date and
+the changed `lastmod.json` makes `--check` ask for a rebuild. Commit the
+`lastmod.json` files with the pages.
 
 No dependencies, Python 3.10+. The build **refuses** a file that breaks the
 contract below and names file and rule; nothing is half-written. Run
