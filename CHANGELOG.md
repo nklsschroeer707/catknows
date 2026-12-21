@@ -10,6 +10,14 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
+## 2026-12-21 (0.2.3)
+
+### Changed
+- **Links to the guide and the tool list.** The README (and so the PyPI page)
+  and the package data now point to the
+  [step-by-step guide](https://catknows.app/skool-mcp) and the
+  [full tool list](https://catknows.app/tools). No code change.
+
 ## 2026-12-20 (0.2.2)
 
 ### Added

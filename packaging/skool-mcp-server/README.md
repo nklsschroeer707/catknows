@@ -7,6 +7,8 @@ This is the short name for [catknows](https://github.com/nklsschroeer707/catknow
 
 Skool has no API, so I built one. Your AI can read your members, posts, comments, DMs, leaderboards and classroom, and you just ask in plain language. Writing (posts, comments, DMs) stays off until you switch it on with `CATKNOWS_ALLOW_WRITE`.
 
+New here? The [step-by-step guide](https://catknows.app/skool-mcp) gets you set up, and the [full tool list](https://catknows.app/tools) shows everything your AI can do.
+
 ## Install
 
 ```bash

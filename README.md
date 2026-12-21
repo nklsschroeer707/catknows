@@ -30,6 +30,8 @@ Skool has no API. catknows is the one.
 
 <br>
 
+New here? The [step-by-step guide](https://catknows.app/skool-mcp) gets you set up, and the [full tool list](https://catknows.app/tools) shows everything your AI can do.
+
 ### ▸ [**Join the community → skool.com/cat-knows-1423**](https://www.skool.com/cat-knows-1423/about) ◂
 
 *You're not a customer here — you're a co-builder. Ask, request features, show what you built.* 🐈
