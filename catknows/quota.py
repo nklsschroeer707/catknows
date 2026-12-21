@@ -10,9 +10,12 @@ today. Payers, founders and gift exceptions never reach this module, so they
 are never counted and never limited. The dry run (CATKNOWS_KASSE_AB unset)
 refuses no one, so it counts no one either.
 
-Why per Skool account and not per catknows account: a new catknows account is
-one email away, a new Skool account is not. Two catknows accounts connected to
-the same Skool account share one allowance.
+Why per Skool account and not per catknows account: the Skool account is what
+the tools act as, and it stays the same when someone opens a second catknows
+account, or disconnects and reconnects. Those all share one allowance. The
+limit is a nudge, not a lock: a new Skool account is free too, and connecting
+one gives another 25. That is accepted on purpose; anyone who goes to that
+trouble is better off with the free self-hosted version anyway.
 
 Why the calendar month: one number per account and month, a reset date anyone
 can say out loud ("January 1"), and nothing else to store. A rolling 30 days
@@ -20,8 +23,12 @@ would need a timestamp per request.
 
 What is stored: the Skool user id, the month ("2026-12") and a count. No tool
 name, no arguments, no content. Rows older than the current month and the two
-before it are deleted on the next write, so a row lives about three months at
-most.
+before it are deleted on every count (allowed or not) and, independent of
+any free request, at most once a day from any hosted tool call and at server
+start (purge_if_due), so a row lives about three months at most. Deleting an
+account: `python -m catknows.quota forget-account <subject>` before its
+session goes (deploy/README.md). Disconnecting Skool does not delete the row:
+that would hand out a fresh 25 for every reconnect.
 
 Where: one SQLite file (CATKNOWS_QUOTA_DB, default
 /var/lib/catknows/free-requests.sqlite, the service user's directory). The MCP
@@ -117,13 +124,10 @@ def _connect(path: Path) -> sqlite3.Connection:
     return con
 
 
-_wal_done: set[str] = set()
-
-
 def _schema(con: sqlite3.Connection, path: Path) -> None:
-    if str(path) not in _wal_done:  # WAL sticks to the file; once per process is enough
-        con.execute("PRAGMA journal_mode=WAL")
-        _wal_done.add(str(path))
+    # Every time, not once per process: a file moved aside and recreated must
+    # come back in WAL too. On a file already in WAL this is a no-op.
+    con.execute("PRAGMA journal_mode=WAL")
     con.execute("CREATE TABLE IF NOT EXISTS free_requests ("
                 "skool_id TEXT NOT NULL, month TEXT NOT NULL, n INTEGER NOT NULL, "
                 "PRIMARY KEY (skool_id, month))")
@@ -140,12 +144,12 @@ def _consume_db(skool_id: str, now: datetime, limit: int) -> Use:
             row = con.execute("SELECT n FROM free_requests WHERE skool_id = ? AND month = ?",
                               (skool_id, month)).fetchone()
             n = int(row[0]) if row else 0
+            con.execute("DELETE FROM free_requests WHERE month < ?", (_oldest_kept(now),))
             if n >= limit:
                 con.execute("COMMIT")
                 return Use(False, n, resets_on(now), limit)
             con.execute("INSERT INTO free_requests (skool_id, month, n) VALUES (?, ?, 1) "
                         "ON CONFLICT (skool_id, month) DO UPDATE SET n = n + 1", (skool_id, month))
-            con.execute("DELETE FROM free_requests WHERE month < ?", (_shift(month, 1 - KEEP_MONTHS),))
             con.execute("COMMIT")
         except BaseException:
             con.execute("ROLLBACK")
@@ -153,6 +157,59 @@ def _consume_db(skool_id: str, now: datetime, limit: int) -> Use:
         return Use(True, n + 1, resets_on(now), limit)
     finally:
         con.close()
+
+
+def _oldest_kept(now: datetime) -> str:
+    return _shift(month_of(now), 1 - KEEP_MONTHS)
+
+
+def purge(now: datetime | None = None) -> int:
+    """Delete rows older than the current month and the two before it. Returns how many."""
+    now = now or _now()
+    path = db_path()
+    if not path.exists():
+        return 0
+    con = _connect(path)
+    try:
+        _schema(con, path)
+        return con.execute("DELETE FROM free_requests WHERE month < ?", (_oldest_kept(now),)).rowcount
+    finally:
+        con.close()
+
+
+_PURGE_EVERY_S = 24 * 3600
+_last_purge = {"at": None}
+
+
+def purge_if_due(now: datetime | None = None) -> None:
+    """purge() at most once a day per process, from any hosted tool call. Never raises."""
+    import time
+
+    t = time.monotonic()
+    if _last_purge["at"] is not None and t - _last_purge["at"] < _PURGE_EVERY_S:
+        return
+    _last_purge["at"] = t
+    try:
+        purge(now)
+    except Exception as e:
+        print(f"catknows: free request cleanup failed: {type(e).__name__}", file=sys.stderr)
+
+
+def forget(skool_id: str) -> int:
+    """Delete every row of one Skool account (account deletion). Returns how many."""
+    path = db_path()
+    if not _ID.fullmatch(skool_id or "") or not path.exists():
+        return 0
+    con = _connect(path)
+    try:
+        _schema(con, path)
+        n = con.execute("DELETE FROM free_requests WHERE skool_id = ?", (skool_id,)).rowcount
+    finally:
+        con.close()
+    with _mem_lock:
+        for k in [k for k in _mem if k[0] == skool_id]:
+            del _mem[k]
+    return n
 
 
 def _peek_db(skool_id: str, now: datetime, limit: int) -> Use:
@@ -267,3 +324,27 @@ NO_ID = (
     "your free requests. Connect Skool again at https://catknows.app/connect and try "
     f"once more. Or get Premium in catnose for unlimited requests: {PLANS_URL}"
 )
+
+
+def main(argv: list[str] | None = None) -> int:
+    """python -m catknows.quota purge | forget-account <subject> (as the service user)."""
+    argv = sys.argv[1:] if argv is None else argv
+    if argv == ["purge"]:
+        print(f"deleted {purge()} old rows")
+        return 0
+    if len(argv) == 2 and argv[0] == "forget-account":
+        from . import billing, sessions
+
+        cookie = sessions.load(argv[1]) if sessions.enabled() else None
+        sid = billing.skool_user_id(cookie) if cookie else ""
+        if not sid:
+            print("no stored Skool session for that account (nothing to match), deleted 0 rows")
+            return 1
+        print(f"deleted {forget(sid)} rows")
+        return 0
+    print("usage: python -m catknows.quota purge | forget-account <keycloak subject>", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

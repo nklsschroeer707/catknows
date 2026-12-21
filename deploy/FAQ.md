@@ -85,8 +85,8 @@ Unlimited is $7 a month or $77 a year. You pay inside
 checkout on catknows.app and I never see your card.
 
 Use the same Skool account there that you connected to catknows. That is how
-the server knows it is you: when you join catnose with Premium it checks within
-minutes, otherwise once an hour.
+the server knows it is you: when you join or upgrade in catnose it checks within
+minutes, otherwise within six hours.
 
 ### What happens after 25 requests?
 
@@ -98,7 +98,7 @@ within the hour. Your catknows page shows how many you have used.
 ### I signed up early
 
 If you made your catknows account before 18 November 2026, 9am Berlin time,
-hosted stays free for you. No upgrade needed.
+hosted stays free and unlimited for you. No upgrade needed.
 
 ### What if I cancel?
 

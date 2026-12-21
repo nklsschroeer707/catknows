@@ -108,7 +108,8 @@ apt update && apt install -y python3-venv git
 sudo -u catknows git clone https://github.com/nklsschroeer707/catknows.git /opt/catknows
 cd /opt/catknows
 sudo -u catknows python3 -m venv .venv
-sudo -u catknows .venv/bin/pip install -e ".[mcp]"
+# [hosted]: mcp>=2.2 (MCP Apps for the free-requests card), pyjwt, cryptography, wsproto
+sudo -u catknows .venv/bin/pip install -e ".[hosted]"
 
 # Chromium + its system libraries. --with-deps needs root; the browser lands
 # in PLAYWRIGHT_BROWSERS_PATH so the service user can read it.
@@ -491,7 +492,17 @@ never reach the counter. The dry run counts nobody.
   as `catknows`, and `/var/lib/catknows` is already their `ReadWritePaths`, so
   there is nothing to create, no migration, no new unit.
 * **What:** `skool_id, month, n`. Rows older than the current month and the two
-  before it are deleted on the next write (PRIVACY.md §2.8).
+  before it are deleted on every count, at most once a day from any hosted
+  tool call and at start (PRIVACY.md §2.8). By hand:
+  `sudo -u catknows /opt/catknows/.venv/bin/python -m catknows.quota purge`.
+* **Deleting an account** (by email, PRIVACY.md §6): first, while the session is
+  still stored, `sudo -u catknows env $(grep -E '^CATKNOWS_SESSION_(DIR|KEY)=' /etc/catknows/env | xargs)
+  /opt/catknows/.venv/bin/python -m catknows.quota forget-account <keycloak id>`,
+  then delete the account in Keycloak. Unconfirmed accounts that the prune
+  timer deletes never have a row: tool calls need a confirmed email.
+* **Backups:** the file holds Skool ids. If `/var/lib/catknows` is backed up,
+  keep those copies no longer than three months, or leave
+  `free-requests.sqlite*` out (losing it only resets this month's counts).
 * **Look at it:** `sudo -u catknows sqlite3 /var/lib/catknows/free-requests.sqlite
   'select month, count(*), sum(n), sum(n >= 25) from free_requests group by month'`
   (accounts, requests, accounts at the limit per month).
@@ -500,9 +511,18 @@ never reach the counter. The dry run counts nobody.
   the file works again or the process restarts. Payers are never affected.
   Move the broken file aside; the next request creates a new one (everyone's
   count for the month starts again at 0).
-* **Card:** on SDK 2.x the server registers `show_upgrade` with an MCP Apps
-  card (`catknows/upgrade_app.py`); from the 20th free request on, results
-  carry one line "x of 25 free requests left".
+* **Card:** with mcp>=2.2 (the `[hosted]` extra) the server registers
+  `show_upgrade` with an MCP Apps card (`catknows/upgrade_app.py`); from the
+  20th free request on, results carry one line "x of 25 free requests left".
+  On 1.x the counting and the refusal text work, card and line are missing.
+* **Connecting is free:** `login_to_skool`, `forget_skool_session`,
+  `show_upgrade` and the dashboard never spend a request. Before counting or
+  refusing, the server rereads which Skool account is connected, so an upgrade
+  with a newly connected Skool account counts from the next call, not after
+  the 4 h client rebuild.
+* **After an upgrade:** free again as soon as the next payer list arrives. A
+  purchase is seen live by the operator's automation and the list is pushed
+  within minutes; otherwise the list comes every 6 h.
 
 ## Testing from the box itself
 
@@ -554,13 +574,18 @@ browser exploit and that session.
 
 ```bash
 sudo -u catknows git -C /opt/catknows pull
-sudo -u catknows /opt/catknows/.venv/bin/pip install -e ".[mcp]"
-systemctl restart catknows-mcp
+sudo -u catknows /opt/catknows/.venv/bin/pip install -e ".[hosted]"
+sudo -u catknows /opt/catknows/.venv/bin/python -c "import mcp.server.apps"   # 2.x present?
+systemctl restart catknows-mcp catknows-dashboard
+# billing.py or sessions.py changed? The root receiver runs its own copy:
+cd /usr/local/src/catknows && git pull -q && sh deploy/billing/install.sh
 ```
 
-The dashboard is a second unit and does not pick up changes from that restart:
-`systemctl restart catknows-dashboard` too when `dashboard.py` or
-`remote_login.py` moved.
+Restart both units every time. The dashboard is a second process and does not
+pick up changes from the MCP restart; it imports `sessions`, `billing` and
+`quota` (free requests), not only `dashboard.py` and `remote_login.py`.
+Website files (`deploy/web/`) are served by the dashboard from `/opt/catknows`,
+so the pull plus that restart publishes them.
 
 ## Usage records and their retention
 

@@ -9,7 +9,7 @@
  },
  "/faq": {
   "date": "2026-12-21",
-  "sha256": "8f07a370deee4a9b0b745dac8c8a14e110fe77c9196f5bdbfbf07c446b0ecc73"
+  "sha256": "eeb1bbe8c9b238d460176d0ce33492693e618a974b2f27648cea1f05a1502fec"
  },
  "/impressum": {
   "date": "2026-12-20",
@@ -21,6 +21,6 @@
  },
  "/privacy": {
   "date": "2026-12-21",
-  "sha256": "1fdef0f9b0406f9359974600363086f9dedde2b2cf4d5f6ab5a08e402ee3d2ca"
+  "sha256": "78d0ac98d4fd45f3efbf756b9ee64ebfadf0bbdaf41459354c536b2f2dc7f943"
  }
 }

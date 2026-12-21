@@ -65,7 +65,7 @@ assert _call_as("acc-founder") == "", "a founder goes through"
 for _ in range(quota.FREE_LIMIT):
     assert _call_as("acc-free") == "", "free requests go through"
 msg = _call_as("acc-free")
-assert msg == quota.limit_reached(quota.peek("u-free"), card=True) and billing.PLANS_URL in msg, msg
+assert msg == quota.limit_reached(quota.peek("u-free"), card=mcp_server._upgrade_card_on()) and billing.PLANS_URL in msg, msg
 assert sessions.load("acc-free"), "a refusal must not touch the stored session"
 assert "No Skool session stored" in _call_as("acc-nobody"), "not connected: the old message, not the paywall"
 

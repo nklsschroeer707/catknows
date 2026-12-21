@@ -125,6 +125,28 @@ for n in notes:
     body = html.unescape(re.sub(r"<[^>]+>", "", page.split("<article", 1)[1]))
     ok("—" not in body and "–" not in body, f"{n}: page contains a dash")
 
+# -- hand-written pages state counts the code has ---------------------------------
+# The guides write their numbers by hand ("84 tools: 35 only read, 49 write").
+# Every such number must be one the code has, for your own install or for the
+# hosted server (which adds show_upgrade and forget_skool_session, drops
+# pull_to_vault). Blog posts are dated and keep their numbers.
+c, h = bt.counts(tools), bt.hosted_counts(tools)
+tool_ok = {c["all"], c["read"], h["all"], h["read"]}
+read_ok = {c["read"], h["read"]}
+for md in sorted((WEB / "content").rglob("*.md")):
+    rel = md.relative_to(WEB / "content").as_posix()
+    if rel.startswith(("tools/", "blog/")) or rel == "tools.md":
+        continue
+    src = re.sub(r"<!--.*?-->", "", md.read_text(encoding="utf-8"), flags=re.S)
+    for m in re.finditer(r"\b(\d+) (?:MCP |Skool )?tools\b", src):
+        ok(int(m[1]) in tool_ok, f"{rel}: says {m[0]!r}, the code has {sorted(tool_ok)}")
+    for m in re.finditer(r"\b(\d+) (?:only )?read(?:ing)?\b", src):
+        ok(int(m[1]) in read_ok, f"{rel}: says {m[0]!r}, the code has {sorted(read_ok)} reading tools")
+    for m in re.finditer(r"\b(\d+) writ(?:e|ing)\b", src):
+        ok(int(m[1]) == c["write"], f"{rel}: says {m[0]!r}, the code has {c['write']} writing tools")
+ok(f"So the hosted server has {h['all']} tools, {h['read']} of them without the write switch." in text,
+   "/tools states the wrong hosted count")
+
 # -- quality bar -------------------------------------------------------------------
 files, quality = bt.build()
 ok(len(quality) == len(notes), "quality rows")

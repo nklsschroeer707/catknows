@@ -126,7 +126,10 @@ over `SkoolClient`; don't duplicate client logic in it.
   reach the counter. The hosted server also registers `show_upgrade` (MCP Apps
   card, `_LOCAL_READ`) and appends "x of 25 free requests left" to results
   from the 20th on. A refusal meant for the person is raised as `ToolRefusal`:
-  SDK 2.x masks any other exception as "Error executing tool X".
+  SDK 2.x masks any other exception as "Error executing tool X". Connect/status
+  tools call `_get_client(free_request=False)` (`login_to_skool`): they never
+  count and never stop at the limit. `--self-check` must pass with the hosted
+  environment too (`test_free_requests.py` runs it).
 - **Every write is logged, and you don't have to do anything for that.**
   `catknows/audit.py` writes one line per write in `http._write_api2` — the one
   function `post_api2`/`put_api2`/`delete_api2` all pass through, so the CLI,

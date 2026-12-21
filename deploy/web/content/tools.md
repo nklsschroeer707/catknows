@@ -4,7 +4,7 @@ title: "Every catknows tool for Skool, grouped | catknows"
 description: "All 84 Skool tools of the catknows MCP server: 35 read, 49 write once you switch writing on. Grouped, one line each."
 h1: Every catknows tool
 label: Tools
-updated: 2026-12-20
+updated: 2026-12-21
 schema: article
 ---
 
@@ -16,7 +16,7 @@ You never call these by name. You ask your AI something like "who joined this we
 
 Every write tool is draft first: your AI shows you what it would send, and only sends it after you say yes. Skool's terms may forbid automated access, and using catknows could put your account at risk. Read [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md) before you switch writing on.
 
-The hosted server and your own install differ in one tool each: `pull_to_vault` writes files to your disk, so it exists only on your own computer; `forget_skool_session` deletes your stored Skool session, so it exists only on the hosted server. The count above is the same for both.
+The hosted server and your own install differ a little. Only on your own computer: `pull_to_vault`: Pull the whole community (members, posts, comments) into an Obsidian vault of Markdown notes with YAML frontmatter. Only on the hosted server: `forget_skool_session`: Delete your stored Skool session from the server. `show_upgrade`: Show the catnose upgrade card (catknows hosted). So the hosted server has 85 tools, 36 of them without the write switch.
 
 Tools with a link have their own page with examples. 23 have one so far.
 
@@ -26,6 +26,7 @@ Tools with a link have their own page with examples. 23 have one so far.
 |---|---|---|
 | `login_to_skool` | on by default | Log in to Skool (opens a browser window on first use). |
 | `forget_skool_session` | on by default (hosted only) | Delete your stored Skool session from the server. |
+| `show_upgrade` | on by default (hosted only) | Show the catnose upgrade card (catknows hosted). |
 | `update_catknows` | on by default | Update the local catknows install (git checkout: pull + reinstall; pip install: upgrade from PyPI). |
 | `list_my_communities` | on by default | List every Skool community your account is in, with your role (owner/admin/moderator/member). |
 | [`pull_to_vault`](/tools/pull-to-vault) | on by default (own computer only) | Pull the whole community (members, posts, comments) into an Obsidian vault of Markdown notes with YAML frontmatter. |

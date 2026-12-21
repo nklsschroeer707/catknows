@@ -178,7 +178,7 @@ Run it yourself and catknows has 84 tools. Out of the box only the 35 reading to
 | Notifications | `get_notifications`, `get_notification_settings` | `mark_notification_read`, `mark_all_notifications_read`, `set_notification_setting` |
 | You and catknows | `login_to_skool`, `list_my_communities`, `update_catknows` (self-hosted), [`pull_to_vault`](/tools/pull-to-vault) (self-hosted) | `update_my_profile` |
 
-The hosted version has no vault export, because my server isn't allowed to write to your disk. It has a tool that makes it forget your Skool login instead, so it's 84 there too. <!-- Quelle: catknows/mcp_server.py (seo-website nach Merge tier-benefits, 20.12.2026): forget_skool_session nur bei sessions.enabled(), pull_to_vault nur ohne, also 84 wie selbst betrieben; früher gemessen hosted list_tools 83 vor set_tier_benefits (l-claude-chatgpt-verzeichnis.md) --> Every tool with what it does is on the [tools page](/tools).
+The hosted version has no vault export, because my server isn't allowed to write to your disk. It has two tools of its own instead: one makes it forget your Skool login, one shows the upgrade card. <!-- Quelle: catknows/mcp_server.py (seo-website nach Merge tier-benefits, 20.12.2026): forget_skool_session nur bei sessions.enabled(), pull_to_vault nur ohne; show_upgrade nur hosted (upgrade_app.py, 21.12.2026), Zahl je Version auf /tools aus build-tools.py; früher gemessen hosted list_tools 83 vor set_tier_benefits (l-claude-chatgpt-verzeichnis.md) --> Every tool with what it does, and the count for each version, is on the [tools page](/tools).
 
 ### How writing stays safe
 

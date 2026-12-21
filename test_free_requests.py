@@ -290,6 +290,23 @@ async def _wire():
         s = (await client.call_tool("show_upgrade", {})).structured_content
         assert s["used"] == 25 and s["limit"] == 25 and s["plans_url"] == quota.PLANS_URL and not s["unlimited"], s
         assert quota.peek("u-free").used == 25
+        # Buying Premium after the limit: the next list frees the account at once, uncounted.
+        p = bdir / "payers.json"
+        good = p.read_text()
+        doc = json.loads(good)
+        doc["payers"]["u-free"] = {"state": "active"}
+        p.write_text(json.dumps(doc))
+        r = await client.call_tool("_probe_dict", {})
+        assert not r.is_error and len(r.content) == 1 and quota.peek("u-free").used == 25, r
+        assert (await client.call_tool("show_upgrade", {})).structured_content["unlimited"] is True
+        p.write_text(good)
+
+        # Parallel calls over the wire on one account: exactly 25 go through.
+        _db("wire-parallel.sqlite")
+        rs = await asyncio.gather(*[client.call_tool("_probe_dict", {}) for _ in range(40)])
+        assert sum(not r.is_error for r in rs) == 25, sum(not r.is_error for r in rs)
+        assert quota.peek("u-free").used == 25
+
         mcp_server._subject = lambda: "acc-pay"
         s = (await client.call_tool("show_upgrade", {})).structured_content
         assert s["unlimited"] is True, s
@@ -336,6 +353,9 @@ def _check_card(html: str):
     no_ns = html.replace("http://www.w3.org/2000/svg", "")
     assert set(re.findall(r"https?://[^\s\"'<>)]+", no_ns)) == {quota.PLANS_URL}, "no other address in the card"
     assert "fetch(" not in html and "XMLHttpRequest" not in html and "WebSocket" not in html, "no tracking, no requests"
+    body = re.sub(r"<script>.*?</script>", "", html, flags=re.S)
+    assert "Get unlimited catknows with Premium in catnose" in body and "used your" not in body, \
+        "without a count from the host the card must not say the requests are used up"
     for m in ("ui/initialize", "ui/notifications/initialized", "ui/open-link", "ui/notifications/tool-result"):
         assert m in html, f"card misses {m}"
     favicon = (ROOT / "deploy" / "web" / "favicon.svg").read_text()
@@ -388,15 +408,129 @@ def dashboard_view():
     assert status("acc-free")["free"] is None, "dry run: no count shown"
 
 
+def cleanup():
+    """Old rows go on every count (also at the limit), by purge_if_due, and per account."""
+    _db("cleanup.sqlite")
+    for _ in range(25):
+        quota.consume("u-full", DEC)
+    con = sqlite3.connect(os.environ["CATKNOWS_QUOTA_DB"])
+    con.execute("INSERT INTO free_requests VALUES ('u-old', '2026-09', 3)")
+    con.commit()
+    con.close()
+    assert not quota.consume("u-full", DEC).allowed
+    assert ("u-old", "2026-09", 3) not in _rows(), "the refused path cleans up too"
+    con = sqlite3.connect(os.environ["CATKNOWS_QUOTA_DB"])
+    con.execute("INSERT INTO free_requests VALUES ('u-old', '2026-08', 3)")
+    con.commit()
+    con.close()
+    quota._last_purge["at"] = None
+    quota.purge_if_due(DEC)
+    assert all(m >= "2026-10" for _, m, _ in _rows()), "purge_if_due without any free request"
+    quota.purge_if_due(datetime(2027, 6, 1, tzinfo=timezone.utc))
+    assert _rows(), "at most once a day: the second call does nothing"
+    assert quota.forget("u-full") == 1 and not [r for r in _rows() if r[0] == "u-full"]
+    assert quota.forget("../x") == 0
+    # A file moved aside comes back in WAL.
+    os.remove(os.environ["CATKNOWS_QUOTA_DB"])
+    quota.consume("u-new", DEC)
+    con = sqlite3.connect(os.environ["CATKNOWS_QUOTA_DB"])
+    assert con.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    con.close()
+
+
+def connect_and_lists():
+    """login_to_skool never counts; untrusted lists; reconnect with another Skool account."""
+    _db("connect.sqlite")
+    os.environ["CATKNOWS_KASSE_AB"] = "1"
+    for _ in range(30):
+        assert _call_as("acc-free", mcp_server.login_to_skool) == "", "connecting never stops at the limit"
+    assert quota.peek("u-free").used == 0, "login_to_skool spends no free request"
+    for _ in range(25):
+        _call_as("acc-free")
+    assert quota.PLANS_URL in _call_as("acc-free")
+    assert _call_as("acc-free", mcp_server.login_to_skool) == "", "reconnecting works after the limit"
+
+    # Untrusted or old list: a free account not refused before is neither counted nor refused
+    # (the existing fail-open rule); one refused under the last good list is counted.
+    p = bdir / "payers.json"
+    good = p.read_text()
+    (bdir / "blocked.json").write_text(json.dumps({"blocked": {"acc-twin-a": {"since": "x"}}}))
+    for doc in ({**json.loads(good), "trusted": False},
+                {**json.loads(good), "list_time": (now - timedelta(hours=37)).isoformat()}):
+        _db(f"untrusted-{doc.get('trusted')}.sqlite")
+        p.write_text(json.dumps(doc))
+        for _ in range(30):
+            assert _call_as("acc-free") == ""
+        assert quota.peek("u-free").used == 0, "untrusted list: not refused, so not counted"
+        assert _call_as("acc-twin-a") == "" and quota.peek("u-twin").used == 1, "blocked before: counted"
+    p.write_text(good)
+    (bdir / "blocked.json").unlink()
+
+    # Reconnect with a different Skool account while the client is cached (4 h):
+    # the next call counts against, and is freed by, the account connected now.
+    _db("reconnect.sqlite")
+    assert _call_as("acc-free") == "" and quota.peek("u-free").used == 1
+    sessions.save("acc-free", _cookie("u-pay"))  # the dashboard, another process
+    assert _call_as("acc-free") == "" and quota.peek("u-free").used == 1, "payer account now: not counted"
+    assert mcp_server._skool_ids["acc-free"] == "u-pay"
+    sessions.save("acc-free", _cookie("u-new2"))
+    # The cached client still acts as the paying Skool account, so nothing is counted
+    # until it is rebuilt (as before 2026-12-21); then the new account counts.
+    assert _call_as("acc-free") == "" and quota.peek("u-new2").used == 0
+    mcp_server._client_built["acc-free"] = -1e12
+    assert _call_as("acc-free") == "" and quota.peek("u-new2").used == 1, "counted against the new account"
+    sessions.delete("acc-free")
+    assert "No Skool session stored" in _call_as("acc-free"), "disconnected: the session message"
+    sessions.save("acc-free", _cookie("u-free"))
+    os.environ.pop("CATKNOWS_KASSE_AB", None)
+
+
+def hosted_self_check():
+    """python -m catknows.mcp_server --self-check on the hosted setup (show_upgrade, forget_skool_session)."""
+    import subprocess
+
+    env = dict(os.environ, PYTHONPATH=str(ROOT))
+    for flag in ("0", "1"):
+        env["CATKNOWS_ALLOW_WRITE"] = flag
+        r = subprocess.run([sys.executable, "-m", "catknows.mcp_server", "--self-check"], cwd=ROOT, env=env,
+                           capture_output=True, text=True, timeout=180)
+        assert r.returncode == 0 and "self-check OK" in r.stdout, (flag, r.stdout[-300:], r.stderr[-800:])
+
+
+def without_apps():
+    """An SDK without MCP Apps (1.x): no card, no show_upgrade in the text, counting unchanged."""
+    import builtins
+    from datetime import date
+
+    real = builtins.__import__
+
+    def no_apps(name, *a, **k):
+        if name == "mcp.server.apps":
+            raise ImportError(name)
+        return real(name, *a, **k)
+
+    builtins.__import__ = no_apps
+    try:
+        assert upgrade_app.extension(lambda: {}) is None
+    finally:
+        builtins.__import__ = real
+    assert "show_upgrade" not in quota.limit_reached(quota.Use(False, 25, date(2027, 1, 1)), card=False)
+
+
 if __name__ == "__main__":
     counter()
+    cleanup()
     _threads()
     _processes()
     broken_file()
     texts()
     gate()
+    connect_and_lists()
     asyncio.run(_wire())
     dashboard_view()
+    hosted_self_check()
+    without_apps()
     tmp.cleanup()
     print("free requests OK (payers never counted, 25 then refusal with plans link, month reset, shared Skool id, "
-          "threads + processes, broken file, notice from 20, one call = one request, card, dashboard)")
+          "threads + processes, broken file, cleanup, login free, untrusted list, reconnect, notice from 20, "
+          "one call = one request, parallel wire calls, purchase, card, dashboard, hosted self-check, no Apps)")

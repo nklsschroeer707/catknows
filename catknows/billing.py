@@ -411,10 +411,11 @@ MAIL_BODY = """Hey :)
 
 Your catknows hosted account is on the free plan: 25 free requests a month
 for the Skool account you connected. Every tool call counts as one request,
-and they come back on the 1st of each month.
+and they come back on the 1st of each month (UTC). How I count them is in
+the privacy policy: https://catknows.app/privacy
 
-Nothing got deleted. Your catknows account, your login and your connected
-Skool session are all still there.
+Had Premium before? Then nothing got deleted: your catknows account, your
+login and your connected Skool session are all still there.
 
 Want it unlimited? Premium in catnose, my Skool community, does that
 ($7 a month or $77 a year). Use the same Skool account you connected to

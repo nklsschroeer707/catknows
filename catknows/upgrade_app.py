@@ -62,11 +62,11 @@ font-weight:600;text-decoration:none}
 <div class="card" id="card">
 <div class="logo" aria-hidden="true">__LOGO__</div>
 <div>
-<h1 id="head">You've used your __LIMIT__ free catknows requests this month</h1>
+<h1 id="head">Get unlimited catknows with Premium in catnose</h1>
 <p id="body">Premium in catnose, my Skool community, makes catknows unlimited (__PRICE__).
 Use the same Skool account you connected to catknows.</p>
 <a class="btn" id="go" href="__PLANS__" target="_blank" rel="noopener noreferrer">Get Premium in catnose</a>
-<p class="small" id="when">Your free requests come back on the 1st of next month. Nothing got deleted.</p>
+<p class="small" id="when">Every Skool account gets __LIMIT__ free requests a month. Nothing gets deleted.</p>
 </div></div>
 <script>
 (function(){
@@ -92,13 +92,12 @@ Use the same Skool account you connected to catknows.</p>
       document.getElementById("go").style.display = "none";
       document.getElementById("when").textContent = "";
     } else if (typeof s.used === "number" && typeof s.limit === "number") {
-      if (s.used < s.limit) {
-        document.getElementById("head").textContent =
-          (s.limit - s.used) + " of " + s.limit + " free catknows requests left this month";
-      }
+      document.getElementById("head").textContent = s.used >= s.limit
+        ? "You've used your " + s.limit + " free catknows requests this month"
+        : (s.limit - s.used) + " of " + s.limit + " free catknows requests left this month";
       if (s.resets_on_text) {
         document.getElementById("when").textContent =
-          "Your free requests come back on " + s.resets_on_text + ". Nothing got deleted.";
+          "Your free requests reset on " + s.resets_on_text + ". Nothing gets deleted.";
       }
     }
     size();
