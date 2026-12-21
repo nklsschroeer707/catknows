@@ -25,6 +25,11 @@ the check applies the moment they connect).
 Nothing is ever deleted. A refused account keeps its login, its dashboard and
 its stored session; the tools answer with a pointer to the community instead.
 
+Free requests (2026-12-21): a refused account first gets 25 free tool calls a
+month per connected Skool account. That count lives in quota.py, on the MCP
+server's side; this module only decides who would be refused, and stays
+standalone because the root receiver installs it on its own.
+
 Safety: until ``CATKNOWS_KASSE_AB`` is set this is a dry run — the sync reports
 how many accounts *would* be refused and refuses no one. And a list that is
 older than 36 hours, incomplete, or suddenly empty never refuses anyone new;
@@ -46,12 +51,14 @@ COMMUNITY_URL = "https://www.skool.com/cat-knows-1423/about"
 PLANS_URL = "https://www.skool.com/cat-knows-1423/plans"  # Skool's own plan picker, public
 
 # Shown to the AI client (and so to the person) when a tool is refused.
+# The MCP server shows quota.py's texts instead (free requests first); this is
+# the plain answer for anything that calls refusal() on its own.
 REFUSAL = (
-    "catknows hosted runs on the paid tiers (Premium or VIP) of catnose, Niklas' "
-    "community on Skool, and the Skool account connected here is not on one right "
+    "Unlimited catknows hosted comes with Premium (or VIP) in catnose, Niklas' "
+    "community on Skool, and the Skool account connected here is not on it right "
     "now. Nothing was deleted: the catknows account, the login and the connected "
     "Skool session are all still there. Upgrade in catnose with the same Skool "
-    "account and the tools work again within the hour: " + COMMUNITY_URL
+    "account and it works again within the hour: " + PLANS_URL
 )
 
 MAX_LIST_AGE = timedelta(hours=36)
@@ -396,18 +403,22 @@ def _smtp_config() -> dict:
     return cfg
 
 
-MAIL_SUBJECT = "catknows hosted is paused for your account"
+# Sent once when an account first lands on the free plan (a new connection
+# without Premium, or a Premium that ended). Since 2026-12-21 nothing is paused
+# at that point: the account has its 25 free requests a month.
+MAIL_SUBJECT = "catknows hosted: you're on the free plan"
 MAIL_BODY = """Hey :)
 
-catknows hosted now runs on the paid tiers of catnose, my Skool community
-(Premium or VIP). Your Skool account isn't on one of them right now, so the
-tools are paused.
+Your catknows hosted account is on the free plan: 25 free requests a month
+for the Skool account you connected. Every tool call counts as one request,
+and they come back on the 1st of each month.
 
 Nothing got deleted. Your catknows account, your login and your connected
 Skool session are all still there.
 
-To turn the tools back on, upgrade in catnose with the same Skool account you
-connected to catknows. It works again within the hour:
+Want it unlimited? Premium in catnose, my Skool community, does that
+($7 a month or $77 a year). Use the same Skool account you connected to
+catknows, then it works within the hour:
 {url}
 
 Questions? Just reply to this mail.
@@ -432,7 +443,7 @@ def mailer() -> Callable[[dict], None]:
         if cfg.get("replyTo"):
             m["Reply-To"] = cfg["replyTo"]
         m["Subject"] = MAIL_SUBJECT
-        m.set_content(MAIL_BODY.format(url=COMMUNITY_URL))
+        m.set_content(MAIL_BODY.format(url=PLANS_URL))
         port = int(cfg.get("port") or (465 if cfg.get("ssl") == "true" else 587))
         ctx = ssl.create_default_context()
         cls = smtplib.SMTP_SSL if cfg.get("ssl") == "true" else smtplib.SMTP

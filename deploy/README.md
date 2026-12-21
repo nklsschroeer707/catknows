@@ -25,6 +25,9 @@ encrypted sessions later is the migration you don't want.
 > 2026-11-14 a second check sits in front of every Skool tool: a paid tier in
 > the catnose community on Skool (`catknows/billing.py`, see "Paid access
 > through Skool" below). It is a dry run until `CATKNOWS_KASSE_AB` is set.
+> Since 2026-12-21 an account that check would refuse first gets 25 free
+> requests a month per Skool account (`catknows/quota.py`, see "Free requests"
+> below).
 >
 > The old `catknows_service=true` attribute gated this until 2026-08-14 and no
 > longer does: a per-account approval nobody performs is not a gate, it is a
@@ -464,15 +467,42 @@ operational part:
 * **The switch:** `CATKNOWS_KASSE_AB=1` in `/etc/catknows/env`, then
   `systemctl restart catknows-mcp`. Missing = dry run: nobody is refused, no
   mail, the numbers say who *would* be.
-* **When armed:** an account that is neither founder, exception nor payer gets
-  the community link as the answer of every Skool tool, and one mail through
-  the realm's SMTP account (see "Outbound SMTP is blocked"). Nothing is
-  deleted; login, dashboard and stored session stay. Paying again lets them
-  back in with the next list. `blocked.json` lists who is refused and when.
+* **When armed:** an account that is neither founder, exception nor payer is
+  on the free plan (next section) and gets one mail through the realm's SMTP
+  account (see "Outbound SMTP is blocked"). Once its free requests are used,
+  every Skool tool answers with the plans link. Nothing is deleted; login,
+  dashboard and stored session stay. Paying again makes it unlimited with the
+  next list. `blocked.json` lists who is on the free plan and since when.
 * **Safety:** a list older than 36 h, marked incomplete, or suddenly empty
   refuses no one new (the sender marks the last two; this box checks the age).
   Who was refused under the last good list stays refused. A state file that
   does not parse fails *open* — refusing a paying user is the worse failure.
+
+## Free requests
+
+Since 2026-12-21 every account the paid check would refuse gets 25 free tool
+calls per calendar month (UTC), counted per connected Skool account
+(`catknows/quota.py` has the reasons). Payers, founders and gift exceptions
+never reach the counter. The dry run counts nobody.
+
+* **Where:** one SQLite file, `CATKNOWS_QUOTA_DB`, default
+  `/var/lib/catknows/free-requests.sqlite`. The MCP server creates it (mode
+  0600, WAL) on the first free request; the dashboard only reads it. Both run
+  as `catknows`, and `/var/lib/catknows` is already their `ReadWritePaths`, so
+  there is nothing to create, no migration, no new unit.
+* **What:** `skool_id, month, n`. Rows older than the current month and the two
+  before it are deleted on the next write (PRIVACY.md §2.8).
+* **Look at it:** `sudo -u catknows sqlite3 /var/lib/catknows/free-requests.sqlite
+  'select month, count(*), sum(n), sum(n >= 25) from free_requests group by month'`
+  (accounts, requests, accounts at the limit per month).
+* **Broken file:** the server logs `free request counter failed, counting in
+  memory` and keeps counting in memory, still 25 per account and month, until
+  the file works again or the process restarts. Payers are never affected.
+  Move the broken file aside; the next request creates a new one (everyone's
+  count for the month starts again at 0).
+* **Card:** on SDK 2.x the server registers `show_upgrade` with an MCP Apps
+  card (`catknows/upgrade_app.py`); from the 20th free request on, results
+  carry one line "x of 25 free requests left".
 
 ## Testing from the box itself
 

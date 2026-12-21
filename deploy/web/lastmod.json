@@ -1,15 +1,15 @@
 {
  "/": {
-  "date": "2026-12-20",
-  "sha256": "6aa97061d6d9613caf30f2d9b2ec49582b11b61c06427ecf2d9e9065098148e3"
+  "date": "2026-12-21",
+  "sha256": "27e4dfcbd74bc6c5cd65c91c886d6464c0907ea89a312b7410dd964b9bf28561"
  },
  "/dpa": {
   "date": "2026-08-11",
   "sha256": "9b4a40f1233f9b12b2d69096165e10eb472d0cd9c2c40b00f4f97da03d3028f6"
  },
  "/faq": {
-  "date": "2026-11-18",
-  "sha256": "cdeacebe62b04d9197d56fec521dd7dce0dc1906212db027d3b8617cd450a517"
+  "date": "2026-12-21",
+  "sha256": "8f07a370deee4a9b0b745dac8c8a14e110fe77c9196f5bdbfbf07c446b0ecc73"
  },
  "/impressum": {
   "date": "2026-12-20",
@@ -20,7 +20,7 @@
   "sha256": "c920ef0538ec880d93abb64d6d0e461a7fb4ad64b88b29a16c9b5984420e0460"
  },
  "/privacy": {
-  "date": "2026-11-15",
-  "sha256": "abafcdc80d8cdb72a796d7dfa839926fc3b229deb116581c140d54f0adee5ca8"
+  "date": "2026-12-21",
+  "sha256": "1fdef0f9b0406f9359974600363086f9dedde2b2cf4d5f6ab5a08e402ee3d2ca"
  }
 }

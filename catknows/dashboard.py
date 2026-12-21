@@ -347,25 +347,43 @@ async def status(request):
     if s is None:
         return JSONResponse({"signed_in": False, "skool_connected": False, "paused": False})
     stored = sessions.enabled() and sessions.load(s["subject"]) is not None
+    free = _free_requests(s["subject"]) if stored else None
     return JSONResponse(
         {"signed_in": True, "email": s["email"], "skool_connected": stored,
-         "paused": _paused(s["subject"])})
+         "paused": bool(free and free["used_up"]), "free": free})
 
 
-def _paused(subject: str) -> bool:
-    """Are this account's tools paused by the paid check (billing.py)?
+def _free_requests(subject: str) -> dict | None:
+    """This account's free requests this month (quota.py), or None when it has no limit.
+
+    None for payers, founders, gift exceptions, the dry run, an untrusted list
+    and anything unsure: the same "unsure means no notice" as before.
 
     Li Briki, 2026-11-23: paused within the hour of signing up, and the page
-    said nothing, so she registered again six times. Asks the same list the
-    MCP server refuses on. Unsure means no notice.
+    said nothing, so she registered again six times. Since 2026-12-21 the
+    paid check first hands out 25 free requests a month, so "paused" means
+    those are used up; the page shows the count before that.
     """
-    from . import billing
+    from . import billing, quota
 
     try:
         cookie = sessions.load(subject) if sessions.enabled() else None
-        return bool(cookie) and billing.paused(subject, billing.skool_user_id(cookie))
+        sid = billing.skool_user_id(cookie) if cookie else ""
+        if not cookie or not billing.paused(subject, sid):
+            return None
+        use = quota.peek(sid)
+        if use is None:
+            return None
+        return {"used": use.used, "limit": use.limit, "left": use.left, "used_up": not use.allowed,
+                "resets_on": use.resets.isoformat(), "resets_on_text": quota.say_date(use.resets)}
     except Exception:
-        return False
+        return None
+
+
+def _paused(subject: str) -> bool:
+    """Are this account's tools refused right now (free requests used up)?"""
+    free = _free_requests(subject)
+    return bool(free and free["used_up"])
 
 
 async def password_login(request):
@@ -606,11 +624,13 @@ async def connect(request):
         return RedirectResponse("/auth/login", status_code=302)
 
     stored = sessions.enabled() and sessions.load(me["subject"]) is not None
+    free = _free_requests(me["subject"]) if stored else None
     return HTMLResponse(_page_connect(
         me["email"], stored,
         skool=sessions.label(me["subject"]) if stored else "",
         cleared=bool(me.get("cleared")),
-        paused=stored and _paused(me["subject"]),
+        paused=bool(free and free["used_up"]),
+        free=free,
     ))
 
 
@@ -825,7 +845,7 @@ def _panel(email: str, stored: bool, skool: str, cleared: bool, paused: bool = F
     from html import escape
 
     if stored and paused:
-        cls, who = "off", "Tools paused"
+        cls, who = "off", "Free requests used up"
     elif stored and cleared:
         cls, who = "on", skool or "Skool connected"
     elif stored:
@@ -842,23 +862,36 @@ def _panel(email: str, stored: bool, skool: str, cleared: bool, paused: bool = F
 
 
 PAUSED_NOTE = (
-    '<h2>Your tools are paused</h2>'
-    '<p>Hosted needs Premium or VIP in catnose, my Skool community. Upgrade with '
-    'the Skool account you connected here and it works again within the hour.</p>'
+    '<h2>Your {limit} free requests for this month are used</h2>'
+    '<p>They come back on {when}. Want to keep going now? Premium in catnose, my '
+    'Skool community, makes catknows unlimited ($7 a month or $77 a year). Upgrade '
+    'with the Skool account you connected here and it works again within the hour.</p>'
     '<p>Your account, your login and your Skool connection stay as they are :)</p>'
     '<p><a href="{plans}" target="_blank" rel="noopener">Get Premium in catnose</a> · '
     '<a href="{url}" target="_blank" rel="noopener">Open the community</a></p>'
 )
 
+FREE_NOTE = (
+    '<p class="ok">A Skool session is stored for your account.</p>'
+    '<p>Free plan: <strong>{used} of {limit}</strong> requests used this month. '
+    'They reset on {when}. Premium in catnose makes it unlimited: '
+    '<a href="{plans}" target="_blank" rel="noopener">see the plans</a></p>'
+)
+
 
 def _page_connect(email: str, stored: bool, skool: str = "", cleared: bool = True,
-                  paused: bool = False) -> str:
+                  paused: bool = False, free: dict | None = None) -> str:
     from html import escape
 
     from .billing import COMMUNITY_URL, PLANS_URL
+    from .quota import FREE_LIMIT, resets_on, say_date
 
+    when = escape(str((free or {}).get("resets_on_text") or say_date(resets_on(datetime.datetime.now(datetime.timezone.utc)))))
+    limit = int((free or {}).get("limit") or FREE_LIMIT)
     if stored and paused:
-        state = PAUSED_NOTE.format(url=COMMUNITY_URL, plans=PLANS_URL)
+        state = PAUSED_NOTE.format(url=COMMUNITY_URL, plans=PLANS_URL, limit=limit, when=when)
+    elif stored and free and cleared:
+        state = FREE_NOTE.format(used=int(free["used"]), limit=limit, when=when, plans=PLANS_URL)
     elif not cleared:
         # Since the manual gate came out (2026-08-14) this means one thing: the
         # address is not confirmed yet. Naming it beats letting them connect

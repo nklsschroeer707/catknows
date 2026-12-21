@@ -38,7 +38,23 @@ try:  # MCP SDK 2.x
 except ImportError:  # MCP SDK 1.x called the same thing FastMCP
     from mcp.server.fastmcp import FastMCP as MCPServer
 
-from . import audit, billing, normalize, sessions, vault
+from . import audit, billing, normalize, quota, sessions, upgrade_app, vault
+
+try:  # MCP SDK 2.x
+    from mcp.server.mcpserver.exceptions import ToolError as _ToolError
+except ImportError:  # 1.x
+    from mcp.server.fastmcp.exceptions import ToolError as _ToolError
+
+
+class ToolRefusal(_ToolError, RuntimeError):
+    """A refusal written for the person, passed to the client word for word.
+
+    SDK 2.x hands any other exception from a tool to the client only as
+    "Error executing tool X" (measured with mcp 2.2.0 on 2026-12-21): the
+    free-requests text and its plans link would never arrive. A ToolError
+    keeps its message. Still a RuntimeError, so callers catching that see no
+    change.
+    """
 
 
 def _auth_kwargs() -> dict[str, Any]:
@@ -70,12 +86,22 @@ def _auth_kwargs() -> dict[str, Any]:
 
 
 def _extensions() -> dict:
-    """The skills catknows hands to the client (see skills_ext), where the SDK can."""
+    """The skills catknows hands to the client (see skills_ext), where the SDK can.
+
+    On the hosted server (per-user sessions on) also the upgrade card and the
+    "free requests left" line (upgrade_app, quota.py).
+    """
     try:
         from . import skills_ext
-        return {"extensions": [skills_ext.extension()]}
+        found = [skills_ext.extension()]
     except ImportError:  # SDK without the extension interface: tools only
         return {}
+    if sessions.enabled():
+        from . import upgrade_app
+
+        if (apps := upgrade_app.extension(lambda: _upgrade_status())) is not None:
+            found.append(apps)
+    return {"extensions": found}
 
 
 mcp = MCPServer("catknows", **_auth_kwargs(), **_extensions())
@@ -112,8 +138,16 @@ def _with_audit_context(fn):
         bound.apply_defaults()
         fields = {dest: bound.arguments.get(src, "")
                   for src, dest in _AUDIT_ARGS.items()}
-        with audit.context(fn.__name__, **fields):
-            return fn(*args, **kwargs)
+        # One free request per tool call, however often the tool asks for a
+        # client (quota.py). The hosted interceptor already opened this call's
+        # dict; anywhere else (stdio, tests) the call opens its own.
+        token = upgrade_app.CALL.set({}) if upgrade_app.CALL.get() is None else None
+        try:
+            with audit.context(fn.__name__, **fields):
+                return fn(*args, **kwargs)
+        finally:
+            if token is not None:
+                upgrade_app.CALL.reset(token)
 
     return wrapper
 
@@ -240,7 +274,7 @@ def _get_client():
                 # access to the box. There is deliberately no tool that takes a
                 # cookie — it is a year-long bearer token for the whole account
                 # and must not go through a chat.
-                raise RuntimeError(
+                raise ToolRefusal(
                     "No Skool session stored for you yet. Open "
                     "https://catknows.app/connect and log in to Skool there — a "
                     "browser runs on the server and is streamed to you, so your "
@@ -257,8 +291,10 @@ def _get_client():
         # Paid check on every call, not only when the client is built: a churn
         # must reach a long-lived process. A refused account keeps everything —
         # login, dashboard, stored session; only the tools say why they stop.
-        if reason := billing.refusal(subject, _skool_ids.get(subject, "")):
-            raise RuntimeError(reason)
+        # Since 2026-12-21 an account the check refuses first spends its free
+        # requests (quota.py); payers never get here.
+        if billing.refusal(subject, _skool_ids.get(subject, "")):
+            _spend_free_request(_skool_ids.get(subject, ""))
         return _clients[subject]
 
     if _client is None:
@@ -288,6 +324,56 @@ def _get_client():
                     session = login(profile_dir=_profile_dir(), headless=False)
         _client = SkoolClient(session)
     return _client
+
+
+def _spend_free_request(skool_id: str) -> None:
+    """Count this tool call against the Skool account's free requests, or raise the refusal.
+
+    Counted once per tool call (upgrade_app.CALL), not per _get_client(). An
+    unreadable Skool id cannot be counted, so it is refused as before.
+    """
+    call = upgrade_app.CALL.get()
+    if call is not None and "free" in call:
+        use = call["free"]
+    else:
+        use = quota.consume(skool_id) if skool_id else None
+        if call is not None:
+            call["free"] = use
+    if use is None:
+        raise ToolRefusal(quota.NO_ID)
+    if not use.allowed:
+        raise ToolRefusal(quota.limit_reached(use, card=_upgrade_card_on()))
+    if call is not None and use.used >= quota.NOTICE_FROM:
+        call["notice"] = quota.notice(use)
+
+
+def _upgrade_card_on() -> bool:
+    return any(t.name == "show_upgrade" for t in mcp._tool_manager.list_tools())
+
+
+def _upgrade_status() -> dict:
+    """What show_upgrade answers: this account's free requests, or that it has no limit."""
+    from datetime import timezone
+
+    subject = _subject()
+    sid = _skool_ids.get(subject, "")
+    if not sid and subject:
+        cookie = sessions.load(subject)
+        sid = billing.skool_user_id(cookie) if cookie else ""
+    now = datetime.now(timezone.utc)
+    if subject and sid and not billing.refusal(subject, sid, now):
+        return {"unlimited": True, "plans_url": quota.PLANS_URL,
+                "message": "This catknows account has no request limit. Nothing to upgrade :)"}
+    use = quota.peek(sid, now) if sid else None
+    resets = quota.resets_on(now)
+    out = {"unlimited": False, "limit": quota.FREE_LIMIT, "plans_url": quota.PLANS_URL,
+           "resets_on": resets.isoformat(), "resets_on_text": quota.say_date(resets)}
+    if use is not None:
+        out["used"] = use.used
+    left = f"{use.left} of {use.limit} free requests left this month. " if use is not None else ""
+    out["message"] = (f"{left}Free requests reset on {quota.say_date(resets)}. Premium in catnose, "
+                      f"{quota.PRICE}, makes catknows unlimited: {quota.PLANS_URL}")
+    return out
 
 
 def _cap(limit: int, raw: bool) -> tuple[int, dict | None]:
@@ -3583,6 +3669,10 @@ _DESTRUCTIVE = {
     "set_tier_benefits",
 }
 
+# Hosted-only tools that never talk to Skool: show_upgrade (upgrade_app.py)
+# only reads this account's free-request count on the box.
+_LOCAL_READ = {"show_upgrade"}
+
 # Titles shown in the client's own tool list (Claude's Actions panel, for one).
 # The protocol has no "off by default" flag — whether an action starts enabled
 # is the client's call, and destructive_hint is the only lever we have: it puts
@@ -3603,7 +3693,7 @@ def _annotate_tools() -> None:
     from mcp.types import ToolAnnotations
 
     for tool in mcp._tool_manager.list_tools():
-        read_only = tool.name in _READ_ONLY
+        read_only = tool.name in _READ_ONLY or tool.name in _LOCAL_READ
         tool.annotations = ToolAnnotations(
             title=_TITLES.get(tool.name),
             read_only_hint=read_only,
@@ -3614,7 +3704,7 @@ def _annotate_tools() -> None:
             # Reads hit a live community, so repeating one can return something
             # different; it just doesn't *change* anything.
             idempotent_hint=False,
-            open_world_hint=True,
+            open_world_hint=tool.name not in _LOCAL_READ,
         )
 
 

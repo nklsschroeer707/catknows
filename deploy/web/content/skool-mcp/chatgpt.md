@@ -4,7 +4,7 @@ title: "Skool MCP for ChatGPT: add Skool as a custom MCP server"
 description: "Connect Skool to ChatGPT by hand: which plans can add a custom MCP server, the exact clicks, the @ mention trick, and why the free plan gets stuck."
 h1: "Skool MCP for ChatGPT: connect Skool by hand"
 label: ChatGPT
-updated: 2026-12-20
+updated: 2026-12-21
 schema: howto
 faq:
   - q: "Can I use a Skool MCP with ChatGPT?"
@@ -80,9 +80,9 @@ Your plan or workspace doesn't allow it. On a company workspace ask your admin. 
 
 That's what I told the member above, and I was too quick. ChatGPT only talks to MCP servers on the internet, and the free version runs on your own computer. <!-- Quelle: help.openai.com/en/articles/12584461 (ChatGPT verbindet sich mit Remote-MCP-Servern; lokale nur über Secure MCP Tunnel); eigener Kommentar Niklas 13.10.2026 in skool.sqlite --> The free version is great with Claude Desktop, Claude Code or an editor. In ChatGPT you want the hosted address.
 
-### "Your tools are paused"
+### "You've used all 25 free catknows requests for this month"
 
-Hosted needs Premium in catnose, bought with the same Skool account you connected. Then it works again within the hour. <!-- Quelle: deploy/web/index.html „Your tools are paused“, origin/hosted-mcp c007683 -->
+The 25 free requests come back on the 1st of next month. For unlimited, get Premium in [catnose](https://www.skool.com/cat-knows-1423/plans) with the same Skool account you connected. Then it works again within the hour. <!-- Quelle: deploy/web/index.html „Your tools are paused“, origin/hosted-mcp c007683 -->
 
 ### ChatGPT answers but clearly didn't look
 

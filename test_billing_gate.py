@@ -2,7 +2,8 @@
 
 catknows hosted is billed through the catnose community on Skool (2026-11-13).
 `_get_client()` is the one door every Skool tool goes through, so the check
-lives there: a refused account gets the community link as the tool's error,
+lives there: a refused account first spends its 25 free requests a month
+(quota.py), then gets the plans link as the tool's error,
 and keeps its login, its dashboard and its stored session. The token check
 (`may_use_service`) stays email-only on purpose — a 401 there would send the AI
 client into a re-login loop instead of telling the person what to do.
@@ -23,9 +24,10 @@ tmp = tempfile.TemporaryDirectory()
 os.environ["CATKNOWS_SESSION_DIR"] = str(Path(tmp.name, "sessions"))
 os.environ["CATKNOWS_SESSION_KEY"] = Fernet.generate_key().decode()
 os.environ["CATKNOWS_BILLING_DIR"] = str(Path(tmp.name, "billing"))
+os.environ["CATKNOWS_QUOTA_DB"] = str(Path(tmp.name, "free-requests.sqlite"))
 os.environ.pop("CATKNOWS_KASSE_AB", None)
 
-from catknows import billing, mcp_server, sessions  # noqa: E402
+from catknows import billing, mcp_server, quota, sessions  # noqa: E402
 
 
 def _cookie(uid):
@@ -58,8 +60,12 @@ assert _call_as("acc-free") == "", "without CATKNOWS_KASSE_AB nobody is refused"
 os.environ["CATKNOWS_KASSE_AB"] = "1"
 assert _call_as("acc-pay") == "", "a payer goes through"
 assert _call_as("acc-founder") == "", "a founder goes through"
+# Since 2026-12-21 a refused account first spends 25 free requests a month
+# (quota.py, test_free_requests.py); then the refusal points at the plans.
+for _ in range(quota.FREE_LIMIT):
+    assert _call_as("acc-free") == "", "free requests go through"
 msg = _call_as("acc-free")
-assert msg == billing.REFUSAL and billing.COMMUNITY_URL in msg, msg
+assert msg == quota.limit_reached(quota.peek("u-free"), card=True) and billing.PLANS_URL in msg, msg
 assert sessions.load("acc-free"), "a refusal must not touch the stored session"
 assert "No Skool session stored" in _call_as("acc-nobody"), "not connected: the old message, not the paywall"
 
@@ -69,7 +75,8 @@ p = Path(os.environ["CATKNOWS_BILLING_DIR"], "payers.json")
 doc = json.loads(p.read_text())
 doc["payers"] = {"u-other": {"state": "active"}}
 p.write_text(json.dumps(doc))
-assert _call_as("acc-pay") == billing.REFUSAL, "the cached client must be re-checked"
+assert _call_as("acc-pay") == "" and quota.peek("u-pay").used == 1, \
+    "the cached client must be re-checked: a churned payer now spends free requests"
 
 # The token check is unchanged: email only.
 from catknows.auth_oauth import may_use_service  # noqa: E402
@@ -77,4 +84,5 @@ assert may_use_service({"email_verified": True}) == ""
 
 os.environ.pop("CATKNOWS_KASSE_AB", None)
 tmp.cleanup()
-print("billing gate OK (dry run, payer, founder, refusal keeps the session, re-check of cached clients)")
+print("billing gate OK (dry run, payer, founder, free requests then refusal, refusal keeps the session, "
+      "re-check of cached clients)")

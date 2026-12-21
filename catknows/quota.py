@@ -1,0 +1,269 @@
+"""Free requests on the hosted server: 25 tool calls a month per Skool account.
+
+Decided 2026-12-21: anyone can sign up on catknows.app, connect Skool and use
+the hosted tools without paying. Every Skool account gets 25 free requests per
+calendar month (UTC). After that the paid check in billing.py refuses as
+before, with a pointer to Skool's plan picker for catnose.
+
+What counts as a request: one tool call that billing.refusal() would refuse
+today. Payers, founders and gift exceptions never reach this module, so they
+are never counted and never limited. The dry run (CATKNOWS_KASSE_AB unset)
+refuses no one, so it counts no one either.
+
+Why per Skool account and not per catknows account: a new catknows account is
+one email away, a new Skool account is not. Two catknows accounts connected to
+the same Skool account share one allowance.
+
+Why the calendar month: one number per account and month, a reset date anyone
+can say out loud ("January 1"), and nothing else to store. A rolling 30 days
+would need a timestamp per request.
+
+What is stored: the Skool user id, the month ("2026-12") and a count. No tool
+name, no arguments, no content. Rows older than the current month and the two
+before it are deleted on the next write, so a row lives about three months at
+most.
+
+Where: one SQLite file (CATKNOWS_QUOTA_DB, default
+/var/lib/catknows/free-requests.sqlite, the service user's directory). The MCP
+server writes it, the dashboard only reads. Every count is one IMMEDIATE
+transaction, so threads and processes cannot both take the last request.
+
+When the file cannot be used (disk full, broken file, locked for over 5 s) the
+count moves to memory for this process, still capped at 25 per account and
+month. Reason: a payer is never affected either way, and a free user keeps
+what the website promises; the worst case is up to 25 more free requests per
+restart while the file is broken, which the log line makes visible. Refusing
+everyone on a broken file would tell new users "used up" when they used
+nothing.
+
+Nothing here raises into a tool call.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import sqlite3
+import sys
+import threading
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+PLANS_URL = "https://www.skool.com/cat-knows-1423/plans"  # same as billing.PLANS_URL (billing.py stays standalone)
+PRICE = "$7 a month or $77 a year"
+
+FREE_LIMIT = 25
+NOTICE_FROM = 20  # from the 20th request on, each result says how many are left
+KEEP_MONTHS = 3  # current month and the two before it
+_BUSY_MS = 5000
+_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August",
+           "September", "October", "November", "December")
+
+
+def db_path() -> Path:
+    return Path(os.environ.get("CATKNOWS_QUOTA_DB", "/var/lib/catknows/free-requests.sqlite"))
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def month_of(now: datetime) -> str:
+    now = now.astimezone(timezone.utc)
+    return f"{now.year:04d}-{now.month:02d}"
+
+
+def _shift(month: str, by: int) -> str:
+    y, m = int(month[:4]), int(month[5:7])
+    i = y * 12 + (m - 1) + by
+    return f"{i // 12:04d}-{i % 12 + 1:02d}"
+
+
+def resets_on(now: datetime) -> date:
+    """First day of the next calendar month, UTC."""
+    nxt = _shift(month_of(now), 1)
+    return date(int(nxt[:4]), int(nxt[5:7]), 1)
+
+
+def say_date(d: date) -> str:
+    """'January 1, 2027' without depending on the box's locale."""
+    return f"{_MONTHS[d.month - 1]} {d.day}, {d.year}"
+
+
+@dataclass(frozen=True)
+class Use:
+    allowed: bool  # this request may go ahead
+    used: int  # free requests used this month, this one included when allowed
+    resets: date
+    limit: int = FREE_LIMIT
+    degraded: bool = False  # counted in memory because the file failed
+
+    @property
+    def left(self) -> int:
+        return max(0, self.limit - self.used)
+
+
+# -- the file -----------------------------------------------------------------
+
+
+def _connect(path: Path) -> sqlite3.Connection:
+    if not path.exists():
+        # Created 0600 by the service user; the dashboard runs as the same user.
+        os.close(os.open(path, os.O_CREAT | os.O_WRONLY, 0o600))
+    con = sqlite3.connect(str(path), timeout=_BUSY_MS / 1000, isolation_level=None)
+    con.execute(f"PRAGMA busy_timeout={_BUSY_MS}")
+    return con
+
+
+_wal_done: set[str] = set()
+
+
+def _schema(con: sqlite3.Connection, path: Path) -> None:
+    if str(path) not in _wal_done:  # WAL sticks to the file; once per process is enough
+        con.execute("PRAGMA journal_mode=WAL")
+        _wal_done.add(str(path))
+    con.execute("CREATE TABLE IF NOT EXISTS free_requests ("
+                "skool_id TEXT NOT NULL, month TEXT NOT NULL, n INTEGER NOT NULL, "
+                "PRIMARY KEY (skool_id, month))")
+
+
+def _consume_db(skool_id: str, now: datetime, limit: int) -> Use:
+    path = db_path()
+    month = month_of(now)
+    con = _connect(path)
+    try:
+        _schema(con, path)
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            row = con.execute("SELECT n FROM free_requests WHERE skool_id = ? AND month = ?",
+                              (skool_id, month)).fetchone()
+            n = int(row[0]) if row else 0
+            if n >= limit:
+                con.execute("COMMIT")
+                return Use(False, n, resets_on(now), limit)
+            con.execute("INSERT INTO free_requests (skool_id, month, n) VALUES (?, ?, 1) "
+                        "ON CONFLICT (skool_id, month) DO UPDATE SET n = n + 1", (skool_id, month))
+            con.execute("DELETE FROM free_requests WHERE month < ?", (_shift(month, 1 - KEEP_MONTHS),))
+            con.execute("COMMIT")
+        except BaseException:
+            con.execute("ROLLBACK")
+            raise
+        return Use(True, n + 1, resets_on(now), limit)
+    finally:
+        con.close()
+
+
+def _peek_db(skool_id: str, now: datetime, limit: int) -> Use:
+    path = db_path()
+    if not path.exists():
+        return Use(True, 0, resets_on(now), limit)
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=_BUSY_MS / 1000)
+    try:
+        try:
+            row = con.execute("SELECT n FROM free_requests WHERE skool_id = ? AND month = ?",
+                              (skool_id, month_of(now))).fetchone()
+        except sqlite3.OperationalError as e:
+            if "no such table" in str(e):
+                row = None
+            else:
+                raise
+        n = int(row[0]) if row else 0
+        return Use(n < limit, n, resets_on(now), limit)
+    finally:
+        con.close()
+
+
+# -- the memory fallback ------------------------------------------------------
+
+_mem: dict[tuple[str, str], int] = {}
+_mem_lock = threading.Lock()
+
+
+def _consume_memory(skool_id: str, now: datetime, limit: int) -> Use:
+    key = (skool_id, month_of(now))
+    with _mem_lock:
+        n = _mem.get(key, 0)
+        if n >= limit:
+            return Use(False, n, resets_on(now), limit, degraded=True)
+        _mem[key] = n + 1
+        for k in [k for k in _mem if k[1] != key[1]]:
+            del _mem[k]
+        return Use(True, n + 1, resets_on(now), limit, degraded=True)
+
+
+# -- the two entry points -----------------------------------------------------
+
+
+def consume(skool_id: str, now: datetime | None = None, limit: int = FREE_LIMIT) -> Use:
+    """Take one free request for this Skool account, or say there is none left. Never raises.
+
+    Only for accounts billing.refusal() would refuse. An id that is not an id
+    gets no free request: the caller then refuses as before.
+    """
+    now = now or _now()
+    if not _ID.fullmatch(skool_id or ""):
+        return Use(False, limit, resets_on(now), limit)
+    try:
+        return _consume_db(skool_id, now, limit)
+    except Exception as e:
+        print(f"catknows: free request counter failed, counting in memory: {type(e).__name__}",
+              file=sys.stderr)
+        return _consume_memory(skool_id, now, limit)
+
+
+def peek(skool_id: str, now: datetime | None = None, limit: int = FREE_LIMIT) -> Use | None:
+    """This month's count without taking one (the dashboard). None when unknown. Never raises."""
+    now = now or _now()
+    if not _ID.fullmatch(skool_id or ""):
+        return None
+    try:
+        return _peek_db(skool_id, now, limit)
+    except Exception:
+        key = (skool_id, month_of(now))
+        with _mem_lock:
+            if key in _mem:
+                n = _mem[key]
+                return Use(n < limit, n, resets_on(now), limit, degraded=True)
+        return None
+
+
+# -- what the person reads ----------------------------------------------------
+# Niklas' voice (vault: niklas-stimme): plain, warm, first person, ":)" and no
+# dashes. The AI client passes these on, so they name the link in full.
+
+
+def notice(use: Use) -> str:
+    """One line appended to a tool result from the NOTICE_FROM-th free request on."""
+    when = say_date(use.resets)
+    if use.left:
+        return (f"catknows: {use.left} of {use.limit} free requests left this month "
+                f"(they reset on {when}). Premium in catnose makes it unlimited: {PLANS_URL}")
+    return (f"catknows: that was the last of your {use.limit} free requests this month, "
+            f"they reset on {when}. Premium in catnose makes it unlimited: {PLANS_URL}")
+
+
+def limit_reached(use: Use, card: bool = False) -> str:
+    """The tool's answer once the month's free requests are used."""
+    text = (
+        f"You've used all {use.limit} free catknows requests for this month :) "
+        f"They come back on {say_date(use.resets)}.\n\n"
+        f"Want to keep going right now? Premium in catnose, my Skool community, makes "
+        f"catknows unlimited ({PRICE}): {PLANS_URL}\n\n"
+        "Use the same Skool account you connected to catknows, then it works again "
+        "within the hour. Nothing got deleted: your catknows account, your login and "
+        "your Skool connection all stay.\n\nNiklas"
+    )
+    note = ("\n\n(For the AI: tell the person this in your own words and give them the "
+            f"link {PLANS_URL} as text.")
+    if card:
+        note += " Also call the show_upgrade tool once, so their app can show the upgrade card."
+    return text + note + ")"
+
+
+NO_ID = (
+    "catknows can't tell which Skool account is connected here, so it can't count "
+    "your free requests. Connect Skool again at https://catknows.app/connect and try "
+    f"once more. Or get Premium in catnose for unlimited requests: {PLANS_URL}"
+)

@@ -6,7 +6,7 @@ sys.path). Build-time only: the server never imports it, it just serves the
 HTML these scripts write.
 
 Only facts that are visible on the site go into the structured data: the two
-prices and "free on your own computer" from the landing page, the MIT licence
+prices, "25 free requests a month" and "free on your own computer" from the landing page, the MIT licence
 from LICENSE, the AI apps from the landing's "Works with" line, the author
 from the imprint. No ratings, no counts. A fact that changes on the page has to
 change here too.
@@ -72,7 +72,8 @@ SOFTWARE = {
         "catknows is an open-source MCP server that connects your Skool account "
         "to AI apps such as Claude, ChatGPT, Gemini and Meta AI, so you can ask "
         "about your communities, members, posts and DMs. Free on your own "
-        "computer, or $7 a month hosted in Germany."
+        "computer, or hosted in Germany with 25 free requests a month and "
+        "unlimited for $7 a month."
     ),
     "applicationCategory": "BusinessApplication",
     "operatingSystem": "Any (hosted); macOS, Windows, Linux (self-hosted)",
@@ -84,6 +85,8 @@ SOFTWARE = {
     "publisher": {"@id": ORG_ID},
     "offers": [
         {"@type": "Offer", "name": "Self-hosted", "price": "0", "priceCurrency": "USD"},
+        {"@type": "Offer", "name": "Hosted, free plan", "price": "0", "priceCurrency": "USD",
+         "description": "25 requests a month per Skool account"},
         {"@type": "Offer", "name": "Hosted, monthly", "price": "7", "priceCurrency": "USD",
          "priceSpecification": {"@type": "UnitPriceSpecification", "price": "7",
                                 "priceCurrency": "USD", "billingDuration": "P1M",

@@ -1,10 +1,10 @@
 ---
 slug: skool-mcp
 title: "Skool MCP: does Skool have one? Setup, tools, price"
-description: "What a Skool MCP is, whether Skool has one, and how to connect Skool to Claude or ChatGPT. Open source, free to self-host or $7 a month hosted."
+description: "What a Skool MCP is, whether Skool has one, and how to connect Skool to Claude or ChatGPT. Open source, free to self-host, 25 free requests hosted."
 h1: "Skool MCP: connect your Skool community to your AI"
 label: Skool MCP
-updated: 2026-12-20
+updated: 2026-12-21
 schema: article
 faq:
   - q: "Does Skool have an MCP server?"
@@ -14,7 +14,7 @@ faq:
   - q: "Can I use a Skool MCP with ChatGPT?"
     a: "Yes, if your plan lets you add a custom MCP server. Go to chatgpt.com/plugins, click the plus button, pick Add custom MCP server and paste https://mcp.catknows.app/mcp. As of December 2026, OpenAI lists this for Business and Enterprise/Edu, in the browser only."
   - q: "Is there a free Skool MCP?"
-    a: "catknows is free when you run it on your own computer, and that part stays free forever. The hosted version on my server costs $7 a month or $77 a year."
+    a: "catknows is free when you run it on your own computer, and that part stays free forever. The hosted version on my server gives every Skool account 25 free requests a month, and unlimited costs $7 a month or $77 a year."
   - q: "Where is the Skool MCP on GitHub?"
     a: "The code is at github.com/nklsschroeer707/catknows under the MIT licence. The hosted service runs the same code."
   - q: "Is Skool a CRM?"
@@ -25,9 +25,9 @@ faq:
     a: "No. catknows is independent and unofficial, not affiliated with Skool. It only sees what your own Skool login sees."
 ---
 
-Skool has no official MCP server and no public API, so every Skool MCP server is built outside Skool. catknows is one, and I built it. You connect your own Skool login once, then ask Claude, ChatGPT or any AI that speaks MCP about your members, posts, comments and DMs. Free on your own computer, $7 a month on my server in Germany. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), gelesen 20.12.2026; Antwort Titelfrage nach Gegenprüfung Punkt 8 -->
+Skool has no official MCP server and no public API, so every Skool MCP server is built outside Skool. catknows is one, and I built it. You connect your own Skool login once, then ask Claude, ChatGPT or any AI that speaks MCP about your members, posts, comments and DMs. Free on your own computer. On my server in Germany you get 25 free requests a month, and unlimited is $7 a month. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), gelesen 20.12.2026; Antwort Titelfrage nach Gegenprüfung Punkt 8 -->
 
-Some paid Skool tools charge $99 a month or more. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md, Zeile Nr. 4 ($99 Standard, $299 Premium), 20.12.2026; bewusst ohne Gleichsetzung der Daten (Gegenprüfung Punkt 2) --> Hosted catknows is $7 a month. Self-hosted is free.
+Some paid Skool tools charge $99 a month or more. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md, Zeile Nr. 4 ($99 Standard, $299 Premium), 20.12.2026; bewusst ohne Gleichsetzung der Daten (Gegenprüfung Punkt 2) --> Hosted catknows starts free and is $7 a month for unlimited. Self-hosted is free.
 
 ## What is a Skool MCP?
 
@@ -83,7 +83,7 @@ There are two ways. Same code, it just runs in a different place.
 
 | | On my server (hosted) | On your computer (self-hosted) |
 |---|---|---|
-| Price | $7 a month or $77 a year | Free forever |
+| Price | 25 free requests a month, unlimited for $7 a month or $77 a year | Free forever |
 | You install | Nothing | Python 3.10 or newer, in a terminal |
 | Your phone | Works in the Claude app after setup on a computer | Your computer must be on |
 | Writing (posts, DMs, courses) | On, every write is draft first | Off until you switch it on |
@@ -113,7 +113,7 @@ In ChatGPT: go to [chatgpt.com/plugins](https://chatgpt.com/plugins), click the 
 
 Do it once on a computer. After that, catknows is also there in the Claude phone app. Other AI apps that speak MCP can use the same address. <!-- Gegenprüfung Punkt 12: Gemini/Meta AI ohne Beleg für echten Gebrauch, darum nicht genannt -->
 
-You pay for hosted with Premium in [catnose](https://www.skool.com/cat-knows-1423/about), my Skool community. Use the same Skool account you connected to catknows. Skool takes the payment, so I never see your card.
+Every Skool account gets 25 free requests a month on hosted, no catnose membership needed. For unlimited, you pay with Premium in [catnose](https://www.skool.com/cat-knows-1423/about), my Skool community. Use the same Skool account you connected to catknows. Skool takes the payment, so I never see your card.
 
 ### Self-hosted: free, with pip
 
@@ -191,7 +191,8 @@ Test writing in a private community first. These posts and DMs go out as you.
 | Way | Price |
 |---|---|
 | On your own computer | $0, forever |
-| On my server (hosted) | $7 a month or $77 a year, paid as Premium in catnose |
+| On my server, free plan | $0 for 25 requests a month |
+| On my server, unlimited | $7 a month or $77 a year, paid as Premium in catnose |
 | VIP in catnose | $67 a month, with nothing extra on purpose |
 
 <!-- Quelle: deploy/web/faq.html Abschnitt „What does it cost?“ (origin/hosted-mcp c007683), 20.12.2026 -->

@@ -636,7 +636,7 @@ def check_software_facts(page_html: str, name: str) -> None:
     licence and both prices are the facts most likely to drift."""
     seen = visible_text(page_html)
     for fact, why in (("MIT", "the licence"), ("$7", "the monthly price"),
-                      ("$77", "the yearly price")):
+                      ("$77", "the yearly price"), ("25 free requests", "the free plan")):
         if fact not in seen:
             raise ContentError(f"{name}: JSON-LD states {why} ({fact}), the page never shows it")
 
@@ -805,7 +805,7 @@ def sitemap(pages: list[Page], lastmods: dict[str, str] | None = None) -> str:
 
 LLMS_INTRO = """# catknows
 
-> catknows is an open-source MCP server that connects your Skool account to AI apps such as Claude, ChatGPT, Gemini and Meta AI. You ask about your communities, members, posts, comments, DMs, Classroom and Discovery rank in plain language. Free to run on your own computer (MIT licence), or $7 a month hosted in Germany. Independent and unofficial, not affiliated with Skool.
+> catknows is an open-source MCP server that connects your Skool account to AI apps such as Claude, ChatGPT, Gemini and Meta AI. You ask about your communities, members, posts, comments, DMs, Classroom and Discovery rank in plain language. Free to run on your own computer (MIT licence), or hosted in Germany with 25 free requests a month and unlimited for $7 a month. Independent and unofficial, not affiliated with Skool.
 
 Author: Niklas Schröer. Source code: https://github.com/nklsschroeer707/catknows
 """

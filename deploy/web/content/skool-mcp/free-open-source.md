@@ -4,7 +4,7 @@ title: "Free Skool MCP: open source, MIT, runs on your computer"
 description: "Install the free Skool MCP server with pip, test it without any AI, see what stays on your machine, and when hosted is worth $7."
 h1: "Free Skool MCP: install catknows on your own computer"
 label: Free and open source
-updated: 2026-12-20
+updated: 2026-12-21
 schema: howto
 faq:
   - q: "Is there a free Skool MCP?"
@@ -95,7 +95,7 @@ catknows is polite to Skool on purpose. It pauses 0.8 seconds between pages and 
 
 ## When hosted is worth it
 
-Hosted runs the same code on my server in Germany, for $7 a month or $77 a year. <!-- Quelle: deploy/web/faq.html „What does it cost?“, origin/hosted-mcp c007683 --> It's worth it if you want Skool in ChatGPT, in the Claude phone app, or without ever opening a terminal. If you're happy at your desk, stay on the free one.
+Hosted runs the same code on my server in Germany. You get 25 free requests a month to try it, and unlimited is $7 a month or $77 a year. <!-- Quelle: deploy/web/faq.html „What does it cost?“, origin/hosted-mcp c007683 --> It's worth it if you want Skool in ChatGPT, in the Claude phone app, or without ever opening a terminal. If you're happy at your desk, stay on the free one.
 
 ## When the install fails
 

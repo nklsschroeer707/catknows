@@ -4,7 +4,7 @@ title: "Skool API: does Skool have one, and how to get a key"
 description: "Skool has no public API. Here is what exists, how to get the Zapier API key, and how to reach your Skool data from Claude, ChatGPT or Python instead."
 h1: "Does Skool have an API?"
 label: Skool API
-updated: 2026-12-20
+updated: 2026-12-21
 schema: article
 faq:
   - q: "Does Skool have an API?"
@@ -106,7 +106,7 @@ catknows is independent and unofficial, not affiliated with Skool. It drives you
 
 ## Price
 
-Self-hosted is free forever. Hosted costs $7 a month or $77 a year, paid as Premium in catnose. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), 20.12.2026 --> As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md Zeilen Nr. 3, 4, 8 ($15 bis $299/Monat), 20.12.2026; Gegenprüfung Punkt 1 --> More on prices and accounts is in the [FAQ](/faq).
+Self-hosted is free forever. Hosted gives every Skool account 25 free requests a month, and unlimited costs $7 a month or $77 a year, paid as Premium in catnose. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), 20.12.2026 --> As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md Zeilen Nr. 3, 4, 8 ($15 bis $299/Monat), 20.12.2026; Gegenprüfung Punkt 1 --> More on prices and accounts is in the [FAQ](/faq).
 
 ## About the author
 

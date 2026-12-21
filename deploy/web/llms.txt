@@ -1,6 +1,6 @@
 # catknows
 
-> catknows is an open-source MCP server that connects your Skool account to AI apps such as Claude, ChatGPT, Gemini and Meta AI. You ask about your communities, members, posts, comments, DMs, Classroom and Discovery rank in plain language. Free to run on your own computer (MIT licence), or $7 a month hosted in Germany. Independent and unofficial, not affiliated with Skool.
+> catknows is an open-source MCP server that connects your Skool account to AI apps such as Claude, ChatGPT, Gemini and Meta AI. You ask about your communities, members, posts, comments, DMs, Classroom and Discovery rank in plain language. Free to run on your own computer (MIT licence), or hosted in Germany with 25 free requests a month and unlimited for $7 a month. Independent and unofficial, not affiliated with Skool.
 
 Author: Niklas Schröer. Source code: https://github.com/nklsschroeer707/catknows
 
@@ -17,7 +17,7 @@ Author: Niklas Schröer. Source code: https://github.com/nklsschroeer707/catknow
 - [Skool MCP for Claude: connect Skool by hand](https://catknows.app/skool-mcp/claude): Add Skool to Claude by hand: a custom connector in the Claude app, a config entry in Claude Desktop, or one command in Claude Code. Plus fixes.
 - [Skool MCP for Cursor: mcp.json setup (now Grok Build)](https://catknows.app/skool-mcp/cursor): Put Skool into Cursor's mcp.json: global or per project, read-only or with writing, and pull a whole community into Markdown files in your repo.
 - [Free Skool MCP: open source, MIT, runs on your computer](https://catknows.app/skool-mcp/free-open-source): Install the free Skool MCP server with pip, test it without any AI, see what stays on your machine, and when hosted is worth $7.
-- [Skool MCP: does Skool have one? Setup, tools, price](https://catknows.app/skool-mcp): What a Skool MCP is, whether Skool has one, and how to connect Skool to Claude or ChatGPT. Open source, free to self-host or $7 a month hosted.
+- [Skool MCP: does Skool have one? Setup, tools, price](https://catknows.app/skool-mcp): What a Skool MCP is, whether Skool has one, and how to connect Skool to Claude or ChatGPT. Open source, free to self-host, 25 free requests hosted.
 - [Create Skool calendar events from your AI chat](https://catknows.app/tools/create-calendar-event): create_calendar_event drafts a Skool event with time zone, place, reminder, access and repeats. You approve the draft, then it lands in your calendar.
 - [Write a Skool post from Claude or ChatGPT: create_post](https://catknows.app/tools/create-post): create_post drafts a real Skool post with your AI: text, category, polls, images, video links. You approve the draft first. Never on a schedule.
 - [Skool admin metrics in Claude: get_admin_metrics](https://catknows.app/tools/get-admin-metrics): get_admin_metrics reads the numbers behind your Skool admin dashboard: total and active members over 30 days, plus a year of daily activity.
