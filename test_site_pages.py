@@ -313,7 +313,7 @@ ok(len(dashboard._LIVE_SPAN.findall(raw)) == 7, "data-live markers changed")
 ok(home.count(bp.SEO_BEGIN) == 1, "seo block doubled on the landing page")
 ok(len(re.findall(r'data-live="', raw)) == 8, "the 8 data-live markers (7 numbers + date) stay")
 ok("<title>Skool MCP server for Claude, ChatGPT &amp; more | catknows</title>" in home, "landing title")
-ok(re.search(r"<h1>[^<]*<em>This Skool MCP costs \$7\.</em></h1>", home), "landing H1")
+ok(re.search(r"<h1>[^<]*<em>This Skool MCP starts free\.</em></h1>", home), "landing H1")
 for href in ("/skool-mcp", "/skool-api", "/tools", "/faq"):
     ok(f'href="{href}"' in home, f"landing page does not link {href}")
 
