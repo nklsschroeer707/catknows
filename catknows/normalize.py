@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 
 def _ns_or_iso_to_dt(raw) -> datetime | None:
@@ -103,6 +103,22 @@ def member(user: dict) -> dict:
         "picture_url": meta.get("pictureProfile") or meta.get("picture", ""),
         "bio": meta.get("bio", ""),
     }
+
+
+def inactive(users: list[dict], days: int, *, now: datetime | None = None) -> list[dict]:
+    """The raw ``members.json`` users not active for at least ``days`` days.
+
+    Active = online now or ``metadata.lastOffline`` within the window. A member
+    without a last-offline time has never been seen and counts as inactive.
+    """
+    cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=days)
+    out = []
+    for u in users:
+        meta = u.get("metadata") or {}
+        last = _ns_or_iso_to_dt(meta.get("lastOffline"))
+        if not meta.get("online") and (last is None or last <= cutoff):
+            out.append(u)
+    return out
 
 
 def member_tier(user: dict) -> dict:
@@ -1423,4 +1439,12 @@ if __name__ == "__main__":
     assert search_user({"id": "u6", "firstName": "Cam"})["first_name"] == "Cam"
     assert strip_contact({"users": [{"email": "a@b.c", "member": {"email": "d@e.f", "role": "m"}}]}
                          ) == {"users": [{"member": {"role": "m"}}]}, "strip_contact failed"
+    _now = datetime(2026, 12, 21, tzinfo=timezone.utc)
+    _ago = lambda d: int((_now - timedelta(days=d)).timestamp() * 1e9)
+    _idle = inactive([{"id": "old", "metadata": {"lastOffline": _ago(400)}},
+                      {"id": "new", "metadata": {"lastOffline": _ago(3)}},
+                      {"id": "never", "metadata": {}},
+                      {"id": "on", "metadata": {"online": 1, "lastOffline": _ago(400)}}],
+                     365, now=_now)
+    assert [u["id"] for u in _idle] == ["old", "never"], _idle
     print("normalize self-check OK")

@@ -4,7 +4,7 @@
 FROM python:3.12-slim
 
 # Pinned for reproducible builds. Bump this on every new catknows release.
-ARG CATKNOWS_VERSION=0.2.3
+ARG CATKNOWS_VERSION=0.2.4
 # Set to 1 to also bake Chromium into the image (image grows from about 0.5 GB to 2.1 GB).
 # A container has no screen, so the login window cannot open there anyway:
 # pass your Skool Cookie header with -e CATKNOWS_COOKIE=... in both variants.
