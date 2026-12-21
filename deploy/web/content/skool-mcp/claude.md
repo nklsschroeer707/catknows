@@ -99,7 +99,7 @@ In the support case I saw, Claude couldn't reach the connector and fell back to 
 
 ### "You've used all 25 free catknows requests for this month"
 
-Hosted gives every Skool account 25 free requests a month, and they come back on the 1st. For unlimited, get Premium in [catnose](https://www.skool.com/cat-knows-1423/plans) with the same Skool account you connected: $7 a month or $77 a year. Then it works again within the hour. <!-- Quelle: deploy/web/index.html Hinweis „Your tools are paused“ + faq.html „What does it cost?“, origin/hosted-mcp c007683 -->
+Hosted gives every Skool account 25 free requests a month, and they come back on the 1st. For unlimited, get Premium in [the catknows community](https://www.skool.com/cat-knows-1423/plans) with the same Skool account you connected: $7 a month or $77 a year. Then it works again within the hour. <!-- Quelle: deploy/web/index.html Hinweis „Your tools are paused“ + faq.html „What does it cost?“, origin/hosted-mcp c007683 -->
 
 ### Claude Desktop shows no catknows
 

@@ -1,6 +1,6 @@
 """Self-check: the paid check sits in front of every Skool tool on the hosted server.
 
-catknows hosted is billed through the catnose community on Skool (2026-11-13).
+catknows hosted is billed through the catknows community on Skool (2026-11-13).
 `_get_client()` is the one door every Skool tool goes through, so the check
 lives there: a refused account first spends its 25 free requests a month
 (quota.py), then gets the plans link as the tool's error,

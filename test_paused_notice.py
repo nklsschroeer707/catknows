@@ -121,7 +121,7 @@ page = (dashboard.WEB / "index.html").read_text()
 note = re.search(r'<aside class="paused" id="paused-note" hidden>(.*?)</aside>', page, re.S)
 assert note, "the landing page lost its paused notice (hidden until /auth/status says so)"
 text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", note[1]))
-for must in ("25 free requests", "Premium", "catnose", "within the hour", "account", "login", "Skool connection",
+for must in ("25 free requests", "Premium", "catknows", "within the hour", "account", "login", "Skool connection",
              "$7 a month or $77 a year"):
     assert must in text, f"the notice no longer says: {must}"
 assert f'href="{billing.PLANS_URL}"' in note[1], "the button goes straight to Skool's plan picker"

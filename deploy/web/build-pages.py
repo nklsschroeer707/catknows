@@ -60,7 +60,7 @@ SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*")
 # its content for <lastmod>, page name for llms.txt, one line for llms.txt).
 LEGACY = [
     ("", HERE / "index.html", "catknows, the Skool MCP server",
-     "what it does, prices, live numbers from the catnose community"),
+     "what it does, prices, live numbers from the catknows community"),
     ("faq", DEPLOY / "FAQ.md", "FAQ",
      "what to ask, what it can't do, what it costs, where your password goes"),
     ("privacy", DEPLOY / "PRIVACY.md", "Privacy policy", ""),
@@ -824,7 +824,7 @@ def llms_txt(pages: list[Page]) -> str:
         out.append(f"- [{name}]({site_meta.url_for(path)})")
     out += ["", "## Optional",
             f"- [GitHub repository]({site_meta.REPO_URL}): code, issues, install steps",
-            f"- [catnose community on Skool]({site_meta.COMMUNITY_URL}): where users share what they build with it",
+            f"- [catknows community on Skool]({site_meta.COMMUNITY_URL}): where users share what they build with it",
             "- MCP endpoint for hosted accounts: https://mcp.catknows.app/mcp (sign-in required)",
             ""]
     return "\n".join(out)

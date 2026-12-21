@@ -77,21 +77,21 @@ whatever happens to the rest.
 Free to start: every Skool account gets 25 free requests a month. One request
 is one thing your AI does with catknows, like reading your members or sending a
 DM. They come back on the 1st of each month (UTC). You don't need to be in
-catnose for that, just a catknows account and your Skool connected.
+the community for that, just a catknows account and your Skool connected.
 
 Unlimited is $7 a month or $77 a year. You pay inside
-[catnose](https://www.skool.com/cat-knows-1423/about), my community on Skool: Premium
+[catknows](https://www.skool.com/cat-knows-1423/about), my community on Skool: Premium
 (or VIP) unlocks hosted without a limit. Skool takes the payment, so there is no
 checkout on catknows.app and I never see your card.
 
 Use the same Skool account there that you connected to catknows. That is how
-the server knows it is you: when you join or upgrade in catnose it checks within
+the server knows it is you: when you join or upgrade in the community it checks within
 minutes, otherwise within six hours.
 
 ### What happens after 25 requests?
 
 Your AI tells you the free requests for this month are used and gives you the
-link to the [plans in catnose](https://www.skool.com/cat-knows-1423/plans). Nothing
+link to the [plans in the catknows community](https://www.skool.com/cat-knows-1423/plans). Nothing
 gets deleted. Next month you have 25 again, or you upgrade and it works again
 within the hour. Your catknows page shows how many you have used.
 

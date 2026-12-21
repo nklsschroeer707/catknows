@@ -410,8 +410,8 @@ def _upgrade_status() -> dict:
     if use is not None:
         out["used"] = use.used
     left = f"{use.left} of {use.limit} free requests left this month. " if use is not None else ""
-    out["message"] = (f"{left}Free requests reset on {quota.say_date(resets)}. Premium in catnose, "
-                      f"{quota.PRICE}, makes catknows unlimited: {quota.PLANS_URL}")
+    out["message"] = (f"{left}Free requests reset on {quota.say_date(resets)}. Premium in my Skool community "
+                      f"({quota.PRICE}) makes catknows unlimited: {quota.PLANS_URL}")
     return out
 
 

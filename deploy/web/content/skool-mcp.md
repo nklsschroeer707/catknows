@@ -113,7 +113,7 @@ In ChatGPT: go to [chatgpt.com/plugins](https://chatgpt.com/plugins), click the 
 
 Do it once on a computer. After that, catknows is also there in the Claude phone app. Other AI apps that speak MCP can use the same address. <!-- Gegenprüfung Punkt 12: Gemini/Meta AI ohne Beleg für echten Gebrauch, darum nicht genannt -->
 
-Every Skool account gets 25 free requests a month on hosted, no catnose membership needed. For unlimited, you pay with Premium in [catnose](https://www.skool.com/cat-knows-1423/about), my Skool community. Use the same Skool account you connected to catknows. Skool takes the payment, so I never see your card.
+Every Skool account gets 25 free requests a month on hosted, no community membership needed. For unlimited, you pay with Premium in [catknows](https://www.skool.com/cat-knows-1423/about), my Skool community. Use the same Skool account you connected to catknows. Skool takes the payment, so I never see your card.
 
 ### Self-hosted: free, with pip
 
@@ -192,8 +192,8 @@ Test writing in a private community first. These posts and DMs go out as you.
 |---|---|
 | On your own computer | $0, forever |
 | On my server, free plan | $0 for 25 requests a month |
-| On my server, unlimited | $7 a month or $77 a year, paid as Premium in catnose |
-| VIP in catnose | $67 a month, with nothing extra on purpose |
+| On my server, unlimited | $7 a month or $77 a year, paid as Premium in the catknows community |
+| VIP in the catknows community | $67 a month, with nothing extra on purpose |
 
 <!-- Quelle: deploy/web/faq.html Abschnitt „What does it cost?“ (origin/hosted-mcp c007683), 20.12.2026 -->
 
@@ -222,9 +222,9 @@ These numbers come from my own server and my own community:
 - 89 confirmed accounts on the hosted version, 63 of them with Skool connected, on 19 December 2026. <!-- Quelle: daten/vault/skool-mirror/trends/hosted-catknows.jsonl, Zeile 2026-12-19, Feld stand -->
 - 16,147 tool calls on my server in 30 days, from 20 November to 19 December 2026. <!-- Quelle: hosted-catknows.jsonl, Summe tool_aufrufe 20.11. bis 19.12.2026, nachgerechnet 20.12.2026 -->
 - By app in the same 30 days: Claude Cowork 5,788, Claude Code 3,594, ChatGPT 2,894, Codex 1,598, plus smaller clients and my own testing. <!-- Quelle: hosted-catknows.jsonl, Summe clients 20.11. bis 19.12.2026 (openai-mcp/1.0.0 = ChatGPT, openai-mcp (Codex) = Codex), nachgerechnet 20.12.2026; Rest 2.273 = PersonalAgent, ClaudeArtifacts, Claude-User, ClaudeAI, inkl. Eigentests (Gegenprüfung Punkt 7) -->
-- [catnose](https://www.skool.com/cat-knows-1423/about), where people share what they build with catknows, had 159 members on 20 December 2026. <!-- Quelle: daten/vault/skool-mirror/trends/catnose-community.jsonl, 2026-12-20 08:01 UTC -->
+- [The catknows community on Skool](https://www.skool.com/cat-knows-1423/about), where people share what they build with it, had 159 members on 20 December 2026. <!-- Quelle: daten/vault/skool-mirror/trends/catnose-community.jsonl, 2026-12-20 08:01 UTC -->
 
-In catnose, the owner of a Skool community with 2,600+ members wrote on 17 August 2026: "Got catknows connected to Claude in a couple of minutes. … The part I appreciate most is that it's draft-first: it shows me the exact post before anything goes live." <!-- Quelle: deploy/web/index.html, Zitatblock Abschnitt proof (öffentlich auf catknows.app, ohne Namen), 20.12.2026 -->
+In the catknows community, the owner of a Skool community with 2,600+ members wrote on 17 August 2026: "Got catknows connected to Claude in a couple of minutes. … The part I appreciate most is that it's draft-first: it shows me the exact post before anything goes live." <!-- Quelle: deploy/web/index.html, Zitatblock Abschnitt proof (öffentlich auf catknows.app, ohne Namen), 20.12.2026 -->
 
 ## What a Skool MCP can't do
 
@@ -242,8 +242,8 @@ On the [blog](/blog) I write up what I build with catknows, with the numbers. St
 
 ## About the author
 
-I'm Niklas Schröer. I build catknows on my own and run [catnose](https://www.skool.com/cat-knows-1423/about), my Skool community, where I use catknows every day. If you try it, tell me in catnose what you asked your AI first, I'm curious :) You find me on [GitHub](https://github.com/nklsschroeer707) and on [Skool](https://www.skool.com/@niklas).
+I'm Niklas Schröer. I build catknows on my own and run its Skool community [catknows](https://www.skool.com/cat-knows-1423/about), where I use it every day. If you try it, tell me there what you asked your AI first, I'm curious :) You find me on [GitHub](https://github.com/nklsschroeer707) and on [Skool](https://www.skool.com/@niklas).
 
 [Create my account](/auth/login?register=1)
 
-[Join catnose on Skool](https://www.skool.com/cat-knows-1423/about)
+[Join catknows on Skool](https://www.skool.com/cat-knows-1423/about)

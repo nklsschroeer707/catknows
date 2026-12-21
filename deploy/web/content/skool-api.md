@@ -98,7 +98,7 @@ Skool keeps your members, their join answers, their course progress and their in
 
 ### n8n and Zapier
 
-Skool's own Zapier plugin covers the four jobs above. For everything else, catknows speaks MCP and comes as a Python library. If your automation tool can call an MCP server or run Python, it may work with catknows; I haven't tried. If you build a recipe, show it in [catnose](https://www.skool.com/cat-knows-1423/about) and I'll add it here.
+Skool's own Zapier plugin covers the four jobs above. For everything else, catknows speaks MCP and comes as a Python library. If your automation tool can call an MCP server or run Python, it may work with catknows; I haven't tried. If you build a recipe, show it in [the catknows community](https://www.skool.com/cat-knows-1423/about) and I'll add it here.
 
 ## Is it allowed?
 
@@ -106,12 +106,12 @@ catknows is independent and unofficial, not affiliated with Skool. It drives you
 
 ## Price
 
-Self-hosted is free forever. Hosted gives every Skool account 25 free requests a month, and unlimited costs $7 a month or $77 a year, paid as Premium in catnose. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), 20.12.2026 --> As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md Zeilen Nr. 3, 4, 8 ($15 bis $299/Monat), 20.12.2026; Gegenprüfung Punkt 1 --> More on prices and accounts is in the [FAQ](/faq).
+Self-hosted is free forever. Hosted gives every Skool account 25 free requests a month, and unlimited costs $7 a month or $77 a year, paid as Premium in the catknows community. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), 20.12.2026 --> As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md Zeilen Nr. 3, 4, 8 ($15 bis $299/Monat), 20.12.2026; Gegenprüfung Punkt 1 --> More on prices and accounts is in the [FAQ](/faq).
 
 ## About the author
 
-I'm Niklas Schröer. I build catknows on my own and run [catnose](https://www.skool.com/cat-knows-1423/about), my Skool community, where I use catknows every day. If you build something with the library, show me in catnose, I love seeing that :) You find me on [GitHub](https://github.com/nklsschroeer707), on [Skool](https://www.skool.com/@niklas) and on [catknows.app](/).
+I'm Niklas Schröer. I build catknows on my own and run its Skool community [catknows](https://www.skool.com/cat-knows-1423/about), where I use it every day. If you build something with the library, show me there, I love seeing that :) You find me on [GitHub](https://github.com/nklsschroeer707), on [Skool](https://www.skool.com/@niklas) and on [catknows.app](/).
 
 [Create my account](/auth/login?register=1)
 
-[Join catnose on Skool](https://www.skool.com/cat-knows-1423/about)
+[Join catknows on Skool](https://www.skool.com/cat-knows-1423/about)

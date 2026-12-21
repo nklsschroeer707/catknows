@@ -1,13 +1,13 @@
-"""Who may use the hosted tools: paid membership in the catnose community on Skool.
+"""Who may use the hosted tools: paid membership in the catknows community on Skool.
 
 catknows hosted is billed through Skool (decided 2026-11-13): a Premium or VIP
-tier in catnose unlocks it. Skool is the merchant of record, so there is no
+tier in the catknows community unlocks it. Skool is the merchant of record, so there is no
 checkout here and no payment data — just a list of who currently pays.
 
 How the list gets here, and why it is not fetched from this box:
 
 * The operator's own automation (one long-lived browser session, not this
-  server) reads catnose's ordinary members page with the ``tiers=premium,vip``
+  server) reads the community's ordinary members page with the ``tiers=premium,vip``
   filter, on every join and otherwise hourly. No billing or payout endpoint, ever.
 * It pushes the result over SSH with a key that can do nothing else
   (``command=`` in authorized_keys runs ``deploy/billing/receive.sh``). That
@@ -54,10 +54,10 @@ PLANS_URL = "https://www.skool.com/cat-knows-1423/plans"  # Skool's own plan pic
 # The MCP server shows quota.py's texts instead (free requests first); this is
 # the plain answer for anything that calls refusal() on its own.
 REFUSAL = (
-    "Unlimited catknows hosted comes with Premium (or VIP) in catnose, Niklas' "
-    "community on Skool, and the Skool account connected here is not on it right "
+    "Unlimited catknows hosted comes with Premium (or VIP) in Niklas' Skool "
+    "community catknows, and the Skool account connected here is not on it right "
     "now. Nothing was deleted: the catknows account, the login and the connected "
-    "Skool session are all still there. Upgrade in catnose with the same Skool "
+    "Skool session are all still there. Upgrade in the community with the same Skool "
     "account and it works again within the hour: " + PLANS_URL
 )
 
@@ -417,7 +417,7 @@ the privacy policy: https://catknows.app/privacy
 Had Premium before? Then nothing got deleted: your catknows account, your
 login and your connected Skool session are all still there.
 
-Want it unlimited? Premium in catnose, my Skool community, does that
+Want it unlimited? Premium in my Skool community catknows does that
 ($7 a month or $77 a year). Use the same Skool account you connected to
 catknows, then it works within the hour:
 {url}

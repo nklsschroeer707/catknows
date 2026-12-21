@@ -6,7 +6,7 @@ All notable user-facing changes. To update your install: `/catknows-update`
 MCP client — a long-running MCP server keeps old code until reconnected.
 
 > **Posting an entry to the community?** This file may name functions and
-> parameters; the changelog comment in catnose may not. It is written for
+> parameters; the changelog comment in the community may not. It is written for
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
@@ -14,11 +14,11 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 
 ### Added
 - **Hosted starts free.** Every Skool account gets 25 free requests a month on
-  catknows.app, no catnose membership needed. One request is one tool call,
-  and they come back on the 1st of each month. Premium in catnose ($7 a month
+  catknows.app, no community membership needed. One request is one tool call,
+  and they come back on the 1st of each month. Premium in the catknows community ($7 a month
   or $77 a year) makes it unlimited, as before. From the 20th free request on
   your AI also tells you how many are left. When they are used up, your AI
-  gives you the link to the plans in catnose, and apps that support it show a
+  gives you the link to the plans in the community, and apps that support it show a
   card with a button. Nothing is ever deleted. Your catknows page shows how
   many you have used this month.
 

@@ -127,4 +127,4 @@ Who was active in June but has gone quiet since?
 
 Swap June for any month. catknows reads last-active dates and posts, your AI does the comparing. <!-- Quelle: deploy/web/faq.html „Questions worth stealing“ --> More questions like this are in the [FAQ](/faq).
 
-Built something on top? Show it in [catnose](https://www.skool.com/cat-knows-1423/about), my Skool community. Most of catknows got built because someone there said what was broken. <!-- Quelle: catnose-Post „How to activate catknows in your AI (MUST READ)“ („Something breaks? Post it. That's how most of this got built.“), skool.sqlite b83be489… -->
+Built something on top? Show it in [catknows](https://www.skool.com/cat-knows-1423/about), my Skool community. Most of catknows got built because someone there said what was broken. <!-- Quelle: Community-Post „How to activate catknows in your AI (MUST READ)“ („Something breaks? Post it. That's how most of this got built.“), skool.sqlite b83be489… -->

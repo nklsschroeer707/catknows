@@ -3,7 +3,7 @@
 Decided 2026-12-21: anyone can sign up on catknows.app, connect Skool and use
 the hosted tools without paying. Every Skool account gets 25 free requests per
 calendar month (UTC). After that the paid check in billing.py refuses as
-before, with a pointer to Skool's plan picker for catnose.
+before, with a pointer to Skool's plan picker for the catknows community.
 
 What counts as a request: one tool call that billing.refusal() would refuse
 today. Payers, founders and gift exceptions never reach this module, so they
@@ -296,9 +296,9 @@ def notice(use: Use) -> str:
     when = say_date(use.resets)
     if use.left:
         return (f"catknows: {use.left} of {use.limit} free requests left this month "
-                f"(they reset on {when}). Premium in catnose makes it unlimited: {PLANS_URL}")
+                f"(they reset on {when}). Premium in my Skool community makes it unlimited: {PLANS_URL}")
     return (f"catknows: that was the last of your {use.limit} free requests this month, "
-            f"they reset on {when}. Premium in catnose makes it unlimited: {PLANS_URL}")
+            f"they reset on {when}. Premium in my Skool community makes it unlimited: {PLANS_URL}")
 
 
 def limit_reached(use: Use, card: bool = False) -> str:
@@ -306,8 +306,8 @@ def limit_reached(use: Use, card: bool = False) -> str:
     text = (
         f"You've used all {use.limit} free catknows requests for this month :) "
         f"They come back on {say_date(use.resets)}.\n\n"
-        f"Want to keep going right now? Premium in catnose, my Skool community, makes "
-        f"catknows unlimited ({PRICE}): {PLANS_URL}\n\n"
+        f"Want to keep going right now? Premium in catknows, my Skool community, makes "
+        f"your requests unlimited ({PRICE}): {PLANS_URL}\n\n"
         "Use the same Skool account you connected to catknows, then it works again "
         "within the hour. Nothing got deleted: your catknows account, your login and "
         "your Skool connection all stay.\n\nNiklas"
@@ -322,7 +322,7 @@ def limit_reached(use: Use, card: bool = False) -> str:
 NO_ID = (
     "catknows can't tell which Skool account is connected here, so it can't count "
     "your free requests. Connect Skool again at https://catknows.app/connect and try "
-    f"once more. Or get Premium in catnose for unlimited requests: {PLANS_URL}"
+    f"once more. Or get Premium in my Skool community for unlimited requests: {PLANS_URL}"
 )
 
 

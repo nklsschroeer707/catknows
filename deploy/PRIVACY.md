@@ -158,12 +158,12 @@ has taken weeks to notice.
 
 ### 2.7 Paid access check
 
-The hosted service is paid through the catnose community on Skool. To know
+The hosted service is paid through the catknows community on Skool. To know
 whether your account may use the tools, the server compares the Skool user id
 inside your stored Skool session (§2.2) with a list of the Skool user ids that
-currently hold a paid tier (Premium or VIP) in catnose. That list holds ids,
+currently hold a paid tier (Premium or VIP) in that community. That list holds ids,
 tier and state (active or cancelling), no names and no email addresses. I read
-it from catnose's ordinary member list, as the owner of that community, when
+it from the community's ordinary member list, as the owner of that community, when
 someone joins or buys and otherwise about every six hours, and copy it to the server. No payment data is involved: Skool
 processes the payment, and I neither receive nor store card or billing details.
 
@@ -195,7 +195,7 @@ automatically, at least once a day, so a line is kept for about three months
 at most.
 
 Legal basis: art. 6(1)(b), it is how the free plan you use is provided. When the
-25 are used, the tools answer with a link to the plans in catnose until the
+25 are used, the tools answer with a link to the plans in the catknows community until the
 next month starts; nothing is deleted.
 
 ## 3. What is *not* done

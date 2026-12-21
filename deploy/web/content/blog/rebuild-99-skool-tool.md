@@ -13,7 +13,7 @@ faq:
   - q: "What does the prompt not do?"
     a: "It doesn't handle failed payments yet, it doesn't send the very first DM to a new member, and it never runs while you sleep. You start it once a day."
   - q: "Where do I get the prompt?"
-    a: "It's in the course Keep your money in my Skool community catnose, open for Premium members."
+    a: "It's in the course Keep your money in my Skool community catknows, open for Premium members."
 ---
 
 ## The short version
@@ -23,7 +23,7 @@ faq:
 - Safety rules are baked in: 5 messages a day in week one, then 10, only in daytime, minutes apart.
 - It can't do failed payments yet, and it never runs on its own.
 
-I first posted this in [catnose](https://www.skool.com/cat-knows-1423/i-rebuilt-a-99-skool-tool-with-one-prompt), my Skool community, on 15 December 2026. It got 21 likes and 26 comments in five days. This is the longer version: what it does, the rules that keep your account safe, and where it falls short.
+I first posted this in [catknows](https://www.skool.com/cat-knows-1423/i-rebuilt-a-99-skool-tool-with-one-prompt), my Skool community, on 15 December 2026. It got 21 likes and 26 comments in five days. This is the longer version: what it does, the rules that keep your account safe, and where it falls short.
 
 ## The math
 
@@ -78,7 +78,7 @@ The risk is real, too. catknows uses Skool's private endpoints. Skool's terms ma
 
 ## What happened on my own community
 
-Before I published anything I ran the desk on catnose.
+Before I published anything I ran the desk in the catknows community.
 
 In a test, one run wanted to send 27 messages on a day with a limit of 5. That's exactly the robot behaviour I don't want. So I changed the prompt: the list now stops at the daily limit and the rest waits. The next test spread it out, 6 rows on day one and 5 on day two. Follow-ups dropped from 18 to 5, because the prompt now skips chats that are too young or already finished.
 
@@ -99,23 +99,23 @@ One member let their AI compare the prompt with an app they had built for themse
 
 ## Get the prompt
 
-The full prompt and the lesson are in the course "Keep your money 😼" in the [catnose classroom](https://www.skool.com/cat-knows-1423/classroom/b293fbcc). It's open for Premium members.
+The full prompt and the lesson are in the course "Keep your money 😼" in the [catknows classroom](https://www.skool.com/cat-knows-1423/classroom/b293fbcc). It's open for Premium members.
 
 New to catknows? Start with the [Skool MCP overview](/skool-mcp). If you'd rather run everything on your own machine, the [free open-source guide](/skool-mcp/free-open-source) walks you through it. More posts like this one are on the [blog](/blog).
 
-Run it once and tell me in catnose what your first desk report said. I want to see the numbers 👀
+Run it once and tell me in the catknows community what your first desk report said. I want to see the numbers 👀
 
 ## Where the numbers come from
 
 - $99 a month: the price on the paid tool's own Skool About page when I looked on 12 December 2026. I'm leaving the name out on purpose.
 - $15 to $299 a month: the public price pages of hosted Skool tools with MCP access, checked in December 2026.
 - $7 a month: the hosted price in my [FAQ](/faq). Free forever for self-hosted is my own promise, made in December 2026.
-- 21 likes and 26 comments: the catnose post, counted on 20 December 2026.
-- 27 messages, 6 and 5 rows, 18 to 5 follow-ups, 12 keyword hits and the real run: my own test runs of the prompt on catnose on 12 December 2026. The real run only read, it sent nothing.
+- 21 likes and 26 comments: the community post, counted on 20 December 2026.
+- 27 messages, 6 and 5 rows, 18 to 5 follow-ups, 12 keyword hits and the real run: my own test runs of the prompt in the catknows community on 12 December 2026. The real run only read, it sent nothing.
 - The safety rules and the 20 newest chats: written into the prompt itself.
 - Not run live yet: sending, tags and planned posts. I only tested those in dry runs.
-- The member reactions: comments under the catnose post, summed up without names.
+- The member reactions: comments under the community post, summed up without names.
 
 ## About the author
 
-I'm Niklas Schröer. I'm a founder, not a developer, and I build catknows on my own. I run [catnose](https://www.skool.com/cat-knows-1423/about), my Skool community, where I test everything on my own members first. The code is on [GitHub](https://github.com/nklsschroeer707/catknows) under the MIT licence. You find me on [GitHub](https://github.com/nklsschroeer707) and on [Skool](https://www.skool.com/@niklas).
+I'm Niklas Schröer. I'm a founder, not a developer, and I build catknows on my own. I run [catknows](https://www.skool.com/cat-knows-1423/about), my Skool community, where I test everything on my own members first. The code is on [GitHub](https://github.com/nklsschroeer707/catknows) under the MIT licence. You find me on [GitHub](https://github.com/nklsschroeer707) and on [Skool](https://www.skool.com/@niklas).

@@ -3,7 +3,7 @@
 MCP Apps (`io.modelcontextprotocol/ui`) lets a tool point at a `ui://` HTML
 resource that the host renders in a sandboxed iframe. The SDK ships it as
 `mcp.server.apps` (2.x). We use it for one thing: `show_upgrade`, a card with
-the catnose mark and one button to Skool's plan picker. The refusal text asks
+the catknows mark and one button to Skool's plan picker. The refusal text asks
 the AI to call it, and always carries the link as text too, because Claude
 Code, Cursor and most clients have no Apps support.
 
@@ -62,10 +62,10 @@ font-weight:600;text-decoration:none}
 <div class="card" id="card">
 <div class="logo" aria-hidden="true">__LOGO__</div>
 <div>
-<h1 id="head">Get unlimited catknows with Premium in catnose</h1>
-<p id="body">Premium in catnose, my Skool community, makes catknows unlimited (__PRICE__).
+<h1 id="head">Get unlimited catknows with Premium on Skool</h1>
+<p id="body">Premium in catknows, my Skool community, makes your requests unlimited (__PRICE__).
 Use the same Skool account you connected to catknows.</p>
-<a class="btn" id="go" href="__PLANS__" target="_blank" rel="noopener noreferrer">Get Premium in catnose</a>
+<a class="btn" id="go" href="__PLANS__" target="_blank" rel="noopener noreferrer">Get Premium on Skool</a>
 <p class="small" id="when">Every Skool account gets __LIMIT__ free requests a month. Nothing gets deleted.</p>
 </div></div>
 <script>
@@ -140,7 +140,7 @@ def card_html() -> str:
 
 
 SHOW_UPGRADE_DOC = (
-    "Show the catnose upgrade card (catknows hosted). Call it once when a catknows tool "
+    "Show the catknows upgrade card (hosted only). Call it once when a catknows tool "
     "says the free requests for this month are used up, or when the person asks how to "
     "get unlimited requests. It reads nothing from Skool and costs no free request."
 )
@@ -172,11 +172,11 @@ def extension(status: Callable[[], dict]):
 
     apps = UpgradeApps()
 
-    @apps.tool(resource_uri=RESOURCE_URI, name="show_upgrade", title="Show the catnose upgrade card",
+    @apps.tool(resource_uri=RESOURCE_URI, name="show_upgrade", title="Show the catknows upgrade card",
                description=SHOW_UPGRADE_DOC)
     def show_upgrade() -> dict[str, Any]:
         return status()
 
     apps.add_html_resource(RESOURCE_URI, card_html(), name="catknows upgrade card",
-                           description="Card with a button to Premium in catnose", prefers_border=False)
+                           description="Card with a button to Premium in the catknows community", prefers_border=False)
     return apps

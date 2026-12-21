@@ -98,6 +98,6 @@ After `pip install -U skool-mcp-server`, restart Cursor. A running server keeps 
 
 ## Hosted address in Cursor?
 
-Cursor's config takes a remote server by `url`. <!-- Quelle: docs.grok.com/build/agents-window/mcp („url“, „headers“) --> I haven't seen one Cursor connection on my hosted server yet, so I can't tell you it works. <!-- Quelle: skool-mirror/trends/hosted-catknows.jsonl, Feld clients 06.10. bis 19.12.2026: kein Cursor-/Grok-Build-Client --> If you try `https://mcp.catknows.app/mcp` in Cursor, tell me in [catnose](https://www.skool.com/cat-knows-1423/about) how it went.
+Cursor's config takes a remote server by `url`. <!-- Quelle: docs.grok.com/build/agents-window/mcp („url“, „headers“) --> I haven't seen one Cursor connection on my hosted server yet, so I can't tell you it works. <!-- Quelle: skool-mirror/trends/hosted-catknows.jsonl, Feld clients 06.10. bis 19.12.2026: kein Cursor-/Grok-Build-Client --> If you try `https://mcp.catknows.app/mcp` in Cursor, tell me in [the catknows community](https://www.skool.com/cat-knows-1423/about) how it went.
 
 Working in Claude Code instead? It's one command there, see the [Claude guide](/skool-mcp/claude). Running an agent on its own box? The [OpenClaw guide](/skool-mcp/openclaw) is for that. Other questions are answered in the [FAQ](/faq).

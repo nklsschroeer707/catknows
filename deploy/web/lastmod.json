@@ -1,7 +1,7 @@
 {
  "/": {
   "date": "2026-12-21",
-  "sha256": "27e4dfcbd74bc6c5cd65c91c886d6464c0907ea89a312b7410dd964b9bf28561"
+  "sha256": "92221f4fdaa7e258f2cd3a44d63c53831ea24bbec8ca9b1ad5024c7e0c0eac67"
  },
  "/dpa": {
   "date": "2026-08-11",
@@ -9,11 +9,11 @@
  },
  "/faq": {
   "date": "2026-12-21",
-  "sha256": "eeb1bbe8c9b238d460176d0ce33492693e618a974b2f27648cea1f05a1502fec"
+  "sha256": "99ce672e69051d86a054d3c622b3462b3ccac1e0d2a50268fc10af9b95dd7c17"
  },
  "/impressum": {
-  "date": "2026-12-20",
-  "sha256": "d9140d6825d052a821041d3036e16bacfca1f13bf5efffa070bfcbdf0cb32892"
+  "date": "2026-12-21",
+  "sha256": "7b28384998815990f1b928a459d275ec66d0c44ed8215b2a4f1639ad1a80c043"
  },
  "/legal": {
   "date": "2026-08-17",
@@ -21,6 +21,6 @@
  },
  "/privacy": {
   "date": "2026-12-21",
-  "sha256": "78d0ac98d4fd45f3efbf756b9ee64ebfadf0bbdaf41459354c536b2f2dc7f943"
+  "sha256": "e5ea66a59b5d87343d567cb78a62c028e03cba869ed1b6fda7e7a58db3b60570"
  }
 }

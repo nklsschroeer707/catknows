@@ -1,7 +1,7 @@
 """Self-check: 25 free requests a month for every Skool account on the hosted server.
 
 Decided 2026-12-21 (E4b): anyone signs up, connects Skool and uses the hosted
-tools without catnose membership. A tool call the paid check would refuse
+tools without community membership. A tool call the paid check would refuse
 first spends one of 25 free requests per Skool account and calendar month
 (UTC). After that the refusal comes back, with the plan picker link and the
 upgrade card. Payers, founders and gift exceptions are never counted.
@@ -354,7 +354,7 @@ def _check_card(html: str):
     assert set(re.findall(r"https?://[^\s\"'<>)]+", no_ns)) == {quota.PLANS_URL}, "no other address in the card"
     assert "fetch(" not in html and "XMLHttpRequest" not in html and "WebSocket" not in html, "no tracking, no requests"
     body = re.sub(r"<script>.*?</script>", "", html, flags=re.S)
-    assert "Get unlimited catknows with Premium in catnose" in body and "used your" not in body, \
+    assert "Get unlimited catknows with Premium on Skool" in body and "used your" not in body, \
         "without a count from the host the card must not say the requests are used up"
     for m in ("ui/initialize", "ui/notifications/initialized", "ui/open-link", "ui/notifications/tool-result"):
         assert m in html, f"card misses {m}"
@@ -368,7 +368,7 @@ def texts():
 
     u = quota.Use(True, 20, date(2027, 1, 1))
     assert quota.notice(u) == ("catknows: 5 of 25 free requests left this month (they reset on January 1, 2027). "
-                               "Premium in catnose makes it unlimited: " + quota.PLANS_URL)
+                               "Premium in my Skool community makes it unlimited: " + quota.PLANS_URL)
     assert quota.PLANS_URL == billing.PLANS_URL, "one plan picker address"
     plain = quota.limit_reached(quota.Use(False, 25, date(2027, 1, 1)))
     assert "show_upgrade" not in plain and quota.PLANS_URL in plain, "no card: the link alone"

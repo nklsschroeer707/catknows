@@ -23,7 +23,7 @@ encrypted sessions later is the migration you don't want.
 > The token check is `email_verified`, in `may_use_service()` in
 > `catknows/auth_oauth.py`, which every request passes through. Since
 > 2026-11-14 a second check sits in front of every Skool tool: a paid tier in
-> the catnose community on Skool (`catknows/billing.py`, see "Paid access
+> the catknows community on Skool (`catknows/billing.py`, see "Paid access
 > through Skool" below). It is a dry run until `CATKNOWS_KASSE_AB` is set.
 > Since 2026-12-21 an account that check would refuse first gets 25 free
 > requests a month per Skool account (`catknows/quota.py`, see "Free requests"
@@ -420,7 +420,7 @@ check reachability first when mail "just doesn't send".
 
 ## Paid access through Skool
 
-catknows hosted is billed through the catnose community on Skool (decided
+catknows hosted is billed through the catknows community on Skool (decided
 2026-11-13): Premium or VIP unlocks it, Skool is the merchant of record, this
 box holds no payment data. `catknows/billing.py` has the whole story; the
 operational part:
@@ -431,7 +431,7 @@ operational part:
   is on the payer list. Not connected = no tools anyway; the check applies the
   moment they connect. The Skool account is read from the stored session's
   `auth_token` (a JWT with `user_id`) — this box never asks Skool who pays.
-* **Where the list comes from:** the operator's automation reads catnose's
+* **Where the list comes from:** the operator's automation reads the community's
   ordinary members page with `tiers=premium,vip` every 6 h and pushes it over
   SSH with a key that can only run the receiver. The receiver runs as root
   (it reads Keycloak through docker), so nothing it runs, reads as code or

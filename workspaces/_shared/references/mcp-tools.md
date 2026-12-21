@@ -46,7 +46,7 @@ The only way workspaces touch Skool. Never import the Python client directly.
 On the **hosted** server (mcp.catknows.app) two more tools appear, neither
 exists in a local install:
 `forget_skool_session` deletes YOUR stored Skool session, tools stop working
-until a new one is stored. `show_upgrade` (no arguments) shows the catnose
+until a new one is stored. `show_upgrade` (no arguments) shows the catknows
 upgrade card in apps that support MCP Apps and answers with the free requests
 left this month and the plans link; it reads nothing from Skool and costs no
 request. Hosted accounts without Premium get 25 free tool calls a month per

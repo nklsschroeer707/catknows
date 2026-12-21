@@ -447,7 +447,7 @@ no strings.
 for people who don't want to install anything. **That one is a different deal:**
 a server costs money every month, so hosted gives every Skool account 25 free
 requests a month, and unlimited is paid: $7 a month or $77 a year, as Premium in
-the [catnose community](https://www.skool.com/cat-knows-1423/about) on Skool.
+the [catknows community](https://www.skool.com/cat-knows-1423/about) on Skool.
 Accounts made before 18 November 2026, 9am Berlin time, keep it free and unlimited.
 
 **What you're reading here never changes.** The code in this repo is MIT and

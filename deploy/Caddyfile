@@ -77,7 +77,7 @@ auth.catknows.app {
 	}
 	handle @signup_not_a_browser {
 		header Content-Type "text/html; charset=utf-8"
-		respond `<!doctype html><meta charset="utf-8"><title>catknows</title><body style="font-family:sans-serif;max-width:32em;margin:4em auto;padding:0 1em"><h1>That did not go through</h1><p>Signing up needs a current browser with JavaScript turned on. Please go back, reload the page and try again.</p><p>Still stuck? Tell us in the catnose community on Skool.</p>` 403
+		respond `<!doctype html><meta charset="utf-8"><title>catknows</title><body style="font-family:sans-serif;max-width:32em;margin:4em auto;padding:0 1em"><h1>That did not go through</h1><p>Signing up needs a current browser with JavaScript turned on. Please go back, reload the page and try again.</p><p>Still stuck? Tell us in the catknows community on Skool.</p>` 403
 	}
 
 	# Mail links come as a plain path, /v/<token>[/<client>/<tab>/<data>[/<execution>]],

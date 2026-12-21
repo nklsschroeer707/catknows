@@ -5,7 +5,7 @@
 Author: Niklas Schröer. Source code: https://github.com/nklsschroeer707/catknows
 
 ## Start here
-- [catknows, the Skool MCP server](https://catknows.app/): what it does, prices, live numbers from the catnose community
+- [catknows, the Skool MCP server](https://catknows.app/): what it does, prices, live numbers from the catknows community
 - [FAQ](https://catknows.app/faq): what to ask, what it can't do, what it costs, where your password goes
 
 ## Guides
@@ -51,5 +51,5 @@ Author: Niklas Schröer. Source code: https://github.com/nklsschroeer707/catknow
 
 ## Optional
 - [GitHub repository](https://github.com/nklsschroeer707/catknows): code, issues, install steps
-- [catnose community on Skool](https://www.skool.com/cat-knows-1423/about): where users share what they build with it
+- [catknows community on Skool](https://www.skool.com/cat-knows-1423/about): where users share what they build with it
 - MCP endpoint for hosted accounts: https://mcp.catknows.app/mcp (sign-in required)
