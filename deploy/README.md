@@ -524,6 +524,37 @@ never reach the counter. The dry run counts nobody.
   purchase is seen live by the operator's automation and the list is pushed
   within minutes; otherwise the list comes every 6 h.
 
+## Announcement mail
+
+PRIVACY.md §8 promises an email to registered users before a material change.
+`deploy/announce.py` sends one text to every account of the catknows realm with a
+confirmed email that is enabled and not a service account, each address once.
+Standard library only; it runs as root with the system `python3 -I` from the
+root checkout, like the billing receiver, and reuses `catknows/billing.py` for
+Keycloak (`docker exec ... psql`) and for the SMTP account, sender and Reply-To
+Keycloak already uses. Nothing secret is read from elsewhere or printed.
+
+The text lives in `deploy/announcements/<name>.txt`: first line `Subject: ...`,
+then the body, sent exactly as written.
+
+```bash
+cd /usr/local/src/catknows && git pull -q            # root checkout, brings the text too
+T=deploy/announcements/free-plan-2026-12.txt
+python3 -I deploy/announce.py --text $T                    # dry run: counts, domains, the text
+python3 -I deploy/announce.py --text $T --test-to you@example.com   # one mail, to you only
+python3 -I deploy/announce.py --text $T --send             # everyone, 3 s apart
+```
+
+* **Dry run is the default.** It prints the number of recipients, how many the
+  progress file already has, the domains with at least 3 accounts (the rest as
+  "other") and the text. Never an address.
+* **Resumable.** Each sent address is written as the sha256 of its lower-case
+  form to `/var/lib/catknows/announce-<name>.sent` (0600, root; a symlink or a
+  file owned by someone else is refused). A second run skips those. Three SMTP
+  errors in a row stop the run; run the same command again to resume.
+* **Output:** progress every 25, errors as their type, last line
+  `sent N, skipped N (sent before), errors N`.
+
 ## Testing from the box itself
 
 netcup does no hairpin NAT: the server cannot reach its **own** public IP, so

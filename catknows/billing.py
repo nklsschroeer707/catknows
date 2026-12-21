@@ -428,33 +428,39 @@ Niklas
 """
 
 
-def mailer() -> Callable[[dict], None]:
-    """Send through the SMTP account Keycloak already uses for its own mails."""
+def smtp_send(cfg: dict, to: str, subject: str, body: str) -> None:
+    """One plain-text mail through Keycloak's SMTP account (``_smtp_config``).
+    Shared with deploy/announce.py, so both send with the same sender and Reply-To."""
     import smtplib
     import ssl
     from email.message import EmailMessage
     from email.utils import formataddr
 
+    m = EmailMessage()
+    m["From"] = formataddr((cfg.get("fromDisplayName") or "catknows", cfg["from"]))
+    m["To"] = to
+    if cfg.get("replyTo"):
+        m["Reply-To"] = cfg["replyTo"]
+    m["Subject"] = subject
+    m.set_content(body)
+    port = int(cfg.get("port") or (465 if cfg.get("ssl") == "true" else 587))
+    ctx = ssl.create_default_context()
+    cls = smtplib.SMTP_SSL if cfg.get("ssl") == "true" else smtplib.SMTP
+    kw = {"context": ctx} if cls is smtplib.SMTP_SSL else {}
+    with cls(cfg["host"], port, timeout=30, **kw) as s:
+        if cfg.get("starttls") == "true" and cls is smtplib.SMTP:
+            s.starttls(context=ctx)
+        if cfg.get("auth") == "true":
+            s.login(cfg.get("user") or "", cfg.get("password") or "")
+        s.send_message(m, from_addr=cfg.get("envelopeFrom") or cfg["from"])
+
+
+def mailer() -> Callable[[dict], None]:
+    """Send through the SMTP account Keycloak already uses for its own mails."""
     cfg = _smtp_config()
 
     def send(account: dict) -> None:
-        m = EmailMessage()
-        m["From"] = formataddr((cfg.get("fromDisplayName") or "catknows", cfg["from"]))
-        m["To"] = account["email"]
-        if cfg.get("replyTo"):
-            m["Reply-To"] = cfg["replyTo"]
-        m["Subject"] = MAIL_SUBJECT
-        m.set_content(MAIL_BODY.format(url=PLANS_URL))
-        port = int(cfg.get("port") or (465 if cfg.get("ssl") == "true" else 587))
-        ctx = ssl.create_default_context()
-        cls = smtplib.SMTP_SSL if cfg.get("ssl") == "true" else smtplib.SMTP
-        kw = {"context": ctx} if cls is smtplib.SMTP_SSL else {}
-        with cls(cfg["host"], port, timeout=30, **kw) as s:
-            if cfg.get("starttls") == "true" and cls is smtplib.SMTP:
-                s.starttls(context=ctx)
-            if cfg.get("auth") == "true":
-                s.login(cfg.get("user") or "", cfg.get("password") or "")
-            s.send_message(m, from_addr=cfg.get("envelopeFrom") or cfg["from"])
+        smtp_send(cfg, account["email"], MAIL_SUBJECT, MAIL_BODY.format(url=PLANS_URL))
 
     return send
 
