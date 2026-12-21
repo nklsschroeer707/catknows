@@ -958,6 +958,21 @@ class SkoolClient:
         return self.http.post_api2(f"/members/{_id_segment(member_id, 'member_id')}/role",
                                    {"new": self.JOIN_DECISIONS[decision]})
 
+    def remove_member(self, member_id: str) -> dict:
+        """Remove one member from the community, as the member window's
+        "Remove from group" does.
+
+        ``POST /members/{member_id}/role`` with ``{"new": "declined"}``
+        (docs/API.md §6.5d): Skool has no "removed" role, a removed member is
+        a declined one and may ask to join again. ``member_id`` is the
+        membership id (``member.id``). Skool's page hides the button for
+        admins, moderators and the owner, and asks a paying member's admin for
+        an email code first (the subscription ends at once), so callers must
+        look the member up and refuse those (the MCP tool does).
+        """
+        return self.http.post_api2(f"/members/{_id_segment(member_id, 'member_id')}/role",
+                                   {"new": "declined"})
+
     # The tiers of the "(change)" menu in the member window (docs/API.md §6.5a).
     MEMBER_TIERS = ("standard", "premium", "vip")
 

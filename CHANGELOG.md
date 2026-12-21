@@ -10,6 +10,29 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
+## 2026-12-21 (0.2.4)
+
+### Added
+- **Remove members, and find the inactive ones first.** `remove_members`
+  removes up to 10 members per call, the way Skool's "Remove from group" does.
+  It is not a ban: Skool's page treats a removed member like a non-member, so
+  they can ask to join again (not tried live yet). Draft-first: you see
+  names and last-active dates before anything happens. The owner, admins,
+  moderators, anyone who pays and you yourself are always refused. After the
+  write catknows reads the member list back and says "removed" or "SENT, NOT
+  CONFIRMED". `list_members(inactive_days=365)` lists who has not been active
+  for a year. Run live on one member on 2026-12-21. Whether Skool emails a
+  removed member is not known yet.
+  Thanks to Lau Brizuela, who asked for it.
+
+## 2026-12-21 (0.2.3)
+
+### Changed
+- **Links to the guide and the tool list.** The README (and so the PyPI page)
+  and the package data now point to the
+  [step-by-step guide](https://catknows.app/skool-mcp) and the
+  [full tool list](https://catknows.app/tools). No code change.
+
 ## 2026-12-20 (0.2.2)
 
 ### Added

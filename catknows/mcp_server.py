@@ -438,7 +438,7 @@ def list_members(community_slug: str, limit: int = 25, raw: bool = False,
                  lifecycle: str = "", sort: str = "last_active",
                  filters: str = "", tiers: str = "",
                  course_ids: str = "", offset: int = 0,
-                 levels: str = "") -> list[dict]:
+                 levels: str = "", inactive_days: int = 0) -> list[dict]:
     """List members of a Skool community: name, role, points, level, last-active, and more.
 
     community_slug is the part after skool.com/ in the URL. Default order is
@@ -471,6 +471,8 @@ def list_members(community_slug: str, limit: int = 25, raw: bool = False,
     - tiers: comma-separated tier names (e.g. standard,premium,vip), OR.
     - course_ids: comma-separated course ids (from get_classroom), AND.
     - levels: comma-separated levels 1-9 (e.g. 1,2), OR.
+    - inactive_days: only members not active for at least N days (never
+      seen counts as inactive). Walks the whole member list first.
     """
     kwargs: dict = {}
     for name in _csv_arg(filters):
@@ -482,17 +484,23 @@ def list_members(community_slug: str, limit: int = 25, raw: bool = False,
         kwargs[key] = True
     effective, capped = _cap(limit, raw)
     offset = _offset(offset)
+    if inactive_days < 0:
+        raise ValueError("inactive_days must be 0 (off) or a number of days")
     users = _get_client().members(
-        community_slug, limit=offset + effective, lifecycle=lifecycle, sort=sort,
+        community_slug, limit=None if inactive_days else offset + effective,
+        lifecycle=lifecycle, sort=sort,
         tiers=_csv_arg(tiers), course_ids=_csv_arg(course_ids),
         levels=_csv_arg(levels), **kwargs)
-    batch = list(users)[offset:]
+    rows = list(users)
+    if inactive_days:
+        rows = normalize.inactive(rows, inactive_days)
+    batch = rows[offset:offset + effective]
     out = _safe_raw(batch) if raw else [
         _jsonable({**normalize.member(u), **normalize.member_billing(u)}) for u in batch]
     # The role cap can end the walk at 30, and a marker claiming 200 next to
     # 30 rows is exactly the dishonesty this marker exists to prevent.
     marker = _batch_marker(capped, len(batch), offset,
-                           more=len(users) >= offset + effective,
+                           more=len(rows) >= offset + effective,
                            also_cut=users.capped_by_role)
     if marker:
         out.append(marker)
@@ -2001,6 +2009,110 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         return {"status": "tier set" if seen == tier else
                           "SENT, NOT CONFIRMED — Skool's member list does not show the new tier (yet)",
                 **who, "tier_read_back": seen}
+
+    REMOVE_MAX = 10  # per call: each write waits 15 s, so 10 is ~2.5 minutes
+
+    def _removal_refusal(user: dict, my_id: str) -> str:
+        """Why this member must not be removed; empty when they may be."""
+        m = user.get("member") or {}
+        if user.get("id") == my_id:
+            return "this is you"
+        if m.get("role") != "member":
+            return f"role is {normalize._role(m.get('role', '')) or 'unknown'}, only plain members are removed"
+        if normalize.member_tier(user)["pays"] or (m.get("metadata") or {}).get("msbs"):
+            return "pays (a subscription would end at once); handle it in Skool itself"
+        return ""
+
+    @mcp.tool()
+    def remove_members(community_slug: str, member_ids: str,
+                       confirm: bool = False) -> dict:
+        """Remove members from a community (admin). They lose access at once.
+
+        member_ids is a comma-separated list of skool_id or member_id values
+        from list_members, at most 10 per call. Removed members can ask to
+        join again; it is not a ban. Refused, never sent: owner, admins,
+        moderators, anyone who pays, yourself, ids not in the member list.
+        Draft-first: confirm=false lists who would be removed (name, last
+        active) and who is refused, and changes nothing. Call again with
+        confirm=true only after the user approved exactly these people.
+        """
+        from .http import REJECTED_STATUSES, SkoolHTTPError, SkoolSecurityChallenge
+
+        ids = list(dict.fromkeys(_csv_arg(member_ids)))
+        if not ids:
+            return {"status": "REFUSED — no member_ids given; nothing was changed."}
+        if len(ids) > REMOVE_MAX:
+            return {"status": f"REFUSED — at most {REMOVE_MAX} members per call "
+                              f"({len(ids)} given); nothing was changed."}
+        client = _get_client()
+        users = client.members(community_slug)
+        if users.capped_by_role:
+            return {"status": "REFUSED — you are a regular member of this community; "
+                              "only its admins can remove members. Nothing was changed."}
+        if users.incomplete:
+            return {"status": "REFUSED — Skool did not hand over the whole member list, "
+                              "so these members could not be checked; try again later. "
+                              "Nothing was changed."}
+        my_id = (client.self_user() or {}).get("id", "")
+        me = next((u for u in users if u.get("id") == my_id), None)
+        if not me or (me.get("member") or {}).get("role") != "group-admin":
+            return {"status": "REFUSED — only an admin or the owner of this community "
+                              "can remove members. Nothing was changed."}
+        by_id = {}
+        for u in users:
+            by_id[u.get("id")] = u
+            by_id[(u.get("member") or {}).get("id")] = u
+        remove, refused = [], []
+        for i in ids:
+            user = by_id.get(i)
+            if user is None:
+                refused.append({"id": i, "reason": f"not a member of {community_slug}"})
+                continue
+            rec = normalize.member(user)
+            who = {"member_id": user["member"]["id"], "skool_id": user.get("id", ""),
+                   "name": rec["name"], "first_name": rec.get("first_name", ""),
+                   "last_name": rec.get("last_name", ""),
+                   "last_active": rec["last_active"]}
+            reason = _removal_refusal(user, my_id)
+            if reason:
+                refused.append({**who, "reason": reason})
+            elif all(r["member_id"] != who["member_id"] for r in remove):
+                remove.append(who)
+        if not remove:
+            return _jsonable({"status": "REFUSED — none of these members can be removed; "
+                                        "nothing was changed.", "refused": refused})
+        if not confirm:
+            out = _draft(f"DRAFT — nothing was changed; {len(remove)} would be removed",
+                         "would_remove", remove, prose=False,
+                         not_verified="Whether Skool emails the removed member is "
+                                      "not known.")
+            out["refused"] = refused
+            return _jsonable(out)
+        sent, failed = [], []
+        for who in remove:
+            try:
+                client.remove_member(who["member_id"])
+            except SkoolSecurityChallenge:
+                raise
+            except SkoolHTTPError as e:
+                if e.status in REJECTED_STATUSES or not e.status:
+                    raise  # Skool turned us away: nothing more may go out
+                failed.append({**who, "error": f"HTTP {e.status}"})
+                continue
+            sent.append(who)
+        # Read back: the write emptied the read cache, so this is Skool's state.
+        after = client.members(community_slug)
+        still = {u.get("id") for u in after}
+        removed = [w for w in sent if w["skool_id"] not in still]
+        unconfirmed = [w for w in sent if w["skool_id"] in still]
+        if after.incomplete:
+            unconfirmed, removed = sent, []
+        status = (f"removed {len(removed)}" if not unconfirmed and not failed else
+                  f"removed {len(removed)}; SENT, NOT CONFIRMED {len(unconfirmed)}; "
+                  f"failed {len(failed)}")
+        return _jsonable({"status": status, "removed": removed,
+                          "sent_not_confirmed": unconfirmed, "failed": failed,
+                          "refused": refused})
 
     @mcp.tool()
     def send_dm(
@@ -3570,7 +3682,7 @@ _DESTRUCTIVE = {
     "edit_post", "edit_comment", "delete_post", "delete_comment",
     "create_course", "create_course_item", "update_course_item",
     "publish_course", "move_course_item", "delete_course_item", "review_join_request",
-    "set_member_tier",
+    "set_member_tier", "remove_members",
     "create_calendar_event", "update_calendar_event", "delete_calendar_event",
     "vote_post", "pin_post", "create_category", "rename_category", "delete_category",
     "update_about_description", "set_post_comments", "pin_comment", "follow_post",

@@ -2038,6 +2038,44 @@ member who pays and reads the tier back after the write. Implemented as
 `SkoolClient.override_member_tier()`, `normalize.member_tier()` and the
 `set_member_tier` MCP tool.
 
+### 6.5d Remove a member — admin
+
+> **Status: read from Skool's own page code (build `1797457897856`, 19 Dec 2026);
+> "Remove" run live on one member on 21 Dec 2026: 200, gone from the member list,
+> in `t=churned` with `role: "declined"` and `churned` set to the time of
+> removal, `removedAt`/`removedBy` stayed empty.** Rejoining is not tried live;
+> whether Skool emails the removed member is not known.
+
+The member window's "Remove from group" and "Ban from group" both use the
+role call of §6.5:
+
+```
+POST https://api2.skool.com/members/{member.id}/role
+{"new": "declined"}      # Remove from group (also what "Unban" sends)
+{"new": "banned"}        # Ban from group
+```
+
+Skool has no "removed" role: a removed member is a declined one. The join flow
+treats `declined` like no membership at all, so a removed member can ask to
+join again; `banned` blocks that. The ban dialog's "delete the last 7 days of
+posts and comments" box sends `deleteUserRecentPosts` first. Role values in the
+page code: `group-admin`, `group-moderator`, `member`, `pending`, `banned`,
+`declined`, `payment-pending`.
+
+What the page protects (front end only, the server side is not visible): the
+buttons are hidden for admins, moderators and the owner (the owner shows as
+`group-admin` in `members.json`), and only admins see them (moderators may not
+remove members). For a member with a subscription (`member.metadata.msbs`)
+the page first asks the admin for an email code (`requireEmailVerification`)
+and the subscription ends at once.
+
+A removed member drops out of the default member list; the `t=churned` view
+lists them with role `declined` and `churned` = the time of removal. Implemented as
+`SkoolClient.remove_member()` and the `remove_members` MCP tool: at most 10 per
+call, refuses staff, payers, yourself and ids not in the member list, and reads
+the member list back after the writes. Finding candidates:
+`list_members(inactive_days=N)` (`normalize.inactive`).
+
 ### 6.5b One member's course progress and invoices — admin
 
 > **Status: run live on 2026-12-19 against our own community** (one member

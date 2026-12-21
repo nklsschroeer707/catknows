@@ -9,7 +9,7 @@ The only way workspaces touch Skool. Never import the Python client directly.
 |---|---|---|
 | `login_to_skool` | – | call once if other tools report auth errors |
 | `list_my_communities` | – | every community YOUR account is in: slug, display name, your role (owner/admin/moderator/member), member count. **Start here when the job has no slug yet** — every other tool needs one |
-| `list_members` | slug, limit=25, offset=0, filters="", levels="" | name, handle, role, points, level, last-active (most recently active first). `levels="1,2"` keeps only members on those levels. For an admin each row also has `member_id` and, where Skool sends billing marks, `tier`, `pays`, `payment_failed`, `cancelling`, `paid_until`, `lifetime_value`: "whose payment failed?" is `payment_failed` true |
+| `list_members` | slug, limit=25, offset=0, filters="", levels="", inactive_days=0 | `inactive_days=365` keeps only members not active for a year (walks the whole list). name, handle, role, points, level, last-active (most recently active first). `levels="1,2"` keeps only members on those levels. For an admin each row also has `member_id` and, where Skool sends billing marks, `tier`, `pays`, `payment_failed`, `cancelling`, `paid_until`, `lifetime_value`: "whose payment failed?" is `payment_failed` true |
 | `list_posts` | slug, limit=25, sort=activity\|new\|top_day\|top_week\|top_month\|top_year\|top_all, unread_only=false, category="", author="", offset=0 | title, author, likes, comment count, content, **post id**, `category`, `has_new_comments`. **Filter here instead of reading everything:** `unread_only` = only posts you haven't opened, `category` by name ("feedback"), `author` = every post one member created (@handle or full name) — use this, not `search_community`, for "all posts by X" |
 | `search_community` | slug, query, kind=posts\|members, page=1 | Skool's own search in one community: posts (10 per page, `pages`) or members (same fields as list_members + `member_id`; matches name or bio). `search_members` is the quick name lookup |
 | `search_members` | slug, query, limit=7, raw=false | find people by name with Skool's `@mention` search: the same fields as `list_members` (id, handle, name, points, level, bio), **no email or other contact data**. `query` is required (a person search, not a member list). catknows asks Skool for 7 hits and there is no paging (it sends only the request Skool's own page sends); `limit` (1 to 7) only shortens the answer, a larger value is lowered to 7 and a `limit_capped` entry says so, so **narrow the query** to find someone further down. `has_more` comes back only if Skool sends it. For a member's id on a membership (approve, role) use `search_community kind=members`; `role` and `group_id` here are passed on as delivered, and an empty one means "not delivered", not "no role". Names and bios are personal data: use them for the task, do not collect them. Not run live yet (docs/API.md §5.13) |
@@ -58,6 +58,13 @@ everyone) unless the human explicitly asked for that.
 `premium` or `vip` for free (admin only; `member_id` = the `skool_id` from
 `list_members`). Draft-first; a member who pays is refused; `standard` takes a
 gifted tier back. One member per call, and never a whole list in one go.
+
+`remove_members(slug, member_ids)` removes members from the community (admin
+only; `member_ids` = comma-separated `skool_id`s from `list_members`, at most 10
+per call). They can ask to join again, it is not a ban. Draft-first: show the
+list of names and last-active dates to the human; owner, admins, moderators,
+payers and yourself are refused. Never remove anyone the human did not approve
+by name or by an explicit rule ("inactive for a year").
 
 `set_tier_benefits(slug, tier, benefits)` REPLACES the lines one tier shows on
 the pricing cards (`free`, `standard`, `premium`, `vip`; admin with billing
