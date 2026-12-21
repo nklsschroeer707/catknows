@@ -357,7 +357,8 @@ growth curves build themselves.
 ## What can it pull?
 
 Members (and a name search) · posts · comments (full nested threads) ·
-likes/upvoters · single-member profiles · community About, rules and level names ·
+likes/upvoters · single-member profiles · community About, rules, level names,
+join questions ·
 leaderboards · calendar · classroom · discovery · admin metrics (owner only) ·
 chat channels & messages · download links for uploaded files · your communities
 & roles · pending join requests (with the applicants' survey answers, emails

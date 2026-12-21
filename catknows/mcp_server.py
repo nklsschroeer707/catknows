@@ -2476,8 +2476,18 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     _NV_JOIN_QUESTIONS = (
         "Not verified live: the calls come from Skool's page code. catknows sends one "
         "call per change, at least 15 s apart, stops at the first error and reads the "
-        "questions back. It never touches answers people already gave."
+        "questions back. With several calls this takes up to about a minute: do not "
+        "call again while it runs. While the questions stay switched on, applicants "
+        "may see the in-between states. It never touches answers people already gave."
     )
+
+    def _join_draft_id(now: dict, calls: list) -> str:
+        """A short fingerprint of Skool's list and the planned calls, for the confirm."""
+        import hashlib
+
+        blob = json.dumps({"enabled": now["enabled"], "questions": now["questions"],
+                           "calls": calls}, sort_keys=True, ensure_ascii=False)
+        return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:12]
     _NV_COMMENTS = (
         "Not verified: who the server lets switch comments (the web client offers it to "
         "admins and moderators) and whether existing comments stay visible while "
@@ -2717,7 +2727,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
     @mcp.tool()
     def set_join_questions(community_slug: str, questions: list[dict] | None = None,
-                           enabled: bool | None = None, confirm: bool = False) -> dict:
+                           enabled: bool | None = None, confirm: bool = False,
+                           draft_id: str = "") -> dict:
         """REPLACE the questions people answer when they request to join the community (admin), and/or switch them on or off.
 
         questions is the whole new list, in order (omit it to keep the list):
@@ -2725,12 +2736,17 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         choice, 2 to 4 options) or email (one per community); only options
         takes options. A question at most 150 characters, an option at most
         100 (an emoji counts 2), one line each. enabled true/false switches
-        them on or off, omitted keeps it. Draft-first: confirm=false shows the
-        questions now, the new ones and the planned calls, and changes nothing.
-        Call again with confirm=true once the user approved; the answer says
-        whether Skool shows them after.
+        them on or off, omitted keeps it; to remove every question while they
+        are on, pass enabled=false too. Draft-first: confirm=false shows the
+        questions now, the new ones, the planned calls and a draft_id, and
+        changes nothing. Once the user approved, call again with the same
+        arguments, confirm=true and that draft_id: if Skool's list changed
+        since the draft, nothing is sent and a new draft comes back. The calls
+        go out 15 s apart (takes_about_seconds), do not call again while they
+        run; while the questions stay on, applicants may see in-between states.
+        The answer says whether Skool shows the new list after.
         """
-        from .http import SkoolSecurityChallenge, turned_away
+        from .http import SkoolSecurityChallenge, _write_gap_s, turned_away
 
         skool = _skool()
         if questions is None and enabled is None:
@@ -2740,14 +2756,20 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         except ValueError as e:
             return {"status": f"REFUSED — {e} Nothing was changed."}
         client = _get_client()
+        # Fresh, not from the read cache: the calls go by index, so they must be
+        # planned on Skool's list as it is now (draft and confirm alike).
         try:
-            now = normalize.join_questions(client.community_about(community_slug))
+            now = normalize.join_questions(client.community_about(community_slug, fresh=True))
         except ValueError as e:
             return {"status": f"REFUSED — {e}; nothing was changed."}
         new = now["questions"] if new is None else new
         on = now["enabled"] if enabled is None else bool(enabled)
-        if on and not new:
+        if enabled is True and not now["enabled"] and not new:
             return {"status": "REFUSED — switching on needs at least one question; "
+                              "nothing was changed."}
+        if on and not new and now["questions"]:
+            return {"status": "REFUSED — the questions are switched on: to remove all of "
+                              "them, pass enabled=false too (an empty list stays off); "
                               "nothing was changed."}
         calls = skool.plan_join_questions(now["questions"], new,
                                           enabled_now=now["enabled"], enabled_new=on)
@@ -2756,10 +2778,20 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                  "questions_now": now["questions"], "questions_new": new, "calls": calls}
         if not calls:
             return {"status": "unchanged — Skool shows these questions already", **shown}
-        if not confirm:
-            return _draft("DRAFT — nothing was changed", "would_set_join_questions", shown,
-                          prose=any(c["call"] in ("add", "update") for c in calls),
-                          not_verified=_NV_JOIN_QUESTIONS)
+        shown["takes_about_seconds"] = round(len(calls) * _write_gap_s())
+        shown["draft_id"] = _join_draft_id(now, calls)
+        if not confirm or draft_id != shown["draft_id"]:
+            status = "DRAFT — nothing was changed"
+            if confirm:
+                status += (": Skool's questions are not what the approved draft showed"
+                           if draft_id else ": confirm=true needs the draft_id of this draft")
+                status += ". Show this draft and confirm again with its draft_id"
+            out = _draft(status, "would_set_join_questions", shown,
+                         prose=any(c["call"] in ("add", "update") for c in calls),
+                         not_verified=_NV_JOIN_QUESTIONS)
+            out["next_step"] = ("Show this draft to the user; once they approve, call again "
+                                "with the same arguments, confirm=true and draft_id.")
+            return out
         sent: list = []
         failed = None
         try:
@@ -2784,7 +2816,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         # that went out emptied the read cache, so this is Skool's own state.
         seen, why = None, ""
         try:
-            seen = normalize.join_questions(client.community_about(community_slug))
+            seen = normalize.join_questions(client.community_about(community_slug, fresh=True))
         except SkoolSecurityChallenge:
             raise
         except Exception as e:  # noqa: BLE001 — the writes already went out

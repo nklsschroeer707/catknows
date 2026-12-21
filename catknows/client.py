@@ -793,10 +793,17 @@ class SkoolClient:
 
     # -- community metadata ----------------------------------------------------
 
-    def community_about(self, community_slug: str) -> dict:
-        """The community's About page data (raw ``pageProps``)."""
+    def community_about(self, community_slug: str, *, fresh: bool = False) -> dict:
+        """The community's About page data (raw ``pageProps``).
+
+        ``fresh=True`` drops a cached copy first, so the answer is Skool's state
+        now (for a write that goes by index, `set_join_questions`).
+        """
         slug = _id_segment(community_slug, "community_slug")
-        return self.http.get_next(f"/{slug}/about.json?group={slug}", slug)
+        path = f"/{slug}/about.json?group={slug}"
+        if fresh:
+            self.http.uncache(path)
+        return self.http.get_next(path, slug)
 
     def group_info(self, group_skool_id: str) -> dict:
         """Group metadata by UUID (raw api2 response)."""
@@ -1096,11 +1103,18 @@ class SkoolClient:
     JOIN_QUESTION_CHARS = 150
     JOIN_OPTIONS_MIN, JOIN_OPTIONS_MAX = 2, 4
     JOIN_OPTION_CHARS = 100
+    # Invisible characters that hide or turn text: zero width space, word
+    # joiner, byte order mark, the direction marks and the bidi embeddings,
+    # overrides and isolates. The zero width joiner and non-joiner stay
+    # allowed: emoji sequences and some scripts need them.
+    _JOIN_HIDDEN = frozenset("\u200b\u2060\ufeff\u200e\u200f\u061c"
+                             "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
 
     @classmethod
     def _join_text(cls, text, what: str, limit: int) -> str:
         """One question or option text, kept exactly as given (spaces too)."""
-        if not isinstance(text, str) or not text.strip():
+        if not isinstance(text, str) or all(
+                ch.isspace() or unicodedata.category(ch) in ("Cf", "Zs") for ch in text):
             raise ValueError(f"{what} is blank.")
         for ch in text:
             kind = unicodedata.category(ch)
@@ -1109,6 +1123,9 @@ class SkoolClient:
             if kind == "Cc" or ch in "\u2028\u2029":  # line and paragraph separator
                 raise ValueError(f"{what} has a control character ({ord(ch):#06x}); "
                                  "one plain line each.")
+            if ch in cls._JOIN_HIDDEN:
+                raise ValueError(f"{what} has an invisible character ({ord(ch):#06x}) "
+                                 "that hides or turns text.")
         size = cls.benefit_length(text)
         if size > limit:
             raise ValueError(f"{what} has {size} characters, at most {limit} "
@@ -1122,8 +1139,9 @@ class SkoolClient:
         0 to 3 questions. ``type`` is ``text``, ``options`` (multiple choice,
         2 to 4 different options) or ``email`` (at most one per community).
         ``text`` and ``email`` take no options. Texts stay exactly as given;
-        blank texts, control characters (line breaks, tabs and the like),
-        broken characters, a question over 150 or an option over 100
+        blank texts (also one made only of invisible characters), control
+        characters (line breaks, tabs and the like), invisible characters that
+        hide or turn text (zero width space, bidi overrides), broken characters, a question over 150 or an option over 100
         characters (an emoji counts 2) and the same question twice are refused
         with ``ValueError``. An ``index`` key (as `get_join_questions` returns
         it) is ignored, any other key is refused.
@@ -1184,8 +1202,12 @@ class SkoolClient:
         reordering uses ``move`` between neighbours (the only move Skool's own
         page makes) when that takes fewer calls than updating. The email
         question leaves its old place before it arrives at the new one, so
-        there are never two. Switching off comes first, switching on last, so
-        members never see a half-edited list. ``[]`` when nothing differs.
+        there are never two. Switching off comes first and switching on last,
+        so a list that is switched on or off with the change is never seen half
+        edited. When it stays switched on, people who open the join dialog
+        while the calls run (15 s apart, up to about a minute) can see the
+        in-between states, e.g. the shorter list after a delete. ``[]`` when
+        nothing differs.
         """
         calls: list[dict] = []
         if enabled_now and not enabled_new:

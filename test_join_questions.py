@@ -70,7 +70,11 @@ class _FakeHTTP:
         self.questions, self.enabled = copy.deepcopy(questions), enabled
         self.write_sticks, self.archived = write_sticks, archived
         self.fail_at, self.read_back_fails = fail_at, read_back_fails
-        self.gets, self.writes = [], []
+        self.gets, self.writes, self.uncached = [], [], []
+
+    def uncache(self, path):
+        self.uncached.append(path)
+        return 0
 
     def get_next(self, q, slug):
         self.gets.append(q)
@@ -142,6 +146,14 @@ def _tool(name, c, *args, **kw):
 
 
 def _set(c, *args, **kw):
+    """The tool as an agent uses it: with confirm=true, the draft comes first and
+    its draft_id goes along (unless the test passes one itself)."""
+    if kw.get("confirm") and "draft_id" not in kw:
+        draft = _tool("set_join_questions", c, *args,
+                      **{k: v for k, v in kw.items() if k != "confirm"})
+        did = (draft.get("would_set_join_questions") or {}).get("draft_id")
+        if did:
+            kw["draft_id"] = did
     return _tool("set_join_questions", c, *args, **kw)
 
 
@@ -528,6 +540,213 @@ def test_without_the_write_switch_only_the_reader_exists():
                           text=True, timeout=120)
     assert done.returncode == 0, done.stderr[-800:]
     assert done.stdout.split() == ["False", "True"], done.stdout
+
+
+def _serve(c, page):
+    c.http.get_next = lambda q, slug: copy.deepcopy(page)
+
+
+def test_a_page_without_community_data_is_unreadable_not_empty():
+    """M1: no currentGroup or metadata is never "no questions, off"."""
+    pages = {
+        "empty": {}, "pageProps empty": {"pageProps": {}},
+        "redirect": {"pageProps": {"__N_REDIRECT": "/x/about", "__N_REDIRECT_STATUS": 307}},
+        "group without metadata": {"pageProps": {"currentGroup": {"id": GID}}},
+        "metadata None": {"pageProps": {"currentGroup": {"metadata": None}}},
+        "metadata text": {"pageProps": {"currentGroup": {"metadata": "{}"}}},
+        "group text": {"pageProps": {"currentGroup": "g1"}},
+        "not a dict": [],
+    }
+    for name, page in pages.items():
+        _refused(lambda: normalize.join_questions(page))
+        c = _client()
+        _serve(c, page)
+        got = _tool("get_join_questions", c)
+        assert got["status"].startswith("UNREADABLE"), (name, got)
+        assert "questions" not in got, (name, got)
+        out = _set(c, [WHY], confirm=True)
+        assert out["status"].startswith("REFUSED") and c.http.writes == [], (name, out)
+    # metadata there, no survey key: that, and only that, is "no questions"
+    assert normalize.join_questions({"pageProps": {"currentGroup": {"metadata": {}}}}) == {
+        "enabled": False, "updated_at": "", "questions": []}
+
+
+def test_odd_values_in_the_list_are_unreadable():
+    """S2: nothing is turned into text or a switch by guessing."""
+    def page(survey, enabled=1):
+        return {"pageProps": {"currentGroup": {"metadata": {
+            "surveyEnabled": enabled, "survey": json.dumps(survey)}}}}
+
+    good = {"question": "Q", "type": "options", "options": ["a", "b"]}
+    bad = {
+        "options with null": page({"survey": [{**good, "options": [None, "b"]}]}),
+        "options with a number": page({"survey": [{**good, "options": ["a", 1]}]}),
+        "options a text": page({"survey": [{**good, "options": "a,b"}]}),
+        "no question": page({"survey": [{"type": "text"}]}),
+        "blank question": page({"survey": [{"question": " ", "type": "text"}]}),
+        "question a number": page({"survey": [{"question": 7, "type": "text"}]}),
+        "no type": page({"survey": [{"question": "Q"}]}),
+        "type a number": page({"survey": [{"question": "Q", "type": 1}]}),
+        "enabled '0'": page({"survey": [good]}, "0"),
+        "enabled 2": page({"survey": [good]}, 2),
+        "enabled a list": page({"survey": [good]}, []),
+        "survey not a list": page({"survey": {"q": 1}}),
+        "survey false": page({"survey": False}),
+        "survey a list": page([good]),
+        "updated_at a number": page({"updated_at": 5, "survey": [good]}),
+    }
+    for name, p in bad.items():
+        try:
+            normalize.join_questions(p)
+        except ValueError:
+            continue
+        raise AssertionError(f"read as fine: {name}")
+    for enabled, want in ((1, True), (0, False), (True, True), (False, False), (None, False)):
+        assert normalize.join_questions(page({"survey": [good]}, enabled))["enabled"] is want
+    assert normalize.join_questions(page({"survey": None}))["questions"] == []
+    assert normalize.join_questions(page({"survey": [{"question": "Q", "type": "text",
+                                                       "options": None}]}))["questions"] == [
+        {"question": "Q", "type": "text", "options": []}]
+
+
+def test_confirm_reads_fresh_and_needs_the_draft():
+    """S1: the calls go by index, so the confirm plans on Skool's list as it is
+    now and only sends what the approved draft showed."""
+    path = f"/{SLUG}/about.json?group={SLUG}"
+    c = _client()
+    draft = _set(c, [MAIL, WHY])
+    did = draft["would_set_join_questions"]["draft_id"]
+    assert c.http.uncached == [path], "the draft reads Skool's list, not the cache"
+    # no draft_id: a draft again, nothing sent
+    out = _tool("set_join_questions", c, [MAIL, WHY], confirm=True)
+    assert out["status"].startswith("DRAFT") and "needs the draft_id" in out["status"], out
+    assert c.http.writes == []
+    # someone changed the list in Skool after the draft: nothing sent, new draft
+    c.http.questions = [MAIL, BOT, FOUND]
+    out = _tool("set_join_questions", c, [MAIL, WHY], confirm=True, draft_id=did)
+    assert out["status"].startswith("DRAFT") and "not what the approved draft" in out["status"]
+    assert c.http.writes == [], c.http.writes
+    assert out["would_set_join_questions"]["questions_now"] == [MAIL, BOT, FOUND], out
+    assert out["would_set_join_questions"]["draft_id"] != did
+    # the new draft_id goes through, and both reads around the writes were fresh
+    c.http.uncached.clear()
+    out = _tool("set_join_questions", c, [MAIL, WHY], confirm=True,
+                draft_id=out["would_set_join_questions"]["draft_id"])
+    assert out["status"] == "join questions set", out
+    assert c.http.uncached == [path, path], c.http.uncached
+
+
+def test_fresh_skips_the_read_cache():
+    """S1 on the real HTTP layer: a cached About page is dropped, other entries stay."""
+    from catknows.http import SkoolHTTP
+
+    h = SkoolHTTP.__new__(SkoolHTTP)
+    url = f"https://www.skool.com/_next/data/b1/{SLUG}/about.json?group={SLUG}"
+    other = "https://www.skool.com/_next/data/b1/other/about.json?group=other"
+    h._cache = {url: (0.0, {"old": True}), other: (0.0, {})}
+    assert h.uncache(f"/{SLUG}/about.json?group={SLUG}") == 1
+    assert list(h._cache) == [other], h._cache
+    asked = []
+    h.get_next = lambda q, slug: asked.append(q) or {}
+    c = SkoolClient.__new__(SkoolClient)
+    c.http = h
+    h._cache[url] = (0.0, {"old": True})
+    c.community_about(SLUG)
+    assert url in h._cache, "a normal read leaves the cache alone"
+    c.community_about(SLUG, fresh=True)
+    assert url not in h._cache and len(asked) == 2
+
+
+def test_emptying_a_list_that_is_on():
+    """S3: catknows' own rule, an empty list is never left switched on."""
+    c = _client()
+    out = _set(c, [], confirm=True)
+    assert out["status"].startswith("REFUSED") and "enabled=false" in out["status"], out
+    assert c.http.writes == []
+    out = _set(c, [], enabled=False, confirm=True)
+    assert out["status"] == "join questions set", out
+    assert c.http.enabled == 0 and c.http.questions == []
+    # already on and empty in Skool: nothing to do is not an error
+    on_empty = _client([], 1)
+    assert _set(on_empty, [])["status"].startswith("unchanged")
+    out = _set(on_empty, enabled=True)
+    assert out["status"].startswith("unchanged"), out
+
+
+def test_the_draft_says_how_long_it_takes():
+    """S4 and S8: the draft names the time and the in-between states."""
+    c = _client()
+    out = _set(c, [WHY], enabled=False)
+    would = out["would_set_join_questions"]
+    assert len(would["calls"]) == 4 and would["takes_about_seconds"] == 60, would
+    assert "about a minute" in out["not_verified"] and "in-between" in out["not_verified"]
+    assert "draft_id" in out["next_step"], out
+
+
+def test_invisible_characters_are_refused():
+    """S5: text that hides or turns itself does not go into a join question."""
+    check = SkoolClient.check_join_questions
+    for bad in ("\u200b", "\u200b\u200b", "\ufeff", " \u2060 ", "a\u200bb", "a\u202eb",
+                "\u202ahi", "a\u2066b\u2069", "x\u200f", "\u061cx"):
+        _refused(lambda: check([{"question": bad, "type": "text"}]))
+        _refused(lambda: check([{"question": "Q", "type": "options", "options": [bad, "b"]}]))
+    ok = "\U0001f469\u200d\U0001f4bb What do you build?"
+    assert check([{"question": ok, "type": "text"}])[0]["question"] == ok, "emoji with ZWJ"
+
+
+def test_401_and_403_stop_like_429():
+    """S6: the real error of the HTTP layer, and nothing is read after it."""
+    from catknows.http import _auth_rejected
+    for code in (401, 403):
+        c = _client(fail_at=(1, _auth_rejected(code, "https://api2.skool.com/groups/g1/x")))
+        out = _set(c, [FOUND, MAIL, WHY], confirm=True)
+        assert out["status"].startswith("STOPPED after 1 of 3"), (code, out)
+        assert "turned the account away" in out["status"] and out["read_back"] is None, out
+        assert len(c.http.writes) == 2 and c.http.gets[-1].startswith("/groups/"), c.http.gets
+
+
+# The six calls as Skool's page code builds them (static_chunks_pages__app-3bb158a3a976df3b.js,
+# Skool's API client, read 2026-11-12): method, path after /groups/{groupID}, query, body.
+# Kept here as plain values so a later change of catknows cannot drift unseen.
+SKOOL_PAGE_CALLS = {
+    "addSurveyQuestion": ("POST", "/add-survey-question", {}, ("question", "type", "options")),
+    "editSurveyQuestion": ("POST", "/update-survey-question", {"idx": "n"},
+                           ("question", "type", "options")),
+    "moveSurveyQuestion": ("POST", "/move-survey-question", {"from": "n", "to": "r"}, None),
+    "deleteSurveyQuestion": ("DELETE", "/delete-survey-question", {"idx": "n"}, None),
+    "enableSurvey": ("POST", "/enable-survey", {}, None),
+    "disableSurvey": ("POST", "/disable-survey", {}, None),
+}
+
+
+def test_the_calls_match_skool_s_page_code():
+    """S6: every call catknows builds against the table above."""
+    from urllib.parse import parse_qs, urlsplit
+    ours = {
+        "addSurveyQuestion": {"call": "add", **FOUND},
+        "editSurveyQuestion": {"call": "update", "index": 1, **FOUND},
+        "moveSurveyQuestion": {"call": "move", "from": 2, "to": 1},
+        "deleteSurveyQuestion": {"call": "delete", "index": 0},
+        "enableSurvey": {"call": "enable"},
+        "disableSurvey": {"call": "disable"},
+    }
+    assert set(ours) == set(SKOOL_PAGE_CALLS)
+    for name, call in ours.items():
+        method, path, query, body_keys = SKOOL_PAGE_CALLS[name]
+        m, p, body = SkoolClient.join_question_request(GID, call)
+        parts = urlsplit(p)
+        assert m.upper() == method, (name, m)
+        assert parts.path == f"/groups/{GID}{path}", (name, p)
+        assert sorted(parse_qs(parts.query)) == sorted(query), (name, p)
+        if body_keys is None:
+            assert body is None, (name, body)
+        else:
+            assert set(body) <= set(body_keys) and {"question", "type"} <= set(body), (name, body)
+    # options only for multiple choice, as the page sends `options: undefined` otherwise
+    for kind in ("text", "email"):
+        body = SkoolClient.join_question_request(
+            GID, {"call": "add", "question": "Q", "type": kind})[2]
+        assert body == {"question": "Q", "type": kind}, body
 
 
 if __name__ == "__main__":

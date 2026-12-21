@@ -30,8 +30,8 @@ import catknows.mcp_server as m  # noqa: E402
 # one tool more and measures 63,376. Raised on 2026-12-20 for set_tier_benefits
 # (84 in all) to 65,000: 63,200 measured here, 64,341 on hosted-mcp after
 # the merge. Raised on 2026-12-21 for get_join_questions and
-# set_join_questions (86 in all) to 67,000: 64,810 measured here, hosted-mcp
-# about 66,000 after the merge.
+# set_join_questions (86 in all) to 67,000: 65,226 measured here, hosted-mcp
+# about 66,400 after the merge.
 BUDGET_CHARS = 67_000
 
 

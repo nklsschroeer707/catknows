@@ -20,8 +20,10 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   (admins): at most 3 questions, text, multiple choice with 2 to 4 options, or
   one email question, as in Skool's own form. It can switch the questions on
   or off too. Draft-first: shows the questions now, the new ones and every
-  call it would make. Then it sends one call per change, 15 seconds apart,
-  stops at the first error and reads the list back. Not yet run against Skool.
+  call it would make, and how long that takes. It sends only if Skool's list
+  still looks like the approved draft, then one call per change, 15 seconds
+  apart, stops at the first error and reads the list back. Not yet run
+  against Skool.
   36 tools without the write switch, 87 with it.
 
 ## 2026-12-21 (0.2.4)

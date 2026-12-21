@@ -2216,6 +2216,16 @@ option's length: catknows allows **100** (its own limit). An applicant's text
 answer may hold 200 characters. Whether the server holds the same limits and
 refuses two identical questions is not tested.
 
+catknows' own rules on top: no invisible characters that hide or turn text
+(zero width space, word joiner, byte order mark, direction marks, bidi
+embeddings, overrides and isolates; the zero width joiner of emoji stays
+allowed), no text made only of such characters, and no empty list left
+switched on (Skool's join dialog shows nothing then anyway: it asks for
+`questions.length && surveyEnabled`). Reading is strict too: a page without
+`currentGroup.metadata` (a redirect, an empty answer), a question that is not
+a non-empty text, options that are not texts or a `surveyEnabled` other than
+0/1/true/false is unreadable, never "no questions".
+
 Implemented as `normalize.join_questions()`, `SkoolClient.check_join_questions()`,
 `SkoolClient.plan_join_questions()` (the fewest calls: update in place, add at
 the end, delete from the back, neighbour moves for a pure reordering when they
@@ -2225,7 +2235,13 @@ first goes out, stops at the first error) and the MCP tools
 `get_join_questions` and `set_join_questions` (draft-first, reads the list
 back; a call that fails stops the rest and the answer shows where the list
 stands; Skool's security question is raised, HTTP 401/403/429 ends without a
-read).
+read). The calls go by index, so `set_join_questions` reads the About page
+past the read cache (`community_about(fresh=True)`) for the draft, the confirm
+and the read-back, and sends only when Skool's list and the planned calls
+still match the approved draft (`draft_id`); otherwise it answers with a new
+draft. With the write gap the calls take up to about a minute
+(`takes_about_seconds` in the draft); while the questions stay switched on,
+applicants may see the in-between states.
 
 ### 6.6 ⚠️ Sensitive fields in your OWN account payloads
 

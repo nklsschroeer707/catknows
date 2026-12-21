@@ -81,18 +81,23 @@ Skool's general group update: the tool compares the community before and after,
 and `SENT, CHECK GROUP` with `group_changes` means other settings changed: tell
 the human at once (docs/API.md §6.5c).
 
-`set_join_questions(slug, questions=None, enabled=None)` REPLACES the questions
+`set_join_questions(slug, questions=None, enabled=None, draft_id="")` REPLACES the questions
 people answer when they request to join (admin), and/or switches them on or off.
 `questions` is the whole new list in order, at most 3 of `{question, type,
 options}`: `text`, `options` (multiple choice, 2 to 4 different options) or
 `email` (one per community); only `options` takes options. A question at most
 150 characters, an option at most 100 (an emoji counts 2), one line each.
 Omit `questions` to keep them, omit `enabled` to keep the switch. The output
-of `get_join_questions` can be passed back as it is. Draft-first: the draft
-shows `questions_now`, `questions_new` and the planned `calls` (update by
-index, add at the end, delete from the back, move to a neighbour, enable,
-disable). After `confirm=true` the calls go out one by one, 15 s apart, and the
-questions are read back: `join questions set`, `SENT, NOT CONFIRMED` with
+of `get_join_questions` can be passed back as it is. To remove every question
+while they are on, pass `enabled=false` too. Draft-first: the draft shows
+`questions_now`, `questions_new`, the planned `calls` (update by index, add at
+the end, delete from the back, move to a neighbour, enable, disable),
+`takes_about_seconds` and a `draft_id`. Confirm with the same arguments,
+`confirm=true` and that `draft_id`; if Skool's list changed since the draft,
+nothing is sent and a new draft comes back. The calls go out one by one, 15 s
+apart (up to about a minute: never call again while it runs; applicants may
+see in-between states while the questions stay on), and the questions are
+read back: `join questions set`, `SENT, NOT CONFIRMED` with
 `read_back`, or `STOPPED after k of n calls` when one failed: nothing after it
 was sent and `read_back` shows where the list stands now. Tell the human at
 once and never resend blindly. Not run live yet (docs/API.md §6.5d).
