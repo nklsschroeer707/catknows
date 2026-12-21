@@ -542,18 +542,48 @@ cd /usr/local/src/catknows && git pull -q            # root checkout, brings the
 T=deploy/announcements/free-plan-2026-12.txt
 python3 -I deploy/announce.py --text $T                    # dry run: counts, domains, the text
 python3 -I deploy/announce.py --text $T --test-to you@example.com   # one mail, to you only
-python3 -I deploy/announce.py --text $T --send             # everyone, 3 s apart
+nohup python3 -I deploy/announce.py --text $T --send --yes > /root/announce-send.log 2>&1 &   # everyone
 ```
 
+**Without the change pushed yet** (way B): copy the three files into a
+root-only directory with the same layout, the script finds `billing.py` as
+`../catknows/billing.py` next to its own `deploy/`:
+
+```bash
+# from the laptop, out of the checkout
+ssh <server> 'mkdir -m 700 /tmp/ann'
+scp deploy/announce.py deploy/announcements/free-plan-2026-12.txt catknows/billing.py <server>:/tmp/ann/
+# on the server, as root
+install -d -m 700 -o root -g root /root/announce /root/announce/deploy \
+  /root/announce/deploy/announcements /root/announce/catknows
+install -m 644 -o root -g root /tmp/ann/announce.py /root/announce/deploy/announce.py
+install -m 644 -o root -g root /tmp/ann/free-plan-2026-12.txt /root/announce/deploy/announcements/
+install -m 644 -o root -g root /tmp/ann/billing.py /root/announce/catknows/billing.py
+rm -rf /tmp/ann
+cd /root/announce && sha256sum deploy/announce.py catknows/billing.py deploy/announcements/*   # compare with the laptop
+```
+
+Then the same commands from `/root/announce`. The progress file is the same
+(`/var/lib/catknows/announce-free-plan-2026-12.sent`), whichever way. Keep it:
+deleting it means a repeated run mails everyone again.
+
+* **`--send` needs `--yes`.** Without it, it prints how many are still open,
+  the subject and the progress file, and stops. `--pause` is at least 1 s.
+* **Run `--send` under `nohup`** (or tmux): a dropped SSH connection would end
+  it mid-run. Watch it with `tail -f /root/announce-send.log` (no addresses in
+  it) and `wc -l /var/lib/catknows/announce-free-plan-2026-12.sent` (sent plus
+  refused). Done when the log's last line starts with `sent`.
 * **Dry run is the default.** It prints the number of recipients, how many the
   progress file already has, the domains with at least 3 accounts (the rest as
   "other") and the text. Never an address.
 * **Resumable.** Each sent address is written as the sha256 of its lower-case
   form to `/var/lib/catknows/announce-<name>.sent` (0600, root; a symlink or a
-  file owned by someone else is refused). A second run skips those. Three SMTP
-  errors in a row stop the run; run the same command again to resume.
+  file owned by someone else is refused). A second run skips those. An address
+  the mail server refuses (no such mailbox) is written as `<hash> refused`,
+  not retried and not counted as an error. Three other SMTP errors in a row
+  stop the run; run the same command again to resume.
 * **Output:** progress every 25, errors as their type, last line
-  `sent N, skipped N (sent before), errors N`.
+  `sent N, skipped N (sent before), refused N, errors N`.
 
 ## Testing from the box itself
 

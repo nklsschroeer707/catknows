@@ -3,7 +3,7 @@
 
     python3 -I deploy/announce.py --text mail.txt                  # dry run (default)
     python3 -I deploy/announce.py --text mail.txt --test-to ADDR   # one mail, to ADDR only
-    python3 -I deploy/announce.py --text mail.txt --send           # everyone, resumable
+    python3 -I deploy/announce.py --text mail.txt --send --yes     # everyone, resumable
 
 Runs as root on the box, from the root-owned checkout (/usr/local/src/catknows),
 with the system python3 and the standard library only, like the billing
@@ -25,7 +25,11 @@ text. Never an address.
 
 Resumable: every address that was sent is written to the progress file as
 the sha256 of its lower-case form (0600, one per line), and skipped on the
-next run. Three SMTP errors in a row stop the run. Fixed pause between mails.
+next run. An address the server refuses (SMTPRecipientsRefused, "no such
+mailbox") is written too, marked "refused", and never tried again; it does not
+count as an error. Three other SMTP errors in a row stop the run. Fixed pause
+between mails, at least 1 s. `--send` needs `--yes` and says what it is about
+to do first.
 """
 
 from __future__ import annotations
@@ -35,6 +39,7 @@ import hashlib
 import importlib.util
 import os
 import re
+import smtplib
 import stat
 import sys
 import time
@@ -46,7 +51,8 @@ STATE_DIR = Path("/var/lib/catknows")
 PAUSE_S = 3.0
 MAX_ERRORS_IN_A_ROW = 3
 MIN_DOMAIN = 3
-_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+# Strict on purpose: a comma or quote in an address would split the To header.
+_EMAIL = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _TAG = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 
 
@@ -127,14 +133,16 @@ def already_sent(path: Path) -> set[str]:
         return set()
     fd = _open_progress(path, os.O_RDONLY)
     with os.fdopen(fd, "r", encoding="ascii") as f:
-        return {line.strip() for line in f if re.fullmatch(r"[0-9a-f]{64}", line.strip())}
+        # "<sha256>" (sent) or "<sha256> refused" (the server refused the address)
+        return {line.split()[0] for line in f
+                if line.split() and re.fullmatch(r"[0-9a-f]{64}", line.split()[0])}
 
 
 def send_all(emails, subject, body, send, path: Path, pause: float = PAUSE_S,
              sleep=time.sleep, out=print) -> dict:
     """Send to everyone not in the progress file. Returns the numbers; never prints an address."""
     done = already_sent(path)
-    n = {"sent": 0, "skipped": 0, "errors": 0, "aborted": False}
+    n = {"sent": 0, "skipped": 0, "refused": 0, "errors": 0, "aborted": False}
     fd = _open_progress(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND)
     errors_in_a_row = 0
     first = True
@@ -149,6 +157,16 @@ def send_all(emails, subject, body, send, path: Path, pause: float = PAUSE_S,
             first = False
             try:
                 send(email, subject, body)
+            except smtplib.SMTPRecipientsRefused:
+                # This one address does not exist or is not accepted: mark it, move on.
+                # Not an error of the server, so it neither stops the run nor resets the count.
+                n["refused"] += 1
+                out(f"refused {i}/{len(emails)} (address not accepted, not retried)")
+                log.write(h + " refused\n")
+                log.flush()
+                os.fsync(log.fileno())
+                done.add(h)
+                continue
             except Exception as e:
                 n["errors"] += 1
                 errors_in_a_row += 1
@@ -177,8 +195,11 @@ def main(argv: list[str] | None = None, billing=None, sleep=time.sleep, out=prin
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--send", action="store_true", help="send to everyone (resumable)")
     mode.add_argument("--test-to", metavar="ADDRESS", help="send to this one address only")
-    ap.add_argument("--pause", type=float, default=PAUSE_S, help="seconds between mails (default 3)")
+    ap.add_argument("--yes", action="store_true", help="confirm --send (without it --send only says what it would do)")
+    ap.add_argument("--pause", type=float, default=PAUSE_S, help="seconds between mails (default 3, at least 1)")
     a = ap.parse_args(argv)
+    if a.pause < 1:
+        raise SystemExit("--pause: at least 1 second")
 
     subject, body = read_text(a.text)
     tag = a.tag or re.sub(r"[^a-z0-9-]+", "-", Path(a.text).stem.lower()).strip("-")[:64]
@@ -203,13 +224,18 @@ def main(argv: list[str] | None = None, billing=None, sleep=time.sleep, out=prin
         out(f"at {a.pause:g} s apart that takes about {int(todo * a.pause // 60) + 1} min")
         out("---- mail ----")
         out(f"Subject: {subject}\n\n{body}")
-        out("---- dry run, nothing sent. Add --send to send. ----")
+        out("---- dry run, nothing sent. Add --send --yes to send. ----")
         return 0
 
+    out(f"about to send: {todo} of {len(emails)} recipients still open, subject {subject!r}, "
+        f"progress file {path}, {a.pause:g} s apart")
+    if not a.yes:
+        out("not sent: add --yes to confirm (run the dry run first)")
+        return 2
     cfg = billing._smtp_config()
     n = send_all(emails, subject, body, lambda to, s, b: billing.smtp_send(cfg, to, s, b), path,
                  pause=a.pause, sleep=sleep, out=out)
-    out(f"sent {n['sent']}, skipped {n['skipped']} (sent before), errors {n['errors']}"
+    out(f"sent {n['sent']}, skipped {n['skipped']} (sent before), refused {n['refused']}, errors {n['errors']}"
         + (" (stopped early)" if n["aborted"] else ""))
     return 1 if n["aborted"] else 0
 
