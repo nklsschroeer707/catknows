@@ -2174,7 +2174,7 @@ freemium communities, a last `tier: "free"` entry.
 ### 6.5d Join questions (membership questions), admin
 
 > **Status: read from Skool's page code (bundle of 2026-11-12), not run live.**
-> Reading the list was seen live on 2026-12-21 (catnose). The write calls below
+> Reading the list was seen live on 2026-12-21 (catknows community). The write calls below
 > have not been sent by catknows yet.
 
 **Reading** (public, `about.json`, §6.3): `pageProps.currentGroup.metadata`

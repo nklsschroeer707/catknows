@@ -27,12 +27,12 @@ already use" over "your AI".
 |---|---|
 | `catknows` | prose, code, package, CLI — always lowercase |
 | `catknows.` (with dot) | display wordmark only: logo, H1, About display name |
-| `catnose` | the Skool community slug, nothing else — it's the cat's *nose*; explain the pun once per surface ("the community lives at the cat's nose") |
+| `catknows` (community) | the Skool community has the same name. Always write `catknows`, never `catnose`. It is spoken "cat nose", and the pun is the logo: the cat's *nose*. Explain that once per surface if it helps ("catknows, say it out loud: cat nose") |
 | `catknews.` | the news format (weekly call, news posts) — the only spelling |
 
 Never: `CatKnows`, `Catknows`, `catknwes`, `cat-knows-1423`, `cat-knows.com`.
 The hyphenated domain is legacy and points at nothing — catknows lives on
-GitHub and at skool.com/cat-knows-1423 (the short name skool.com/catnose is gone, 404 since at least 17.11.2026).
+GitHub and at skool.com/cat-knows-1423 (the old short address with the pun spelled out is gone, 404 since at least 17.11.2026). Community display name: "catknows. - The Skool MCP".
 
 ## The signature
 
@@ -56,13 +56,13 @@ overwrite. The short form "You have been served. 🐈" is retired with it.
 - **First-contact** (README header + ELI5, About page *including tiers*,
   anything a stranger sees before trusting catknows with a Skool login):
   warm, clear, typo-free, no profanity. Inge-safe.
-- **Community interior** (posts, comments, events inside catnose): bffr —
+- **Community interior** (posts, comments, events inside the catknows community): bffr —
   "hoomans", "pawsome", 😼/🐾 welcome.
 - **Reference** (API.md, AGENTS.md, code): sober and precise. No cat voice.
 
 ### The changelog comment is written for users, not for developers
 
-`CHANGELOG.md` in the repo and the changelog comment in catnose are **two
+`CHANGELOG.md` in the repo and the changelog comment in the community are **two
 different texts for two different readers.** The file may name functions,
 parameters and commits. The comment may not — it is read by people who never
 open the repo, and it has to make sense to someone who does not know what an

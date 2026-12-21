@@ -6,7 +6,7 @@ All notable user-facing changes. To update your install: `/catknows-update`
 MCP client — a long-running MCP server keeps old code until reconnected.
 
 > **Posting an entry to the community?** This file may name functions and
-> parameters; the changelog comment in catnose may not. It is written for
+> parameters; the changelog comment in the community may not. It is written for
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
