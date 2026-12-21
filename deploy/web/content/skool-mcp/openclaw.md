@@ -62,7 +62,7 @@ That should leave the listing, reading and search tools and drop things like the
 
 ## Writing: off, and staying off for now
 
-catknows only registers its 49 writing tools when the server starts with `CATKNOWS_ALLOW_WRITE=1`. <!-- Quelle: catknows/mcp_server.py (Zweig tier-benefits 738edf8) Zeile 1264, 49 @mcp.tool im Block, gezählt 20.12.2026 --> OpenClaw's MCP page mentions an environment for stdio servers but shows no example of how to set it. <!-- Quelle: docs.openclaw.ai/tools/mcp + docs.openclaw.ai/gateway/config-extensions (nur command/args dokumentiert), gelesen 20.12.2026 --> I won't guess a field name on a page that posts as you. For now your OpenClaw agent reads, and you post.
+catknows only registers its 50 writing tools when the server starts with `CATKNOWS_ALLOW_WRITE=1`. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 73cc62e, remove_members), list_tools gezählt 21.12.2026: 35 ohne, 85 mit Schreib-Schalter --> OpenClaw's MCP page mentions an environment for stdio servers but shows no example of how to set it. <!-- Quelle: docs.openclaw.ai/tools/mcp + docs.openclaw.ai/gateway/config-extensions (nur command/args dokumentiert), gelesen 20.12.2026 --> I won't guess a field name on a page that posts as you. For now your OpenClaw agent reads, and you post.
 
 For an agent that runs while you're not looking, read-only is the nicer default anyway. And before you ever switch writing on: Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) -->
 

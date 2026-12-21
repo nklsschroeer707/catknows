@@ -171,7 +171,7 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
   --include &#x27;list_*,get_*,search_*,read_dms&#x27;</code></pre>
 <p>That should leave the listing, reading and search tools and drop things like the updater and the vault export. Which tool does what is on the <a href="/tools">tools page</a>.  Tools hidden this way? Check <code>toolFilter.include</code> first when the agent says it can't find one.</p>
 <h2 id="writing-off-and-staying-off-for-now">Writing: off, and staying off for now</h2>
-<p>catknows only registers its 49 writing tools when the server starts with <code>CATKNOWS_ALLOW_WRITE=1</code>.  OpenClaw's MCP page mentions an environment for stdio servers but shows no example of how to set it.  I won't guess a field name on a page that posts as you. For now your OpenClaw agent reads, and you post.</p>
+<p>catknows only registers its 50 writing tools when the server starts with <code>CATKNOWS_ALLOW_WRITE=1</code>.  OpenClaw's MCP page mentions an environment for stdio servers but shows no example of how to set it.  I won't guess a field name on a page that posts as you. For now your OpenClaw agent reads, and you post.</p>
 <p>For an agent that runs while you're not looking, read-only is the nicer default anyway. And before you ever switch writing on: Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in <a href="https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md">LEGAL.md</a>.</p>
 <h2 id="try-this-question">Try this question</h2>
 <pre><code class="language-text">Read the last 50 posts in my Skool community. Which questions were asked twice and never answered?</code></pre>

@@ -69,7 +69,8 @@ GROUPS: list[tuple[str, str, list[str]]] = [
         "pull_to_vault", "update_my_profile"]),
     ("Members", "members", [
         "list_members", "search_members", "get_member_profile", "get_follows",
-        "get_member_course_progress", "get_member_invoices", "set_member_tier"]),
+        "get_member_course_progress", "get_member_invoices", "set_member_tier",
+        "remove_members"]),
     ("Join requests", "join-requests", [
         "list_join_requests", "review_join_request"]),
     ("Posts and comments", "posts", [

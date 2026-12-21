@@ -41,7 +41,7 @@ Author: Niklas Schröer. Source code: https://github.com/nklsschroeer707/catknow
 - [Find a Skool member by name: search_members](https://catknows.app/tools/search-members): search_members uses Skool's @mention search so your AI finds one person fast: handle, id, points and level. At most 7 hits, no contact data.
 - [Reply to Skool DMs with AI help, one by one: send_dm](https://catknows.app/tools/send-dm): send_dm sends a real Skool DM into an existing chat after you approved the draft. For personal replies with AI help, not for mass messaging.
 - [First DM to a Skool member, drafted with AI: start_dm](https://catknows.app/tools/start-dm): start_dm opens a new Skool chat with one member and sends your approved first message. A few per day at most, it's the riskiest action on Skool.
-- [Every catknows tool for Skool, grouped | catknows](https://catknows.app/tools): All 84 Skool tools of the catknows MCP server: 35 read, 49 write once you switch writing on. Grouped, one line each.
+- [Every catknows tool for Skool, grouped | catknows](https://catknows.app/tools): All 85 Skool tools of the catknows MCP server: 35 read, 50 write once you switch writing on. Grouped, one line each.
 
 ## Trust and legal
 - [Privacy policy](https://catknows.app/privacy)

@@ -4,7 +4,7 @@ title: "Skool MCP list_members: export members with AI"
 description: "list_members hands your AI the member list of a Skool community: points, level, last active, and for admins who pays, who cancels and whose card failed."
 h1: "list_members, your Skool member list inside the AI chat"
 label: list_members
-updated: 2026-12-20
+updated: 2026-12-21
 schema: article
 faq:
   - q: "Can I export my Skool members to a CSV with this?"
@@ -37,6 +37,7 @@ If you're an admin you see more: each record carries the payment side too (tier,
 - "List everyone on level 1 or 2 who was active this week."
 - "Whose payment failed? Sort by lifetime value."
 - "Show me the members who are cancelling, newest first."
+- "Who hasn't been active for a year? Names and last active date."
 - "Export all premium members as a table with points and last active date."
 
 ## What comes back
@@ -65,6 +66,7 @@ Your AI usually adds a line of its own, something like "Tom hasn't been back sin
 | `course_ids` | text | empty | Course ids separated by commas (from get_classroom). Members must match all of them. |
 | `offset` | number | `0` | Where to continue when the last answer said there are more. |
 | `levels` | text | empty | Levels 1 to 9 separated by commas, for example 1,2. |
+| `inactive_days` | number | `0` | Only members who haven't been active for at least this many days. 365 finds everyone who went quiet a year ago. |
 
 ## Limits and gotchas
 

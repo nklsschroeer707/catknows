@@ -13,7 +13,7 @@ What must hold (search work, 2026-12-20):
   <h1>, Open Graph pointing at the same address, and JSON-LD that parses.
 * The build refuses content that breaks the contract (description > 155,
   title > 60, bad slug, a second H1, dead internal link, "official" claim,
-  "84 tools" without the 35) and exits non-zero.
+  "85 tools" without the 35) and exits non-zero.
 * The landing's live numbers still get filled in (dashboard._fill_live).
 * The files on disk are what the build produces (nobody forgot to run it).
 
@@ -407,7 +407,7 @@ refuses(page_src(body="# Second H1\n\ntext"), "a second H1")
 refuses(page_src(body="See [x](/no-such-page)."), "dead internal link")
 refuses(page_src(body="See [x](other.md)."), "relative link")
 refuses(page_src(body="The official Skool MCP server."), "official claim")
-refuses(page_src(body="It has 84 tools."), "84 tools without the 35")
+refuses(page_src(body="It has 85 tools."), "85 tools without the 35")
 refuses(page_src(slug="skool-mcp", body="No licence named here, $7 or $77."),
         "the pillar's JSON-LD names MIT, so the page must show it")
 refuses(page_src(extra="color: red\n"), "unknown front matter field")
@@ -433,7 +433,7 @@ with tempfile.TemporaryDirectory() as d:   # allowed phrasing passes
     Path(d, "a.md").write_text(page_src(body=(
         "## Setup\n\ncatknows is not an official Skool product. Skool has no official API. "
         "It's not official. It isn't official. It isn’t an official app. "
-        "Unofficial, too. UNOFFICIAL. Keep a to-do list. 84 tools with "
+        "Unofficial, too. UNOFFICIAL. Keep a to-do list. 85 tools with "
         "CATKNOWS_ALLOW_WRITE=1, 35 without. [up](#setup), [login](/auth/login?register=1), "
         "[home](/), [image](/media/og-image.jpg), [privacy](/privacy), [dpa](/dpa), "
         "[faq](/faq), [robots](/robots.txt), [connect](/connect).")))

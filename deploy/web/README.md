@@ -142,7 +142,7 @@ Body in Markdown. Start at `##`; the H1 comes from `h1`.
   "official" only plainly negated right in front of it ("not official", "no
   official", "not an official", "isn't official") or as "unofficial";
   "officially", "Official", "OFFICIAL" and "not only an official …" fail.
-  "84 tools" only together with the 35 that are on without
+  "85 tools" only together with the 35 that are on without
   `CATKNOWS_ALLOW_WRITE`. No editor markers `TODO`, `FIXME`, `XXX`, `TBD` as
   whole words in any case, so prose writes "to-do". It cannot check
   competitor names or made-up numbers; that stays a review job.

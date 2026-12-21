@@ -491,9 +491,9 @@ def _lint_claims(text: str, where: str) -> None:
                            f"({text[max(0, m.start() - 30):m.end() + 20]!r}). catknows is "
                            "independent and unofficial; only 'not official', 'no official', "
                            "'not an official', 'isn't official' or 'unofficial' are allowed")
-    if re.search(r"\b84\s+(MCP\s+)?tools\b", text) and not (
+    if re.search(r"\b85\s+(MCP\s+)?tools\b", text) and not (
             "35" in text and re.search(r"CATKNOWS_ALLOW_WRITE|write", text, re.I)):
-        raise ContentError(f"{where}: mentions 84 tools without saying that 35 are on "
+        raise ContentError(f"{where}: mentions 85 tools without saying that 35 are on "
                            "without the write switch (CATKNOWS_ALLOW_WRITE)")
     if m := _MARKER.search(text):
         raise ContentError(f"{where}: contains the editor marker {m.group(0)!r} "

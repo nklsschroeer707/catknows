@@ -16,6 +16,7 @@ related: search_members, get_member_invoices, get_member_course_progress, pull_t
 - course_ids: Course ids separated by commas (from get_classroom). Members must match all of them.
 - offset: Where to continue when the last answer said there are more.
 - levels: Levels 1 to 9 separated by commas, for example 1,2.
+- inactive_days: Only members who haven't been active for at least this many days. 365 finds everyone who went quiet a year ago.
 
 ## why
 `list_members` is the tool your AI uses when you ask anything about the people in your Skool community. Who joined last week, who went quiet, who is on premium, whose payment bounced. It reads the same member list you see on the Members tab, just without you scrolling through it for twenty minutes.
@@ -29,6 +30,7 @@ If you're an admin you see more: each record carries the payment side too (tier,
 - "List everyone on level 1 or 2 who was active this week."
 - "Whose payment failed? Sort by lifetime value."
 - "Show me the members who are cancelling, newest first."
+- "Who hasn't been active for a year? Names and last active date."
 - "Export all premium members as a table with points and last active date."
 
 ## example
