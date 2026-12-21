@@ -471,8 +471,7 @@ def list_members(community_slug: str, limit: int = 25, raw: bool = False,
     - tiers: comma-separated tier names (e.g. standard,premium,vip), OR.
     - course_ids: comma-separated course ids (from get_classroom), AND.
     - levels: comma-separated levels 1-9 (e.g. 1,2), OR.
-    - inactive_days: only members not active for at least N days (never
-      seen counts as inactive). Walks the whole member list first.
+    - inactive_days: only members inactive for N+ days (walks all pages).
     """
     kwargs: dict = {}
     for name in _csv_arg(filters):
@@ -2026,15 +2025,9 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     @mcp.tool()
     def remove_members(community_slug: str, member_ids: str,
                        confirm: bool = False) -> dict:
-        """Remove members from a community (admin). They lose access at once.
-
-        member_ids is a comma-separated list of skool_id or member_id values
-        from list_members, at most 10 per call. Removed members can ask to
-        join again; it is not a ban. Refused, never sent: owner, admins,
-        moderators, anyone who pays, yourself, ids not in the member list.
-        Draft-first: confirm=false lists who would be removed (name, last
-        active) and who is refused, and changes nothing. Call again with
-        confirm=true only after the user approved exactly these people.
+        """Remove members (admin; not a ban). member_ids: comma-separated
+        skool_ids from list_members, max 10. Never: staff, payers, you.
+        Draft-first: confirm=true only after the user approved these people.
         """
         from .http import REJECTED_STATUSES, SkoolHTTPError, SkoolSecurityChallenge
 
