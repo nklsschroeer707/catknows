@@ -1890,7 +1890,8 @@ GET /_next/data/{buildId}/{slug}/about.json?group={slug}
 | `tabs` | which features are enabled (`classroom`, `calendar`, `audio-chat`, …) |
 | `plugin*Enabled` | active integrations: `pluginHyrosEnabled`, `pluginZapierEnabled`, `pluginGoogleAdsEnabled`, `pluginMetaConversionsEnabled`, `pluginAutoDmEnabled` |
 | `hyrosScriptUrl`, `googleTagId` | the actual tracking IDs the owner wired up |
-| `lpDescription`, `lpAttachmentsData`, `survey` | landing-page copy & join-survey questions (`survey` is dropped from raw tool output, §6.6) |
+| `lpDescription`, `lpAttachmentsData`, `survey` | landing-page copy & join-survey questions (`survey` is dropped from raw tool output, §6.6; `get_join_questions` reads it first, §6.5d) |
+| `surveyEnabled` | 1 when the join questions are switched on (§6.5d) |
 
 Outside `metadata`: `pageProps.pixelId` is the owner's **Meta pixel id** (null
 when none is wired up); `metaConversionsStatus` (`success`/`failing`) says
@@ -2170,6 +2171,62 @@ security question, §3).
 `get_community_about` lists every product with `active` and, for free and
 freemium communities, a last `tier: "free"` entry.
 
+### 6.5d Join questions (membership questions), admin
+
+> **Status: read from Skool's page code (bundle of 2026-11-12), not run live.**
+> Reading the list was seen live on 2026-12-21 (catnose). The write calls below
+> have not been sent by catknows yet.
+
+**Reading** (public, `about.json`, §6.3): `pageProps.currentGroup.metadata`
+
+- `survey`: a JSON **string** `{"updated_at": "...", "survey": [...]}`, each
+  entry `{question, type, options}`. `type` is `text`, `options` (multiple
+  choice) or `email`; `options` is only there for `options`. Texts are stored as
+  typed, trailing spaces included (live: `"💌 Email-Adress "`).
+- `surveyEnabled`: 1 when the questions are switched on, 0 or missing when not.
+
+Skool's own page reads the list the same way (`JSON.parse(metadata.survey).survey`)
+for everybody who opens the join dialog. The scrub (§6.6) drops every `survey`
+key, so `normalize.join_questions()` reads the list from the raw payload before
+anything is scrubbed. Members' answers (`member.metadata.survey`, with an
+`answer` per question) are a different object and stay scrubbed.
+
+**Writing** (Settings → Plugins → Membership questions, admins):
+
+```
+POST   /groups/{gid}/add-survey-question               {"question", "type", "options"?}
+POST   /groups/{gid}/update-survey-question?idx={n}    {"question", "type", "options"?}
+POST   /groups/{gid}/move-survey-question?from={a}&to={b}   (no body)
+DELETE /groups/{gid}/delete-survey-question?idx={n}         (no body)
+POST   /groups/{gid}/enable-survey                          (no body)
+POST   /groups/{gid}/disable-survey                         (no body)
+```
+
+The page sends `options` only for type `options` (`undefined` otherwise, so the
+key is missing). It moves a question only to a neighbouring place (`to` =
+`from` ± 1, "Move up"/"Move down") and swaps the two in its own state; what
+the server does with a longer move is not known, so catknows never sends one.
+Answers a 422 with `fields[{name, error}]` for `question`, `type` or `options`.
+
+The form's limits: at most **3** questions (the "Add question" button switches
+off at 3), a question at most **150** characters (JavaScript's length), at
+most one `email` question (the type is greyed out once one exists), **2 to 4**
+options for multiple choice, none of them empty. The form sets no limit on an
+option's length: catknows allows **100** (its own limit). An applicant's text
+answer may hold 200 characters. Whether the server holds the same limits and
+refuses two identical questions is not tested.
+
+Implemented as `normalize.join_questions()`, `SkoolClient.check_join_questions()`,
+`SkoolClient.plan_join_questions()` (the fewest calls: update in place, add at
+the end, delete from the back, neighbour moves for a pure reordering when they
+are fewer, the email question leaves before it arrives, off first and on
+last), `SkoolClient.send_join_question_calls()` (checks every call before the
+first goes out, stops at the first error) and the MCP tools
+`get_join_questions` and `set_join_questions` (draft-first, reads the list
+back; a call that fails stops the rest and the answer shows where the list
+stands; Skool's security question is raised, HTTP 401/403/429 ends without a
+read).
+
 ### 6.6 ⚠️ Sensitive fields in your OWN account payloads
 
 Skool's Next.js pages embed `pageProps.self`, and for your own communities
@@ -2208,7 +2265,8 @@ Normalizers read the raw object before scrubbing (that is how
 `join_request()` still fills `answers`, `location`, `source` and
 `num_requests`); their flat output is never scrubbed. A community's own
 join-question list (`metadata.survey` in `about.json`, §6.3) shares the name
-and is dropped from raw About output with them.
+and is dropped from raw About output with them; `get_join_questions` reads
+it from the raw payload before the scrub (§6.5d).
 
 ---
 

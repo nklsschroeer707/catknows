@@ -3,7 +3,7 @@
 
 The Skool MCP server for Claude, ChatGPT, Cursor or any other AI that speaks MCP. Free and open source.
 
-This is the short name for [catknows](https://github.com/nklsschroeer707/catknows). Same code and the same 84 tools, just easier to find :)
+This is the short name for [catknows](https://github.com/nklsschroeer707/catknows). Same code and the same 87 tools, just easier to find :)
 
 Skool has no API, so I built one. Your AI can read your members, posts, comments, DMs, leaderboards and classroom, and you just ask in plain language. Writing (posts, comments, DMs) stays off until you switch it on with `CATKNOWS_ALLOW_WRITE`.
 

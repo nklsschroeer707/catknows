@@ -29,8 +29,10 @@ import catknows.mcp_server as m  # noqa: E402
 # new tools (4 read, 15 write; 83 in all): 61,835 measured; hosted-mcp carries
 # one tool more and measures 63,376. Raised on 2026-12-20 for set_tier_benefits
 # (84 in all) to 65,000: 63,200 measured here, 64,341 on hosted-mcp after
-# the merge.
-BUDGET_CHARS = 65_000
+# the merge. Raised on 2026-12-21 for get_join_questions and
+# set_join_questions (86 in all) to 67,000: 64,810 measured here, hosted-mcp
+# about 66,000 after the merge.
+BUDGET_CHARS = 67_000
 
 
 def _titles(node, path=""):

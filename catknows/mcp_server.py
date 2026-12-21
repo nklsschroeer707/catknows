@@ -714,6 +714,24 @@ def get_community_levels(community_slug: str) -> Any:
 
 
 @mcp.tool()
+def get_join_questions(community_slug: str) -> dict:
+    """Get the questions a community asks people who request to join, and whether they are switched on.
+
+    Works without joining. Returns enabled, updated_at and questions, each
+    with index, question, type (text, options = multiple choice, or email)
+    and options. Never the answers people gave.
+    """
+    data = _get_client().community_about(community_slug)
+    try:
+        found = normalize.join_questions(data)
+    except ValueError as e:
+        return {"status": f"UNREADABLE: {e}", "community": community_slug}
+    return {"community": community_slug, "enabled": found["enabled"],
+            "updated_at": found["updated_at"],
+            "questions": [{"index": i, **q} for i, q in enumerate(found["questions"])]}
+
+
+@mcp.tool()
 def get_discovery(page: int = 1, query: str = "") -> dict:
     """Get one page (~30) of Skool's discovery board, or search it like the discovery page does.
 
@@ -2455,6 +2473,11 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         "pricing model, privacy, prices and products before and after, and says "
         "SENT, CHECK GROUP if anything else changed. This REPLACES every free line."
     )
+    _NV_JOIN_QUESTIONS = (
+        "Not verified live: the calls come from Skool's page code. catknows sends one "
+        "call per change, at least 15 s apart, stops at the first error and reads the "
+        "questions back. It never touches answers people already gave."
+    )
     _NV_COMMENTS = (
         "Not verified: who the server lets switch comments (the web client offers it to "
         "admins and moderators) and whether existing comments stay visible while "
@@ -2691,6 +2714,94 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         if changed:
             out["group_changes"] = changed
         return out
+
+    @mcp.tool()
+    def set_join_questions(community_slug: str, questions: list[dict] | None = None,
+                           enabled: bool | None = None, confirm: bool = False) -> dict:
+        """REPLACE the questions people answer when they request to join the community (admin), and/or switch them on or off.
+
+        questions is the whole new list, in order (omit it to keep the list):
+        at most 3 of {question, type, options}. type: text, options (multiple
+        choice, 2 to 4 options) or email (one per community); only options
+        takes options. A question at most 150 characters, an option at most
+        100 (an emoji counts 2), one line each. enabled true/false switches
+        them on or off, omitted keeps it. Draft-first: confirm=false shows the
+        questions now, the new ones and the planned calls, and changes nothing.
+        Call again with confirm=true once the user approved; the answer says
+        whether Skool shows them after.
+        """
+        from .http import SkoolSecurityChallenge, turned_away
+
+        skool = _skool()
+        if questions is None and enabled is None:
+            return {"status": "REFUSED — give questions, enabled or both; nothing was changed."}
+        try:
+            new = skool.check_join_questions(questions) if questions is not None else None
+        except ValueError as e:
+            return {"status": f"REFUSED — {e} Nothing was changed."}
+        client = _get_client()
+        try:
+            now = normalize.join_questions(client.community_about(community_slug))
+        except ValueError as e:
+            return {"status": f"REFUSED — {e}; nothing was changed."}
+        new = now["questions"] if new is None else new
+        on = now["enabled"] if enabled is None else bool(enabled)
+        if on and not new:
+            return {"status": "REFUSED — switching on needs at least one question; "
+                              "nothing was changed."}
+        calls = skool.plan_join_questions(now["questions"], new,
+                                          enabled_now=now["enabled"], enabled_new=on)
+        shown = {"community": community_slug,
+                 "enabled_now": now["enabled"], "enabled_new": on,
+                 "questions_now": now["questions"], "questions_new": new, "calls": calls}
+        if not calls:
+            return {"status": "unchanged — Skool shows these questions already", **shown}
+        if not confirm:
+            return _draft("DRAFT — nothing was changed", "would_set_join_questions", shown,
+                          prose=any(c["call"] in ("add", "update") for c in calls),
+                          not_verified=_NV_JOIN_QUESTIONS)
+        sent: list = []
+        failed = None
+        try:
+            client.send_join_question_calls(community_slug, calls, sent=sent)
+        except SkoolSecurityChallenge as e:
+            if not sent:
+                raise
+            raise SkoolSecurityChallenge(
+                e.code, e.method, e.path,
+                stopped=f"set_join_questions stopped after {len(sent)} of {len(calls)} "
+                        "calls; check the questions in Skool.") from e
+        except Exception as e:  # noqa: BLE001 — some calls may be out already
+            if isinstance(e, ValueError) and not sent:
+                raise  # refused before anything went out (an archived community)
+            failed = e
+        if failed is not None and turned_away(failed):
+            return {"status": f"STOPPED after {len(sent)} of {len(calls)} calls: Skool turned "
+                              f"the account away ({failed}). Nothing more was sent or read; "
+                              "check the questions in Skool before trying again.",
+                    **shown, "calls_sent": len(sent), "read_back": None}
+        # From here nothing raises except Skool's security question: the calls
+        # that went out emptied the read cache, so this is Skool's own state.
+        seen, why = None, ""
+        try:
+            seen = normalize.join_questions(client.community_about(community_slug))
+        except SkoolSecurityChallenge:
+            raise
+        except Exception as e:  # noqa: BLE001 — the writes already went out
+            why = f"reading back failed ({type(e).__name__}: {e})"
+        if failed is not None:
+            status = (f"STOPPED after {len(sent)} of {len(calls)} calls: call "
+                      f"{len(sent) + 1} ({calls[len(sent)]['call']}) failed "
+                      f"({type(failed).__name__}: {failed}). Nothing more was sent; "
+                      + ("read_back shows where the questions stand now."
+                         if seen is not None else why + "."))
+        elif seen is None:
+            status = f"SENT, NOT CONFIRMED — {why}; check the questions in Skool"
+        elif seen["questions"] == new and seen["enabled"] == on:
+            status = "join questions set"
+        else:
+            status = "SENT, NOT CONFIRMED — Skool shows other questions; compare read_back"
+        return {"status": status, **shown, "calls_sent": len(sent), "read_back": seen}
 
     @mcp.tool()
     def set_post_comments(community_slug: str, post_id: str, enabled: bool,
@@ -3330,6 +3441,7 @@ _READ_ONLY = {
     "get_course_tree", "list_chat_channels", "read_dms", "list_my_communities",
     "get_post", "get_video_transcript", "get_notifications", "search_community", "get_growth", "list_join_requests", "get_revenue_leaderboard", "get_leaderboard",
     "search_members", "get_file_download_url", "get_community_rules", "get_community_levels",
+    "get_join_questions",
 }
 # Acts as the user, visible to real members, can't be taken back.
 _DESTRUCTIVE = {
@@ -3347,7 +3459,7 @@ _DESTRUCTIVE = {
     "set_notification_setting", "set_community_images", "add_about_media",
     "move_about_media", "remove_about_media", "update_my_profile", "duplicate_course_item",
     "move_category", "create_sidebar_link", "update_sidebar_link", "delete_sidebar_link",
-    "set_tier_benefits",
+    "set_tier_benefits", "set_join_questions",
 }
 
 

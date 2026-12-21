@@ -10,6 +10,20 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
+## Unreleased
+
+### Added
+- **See and change your join questions.** `get_join_questions` shows the
+  questions a community asks people who request to join, and whether they are
+  switched on. It works for any community, without joining, and never shows
+  anyone's answers. `set_join_questions` replaces your own community's list
+  (admins): at most 3 questions, text, multiple choice with 2 to 4 options, or
+  one email question, as in Skool's own form. It can switch the questions on
+  or off too. Draft-first: shows the questions now, the new ones and every
+  call it would make. Then it sends one call per change, 15 seconds apart,
+  stops at the first error and reads the list back. Not yet run against Skool.
+  36 tools without the write switch, 87 with it.
+
 ## 2026-12-21 (0.2.4)
 
 ### Added

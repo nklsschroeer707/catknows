@@ -25,6 +25,7 @@ The only way workspaces touch Skool. Never import the Python client directly.
 | `get_community_about` | slug | public profile incl. pricing model + `tiers` (per product: `tier`, `benefits`, `active`; free and freemium communities end with a `tier: "free"` entry), `images` (icon, favicon, cover, cover_small addresses) and `media` (the About strip: attachment_id, kind, url) — works WITHOUT membership (see skool-quirks.md) |
 | `get_community_rules` | slug | the community's rules as Skool sends them: **raw** (through the secret scrub, nothing renamed or filled in). The page reads a `rules` list with a `title` and a `content` per rule, but the answer's shape was **not run live**. It is what every member sees. Archived communities stay readable. Writing rules is not available. Not run live yet (docs/API.md §1.11) |
 | `get_community_levels` | slug | what the community calls its levels, as Skool sends it: **raw**, through the scrub, not reshaped (the Leaderboards page shows `[{number, title, …}]` to every member; that this call answers the same is **not verified**). `get_leaderboard` carries level names with each level's share of members and unlocks too. Renaming a level is not available. Not run live yet (docs/API.md §1.11) |
+| `get_join_questions` | slug | the questions the community asks people who request to join: `enabled` (switched on or not), `updated_at` and `questions` (`index`, `question`, `type` = `text`, `options` (multiple choice) or `email`, `options`). Works WITHOUT membership. Never the answers people gave (a pending request's answers are in `list_join_requests`) (docs/API.md §6.5d) |
 | `get_discovery` | page=1, query="" | one page (~30) of Skool's top-1000 board; pages 1–34; filter locally. `query` searches like the discovery page's search box |
 | `get_revenue_leaderboard` | category="", limit=100 | Skool's top-earning communities (the Skoolers "games" board): top 100 overall or top 50 of a category (name like "hobbies"). Global + category rank, community, owner with revenue badge, `mrr_usd`, `mrr_growth_usd`, traffic. Nothing beyond those. `me` = your own global and category rank and MRR. Not a member of Skoolers: `status: "not available"` with the reason, no error |
 | `get_leaderboard` | slug, period="all"\|"30d"\|"7d" | a community's points leaderboard as on its Leaderboards page: top 10 (all Skool shows) with rank, handle, name, points in the period, level; `me` = your rank, level, points to the next level (rank null for owners/admins); `levels` = level names, share of members, unlocks. Private communities: members only |
@@ -79,6 +80,22 @@ are verified live (2026-12-20); the free tier is not yet, and goes through
 Skool's general group update: the tool compares the community before and after,
 and `SENT, CHECK GROUP` with `group_changes` means other settings changed: tell
 the human at once (docs/API.md §6.5c).
+
+`set_join_questions(slug, questions=None, enabled=None)` REPLACES the questions
+people answer when they request to join (admin), and/or switches them on or off.
+`questions` is the whole new list in order, at most 3 of `{question, type,
+options}`: `text`, `options` (multiple choice, 2 to 4 different options) or
+`email` (one per community); only `options` takes options. A question at most
+150 characters, an option at most 100 (an emoji counts 2), one line each.
+Omit `questions` to keep them, omit `enabled` to keep the switch. The output
+of `get_join_questions` can be passed back as it is. Draft-first: the draft
+shows `questions_now`, `questions_new` and the planned `calls` (update by
+index, add at the end, delete from the back, move to a neighbour, enable,
+disable). After `confirm=true` the calls go out one by one, 15 s apart, and the
+questions are read back: `join questions set`, `SENT, NOT CONFIRMED` with
+`read_back`, or `STOPPED after k of n calls` when one failed: nothing after it
+was sent and `read_back` shows where the list stands now. Tell the human at
+once and never resend blindly. Not run live yet (docs/API.md §6.5d).
 
 `create_comment(slug, post_id, content, parent_comment_id="")` covers both
 cases: leave `parent_comment_id` empty to comment under the post, set it to a
