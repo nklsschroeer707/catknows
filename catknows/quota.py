@@ -125,9 +125,18 @@ def _connect(path: Path) -> sqlite3.Connection:
 
 
 def _schema(con: sqlite3.Connection, path: Path) -> None:
-    # Every time, not once per process: a file moved aside and recreated must
-    # come back in WAL too. On a file already in WAL this is a no-op.
-    con.execute("PRAGMA journal_mode=WAL")
+    # WAL every time, not once per process: a file moved aside and recreated
+    # must come back in WAL too. But never let the switch fail a count: when two
+    # connections convert a fresh file at once, SQLite answers one of them
+    # "database is locked" at once, without waiting (its deadlock guard, not the
+    # busy timeout). Before 2026-12-21 that error sent the count to the memory
+    # fallback, which started at 0 while the file went on to 25: 26 through.
+    # WAL is speed for readers; the IMMEDIATE transaction is what keeps the count.
+    if str(con.execute("PRAGMA journal_mode").fetchone()[0]).lower() != "wal":
+        try:
+            con.execute("PRAGMA journal_mode=WAL")
+        except sqlite3.OperationalError:
+            pass  # another connection is switching it right now, or will next time
     con.execute("CREATE TABLE IF NOT EXISTS free_requests ("
                 "skool_id TEXT NOT NULL, month TEXT NOT NULL, n INTEGER NOT NULL, "
                 "PRIMARY KEY (skool_id, month))")
@@ -147,6 +156,7 @@ def _consume_db(skool_id: str, now: datetime, limit: int) -> Use:
             con.execute("DELETE FROM free_requests WHERE month < ?", (_oldest_kept(now),))
             if n >= limit:
                 con.execute("COMMIT")
+                _remember(skool_id, month, n)
                 return Use(False, n, resets_on(now), limit)
             con.execute("INSERT INTO free_requests (skool_id, month, n) VALUES (?, ?, 1) "
                         "ON CONFLICT (skool_id, month) DO UPDATE SET n = n + 1", (skool_id, month))
@@ -154,6 +164,7 @@ def _consume_db(skool_id: str, now: datetime, limit: int) -> Use:
         except BaseException:
             con.execute("ROLLBACK")
             raise
+        _remember(skool_id, month, n + 1)
         return Use(True, n + 1, resets_on(now), limit)
     finally:
         con.close()
@@ -235,18 +246,29 @@ def _peek_db(skool_id: str, now: datetime, limit: int) -> Use:
 # -- the memory fallback ------------------------------------------------------
 
 _mem: dict[tuple[str, str], int] = {}
+_seen: dict[tuple[str, str], int] = {}  # highest count this process read from the file
 _mem_lock = threading.Lock()
+
+
+def _remember(skool_id: str, month: str, n: int) -> None:
+    with _mem_lock:
+        key = (skool_id, month)
+        if n > _seen.get(key, 0):
+            _seen[key] = n
 
 
 def _consume_memory(skool_id: str, now: datetime, limit: int) -> Use:
     key = (skool_id, month_of(now))
     with _mem_lock:
-        n = _mem.get(key, 0)
+        # Start from what the file already said, not from 0: a file that breaks
+        # mid-month must not hand out the month's 25 a second time.
+        n = max(_mem.get(key, 0), _seen.get(key, 0))
         if n >= limit:
             return Use(False, n, resets_on(now), limit, degraded=True)
         _mem[key] = n + 1
-        for k in [k for k in _mem if k[1] != key[1]]:
-            del _mem[k]
+        for d in (_mem, _seen):
+            for k in [k for k in d if k[1] != key[1]]:
+                del d[k]
         return Use(True, n + 1, resets_on(now), limit, degraded=True)
 
 

@@ -56,6 +56,7 @@ DEC = datetime(2026, 12, 21, 12, tzinfo=timezone.utc)
 def _db(name: str) -> None:
     os.environ["CATKNOWS_QUOTA_DB"] = str(Path(tmp.name, name))
     quota._mem.clear()
+    quota._seen.clear()
 
 
 def _rows() -> list:
@@ -145,6 +146,61 @@ def _processes():
     assert _rows() == [("u-proc", "2026-12", 25)]
 
 
+class _WalBusy:
+    """A connection whose switch to WAL fails like SQLite's deadlock guard does
+    when two connections convert a fresh file at once ("database is locked",
+    returned at once, without the busy handler)."""
+
+    def __init__(self, con):
+        self._con = con
+
+    def execute(self, sql, *a):
+        if sql.replace(" ", "").upper() == "PRAGMAJOURNAL_MODE=WAL":
+            raise sqlite3.OperationalError("database is locked")
+        return self._con.execute(sql, *a)
+
+    def __getattr__(self, name):
+        return getattr(self._con, name)
+
+
+def wal_switch_race():
+    """Regression (2026-12-21): 40 parallel calls on a fresh file let 26 through.
+    Two connections switching a new file to WAL at once: one got "database is
+    locked", consume() fell back to memory (starting at 0) while the file went
+    on to 25. A failed WAL switch must not take the count off the file."""
+    _db("wal-race.sqlite")
+    real_connect = quota._connect
+    quota._connect = lambda path: _WalBusy(real_connect(path))
+    try:
+        uses = [quota.consume("u-wal", DEC) for _ in range(26)]
+    finally:
+        quota._connect = real_connect
+    assert not any(u.degraded for u in uses), "a failed WAL switch fell back to memory"
+    assert [u.allowed for u in uses] == [True] * 25 + [False]
+    assert _rows() == [("u-wal", "2026-12", 25)]
+
+    # The race itself: many rounds of 40 threads on a fresh file, all released at once.
+    for r in range(60):
+        _db(f"race-{r}.sqlite")
+        got, lock, go = [], threading.Lock(), threading.Event()
+
+        def one():
+            go.wait()
+            u = quota.consume("u-race", DEC)
+            with lock:
+                got.append(u)
+
+        ts = [threading.Thread(target=one) for _ in range(40)]
+        for t in ts:
+            t.start()
+        go.set()
+        for t in ts:
+            t.join()
+        assert sum(u.allowed for u in got) == 25 and not any(u.degraded for u in got), \
+            (r, sum(u.allowed for u in got), sum(u.degraded for u in got))
+        os.remove(os.environ["CATKNOWS_QUOTA_DB"])
+
+
 def broken_file():
     _db("broken.sqlite")
     Path(os.environ["CATKNOWS_QUOTA_DB"]).write_bytes(b"this is not a database" * 100)
@@ -152,6 +208,15 @@ def broken_file():
     assert all(u.allowed and u.degraded for u in uses[:25]), "a broken file falls back to memory"
     assert not uses[25].allowed, "the memory fallback is capped at 25 too"
     assert quota.peek("u-b", DEC).used == 25, "the dashboard sees the memory count"
+    # A file that breaks mid-month: memory starts from the count the file had.
+    _db("breaks-later.sqlite")
+    quota._seen.clear()
+    for _ in range(20):
+        assert quota.consume("u-mid", DEC).allowed
+    Path(os.environ["CATKNOWS_QUOTA_DB"]).write_bytes(b"broken now" * 100)
+    later = [quota.consume("u-mid", DEC) for _ in range(6)]
+    assert [u.allowed for u in later] == [True] * 5 + [False] and all(u.degraded for u in later), \
+        "memory must continue at 20, not start again at 0"
     # A directory that cannot hold the file behaves the same.
     os.environ["CATKNOWS_QUOTA_DB"] = str(Path(tmp.name, "no-such-dir", "x.sqlite"))
     quota._mem.clear()
@@ -521,6 +586,7 @@ if __name__ == "__main__":
     counter()
     cleanup()
     _threads()
+    wal_switch_race()
     _processes()
     broken_file()
     texts()
@@ -532,5 +598,5 @@ if __name__ == "__main__":
     without_apps()
     tmp.cleanup()
     print("free requests OK (payers never counted, 25 then refusal with plans link, month reset, shared Skool id, "
-          "threads + processes, broken file, cleanup, login free, untrusted list, reconnect, notice from 20, "
+          "threads + processes, WAL switch race, broken file (also mid-month), cleanup, login free, untrusted list, reconnect, notice from 20, "
           "one call = one request, parallel wire calls, purchase, card, dashboard, hosted self-check, no Apps)")
