@@ -54,8 +54,8 @@ PLANS_URL = "https://www.skool.com/cat-knows-1423/plans"  # Skool's own plan pic
 # The MCP server shows quota.py's texts instead (free requests first); this is
 # the plain answer for anything that calls refusal() on its own.
 REFUSAL = (
-    "Unlimited catknows hosted comes with Premium (or VIP) in Niklas' Skool "
-    "community catknows, and the Skool account connected here is not on it right "
+    "Unlimited catknows hosted comes with Premium (or VIP) in my Skool community "
+    "catknows, and the Skool account connected here is not on it right "
     "now. Nothing was deleted: the catknows account, the login and the connected "
     "Skool session are all still there. Upgrade in the community with the same Skool "
     "account and it works again within the hour: " + PLANS_URL

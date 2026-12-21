@@ -63,7 +63,7 @@ font-weight:600;text-decoration:none}
 <div class="logo" aria-hidden="true">__LOGO__</div>
 <div>
 <h1 id="head">Get unlimited catknows with Premium on Skool</h1>
-<p id="body">Premium in catknows, my Skool community, makes your requests unlimited (__PRICE__).
+<p id="body">Premium in my Skool community catknows makes your requests unlimited (__PRICE__).
 Use the same Skool account you connected to catknows.</p>
 <a class="btn" id="go" href="__PLANS__" target="_blank" rel="noopener noreferrer">Get Premium on Skool</a>
 <p class="small" id="when">Every Skool account gets __LIMIT__ free requests a month. Nothing gets deleted.</p>

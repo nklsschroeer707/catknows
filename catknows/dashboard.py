@@ -863,8 +863,8 @@ def _panel(email: str, stored: bool, skool: str, cleared: bool, paused: bool = F
 
 PAUSED_NOTE = (
     '<h2>Your {limit} free requests for this month are used</h2>'
-    '<p>They come back on {when}. Want to keep going now? Premium in catknows, my '
-    'Skool community, makes your requests unlimited ($7 a month or $77 a year). Upgrade '
+    '<p>They come back on {when}. Want to keep going now? Premium in my Skool '
+    'community catknows makes your requests unlimited ($7 a month or $77 a year). Upgrade '
     'with the Skool account you connected here and it works again within the hour.</p>'
     '<p>Your account, your login and your Skool connection stay as they are :)</p>'
     '<p><a href="{plans}" target="_blank" rel="noopener">Get Premium on Skool</a> · '

@@ -306,7 +306,7 @@ def limit_reached(use: Use, card: bool = False) -> str:
     text = (
         f"You've used all {use.limit} free catknows requests for this month :) "
         f"They come back on {say_date(use.resets)}.\n\n"
-        f"Want to keep going right now? Premium in catknows, my Skool community, makes "
+        f"Want to keep going right now? Premium in my Skool community catknows makes "
         f"your requests unlimited ({PRICE}): {PLANS_URL}\n\n"
         "Use the same Skool account you connected to catknows, then it works again "
         "within the hour. Nothing got deleted: your catknows account, your login and "
