@@ -13,6 +13,15 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 ## Unreleased
 
 ### Added
+- **"How is my community doing?" in one call.** `get_community_report`
+  brings the About numbers, growth (visitors, signups, conversion, new
+  monthly revenue, members per month), activity (members and active members
+  now and 30 days ago), the newest and the cancelling members, the rank, the
+  30-day top 5 and the last 30 posts with the ones nobody answered yet. The
+  owner numbers say "not available" for other accounts, and a part that
+  fails leaves the rest standing. It replaces `get_growth` and
+  `get_admin_metrics` (their extra charts are in `charts`); a checkup now
+  takes one call instead of seven or eight.
 - **Read a whole course cheaply.** `get_course_tree(pages="all")` returns the
   pages in order as plain text instead of Skool's editor JSON (a sample
   lesson: 1,700 characters down to 391), numbered and with their folder.
@@ -45,7 +54,7 @@ MCP client — a long-running MCP server keeps old code until reconnected.
     delete).
   Each keeps its draft, its checks and its warnings. The `last` option of
   the old chat mark (its effect was never verified) is not offered any more.
-  36 tools without the write switch, 76 with it (was 87).
+  35 tools without the write switch, 75 with it (was 36 and 87).
 - **Editing a lesson keeps its video.** When you change a page's text or
   title, catknows reads the page again first and sends its video, typed
   transcript and attachments along, so an edit cannot quietly remove them.

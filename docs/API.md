@@ -725,8 +725,8 @@ offers no other range.
 A cached step 1 would replay a used token, so none of it may be cached.
 Engagement and retention percentages on the dashboard tiles are not in these
 payloads. Implemented as `SkoolClient.growth_overview()` /
-`analytics_chart()` (`_analytics()` does the dance), the `get_growth` MCP
-tool, and `snapshot --growth SLUG` → `<vault>/trends/growth.jsonl`.
+`analytics_chart()` (`_analytics()` does the dance), the `growth` section of
+the `get_community_report` MCP tool, and `snapshot --growth SLUG` → `<vault>/trends/growth.jsonl`.
 
 ### 1.10 Leaderboards — Next.js shape
 

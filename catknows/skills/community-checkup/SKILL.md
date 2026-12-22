@@ -10,25 +10,22 @@ changes anything on Skool. The risk is a different one: reporting on "all
 members" from a slice. Use the smallest tool that answers, and say what you
 looked at.
 
-The dashboard tools answer only for a community the user owns or
-administers. A 401 "action not permitted" means this account is neither;
-logging in again will not help. Offer what works from outside:
-`get_community_about` and `get_leaderboard`.
-
 ## Health report
 
-| Question | Tool |
-|---|---|
-| Is it growing? | `get_growth`: about-page visitors, signups, conversion, new monthly revenue, member count, signups by source and per day. |
-| Is it alive? | `get_admin_metrics`: member growth, active members, activity. |
-| Who carries it? | `get_leaderboard`, period `7d`, `30d` or `all`: top 10 and the spread over levels. |
-| Who is leaving? | `list_members` with `lifecycle="cancelling"` or `"churned"`. |
-| What worked? | `list_posts` with `sort="top_month"`. |
-| Where does it stand? | `get_discovery_rank`: overall rank and category rank. |
+One call: `get_community_report`. It brings the About numbers, growth
+(visitors, signups, conversion, new monthly revenue, members per month),
+activity (members and active members now and 30 days ago), the newest and
+the cancelling members, the rank, the 30-day top 5 and the last 30 posts
+(this week, comments, likes, unanswered ones, top posts).
 
-`get_growth` also has `retention_members`, `retention_cohorts`, `mrr`,
-`mrr_cashflow` and `mrr_unit`; name them in `charts` when the user asks about
-retention or revenue. Do not pull them by default.
+- Sections marked `not_available` are for owners and admins; logging in
+  again will not change that. Report the rest.
+- A section with `error` failed on its own: say which one is missing.
+- `charts` (`retention_members`, `retention_cohorts`, `mrr`,
+  `mrr_cashflow`, `mrr_unit`) only when the user asks about retention or
+  revenue.
+- Follow-ups only on request: `list_members` with `lifecycle="churned"`,
+  `list_posts` with `sort="top_month"`, `get_leaderboard` for `7d` or `all`.
 
 Write four short sections: **Growth**, **Life**, **Money** (only if the
 community charges), **Standing**. Each number gets a sentence a person would
@@ -67,8 +64,8 @@ owner and admins first.
 - **The last list entry can be a note.** `limit_capped` with `next_offset`:
   call again with that `offset`. `capped_by_role`: a regular member gets the
   first page only, say so. `incomplete`: Skool stopped serving pages, the
-  list is cut off; do not retry in a loop. Totals come from `get_growth` or
-  the size in `get_community_about`, never from a list's length.
+  list is cut off; do not retry in a loop. Totals come from the report
+  (`about`, `growth`), never from a list's length.
 - **30 days is all the dashboards give.** For a longer view, compare with an
   earlier report.
 - **Two ranks.** Name whether you mean the overall or the category rank

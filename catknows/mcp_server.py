@@ -848,14 +848,15 @@ def get_discovery_rank(community_slug: str) -> dict:
     }
 
 
-@mcp.tool()
+# get_admin_metrics and get_growth are no tools any more: get_community_report
+# carries their numbers (and get_growth's extra charts) in the same call. The
+# functions stay for Python callers.
 def get_admin_metrics(community_slug: str, range: str = "30d") -> dict:
-    """Get admin metrics for a community you own (growth, engagement). range is always 30d — Skool rejects every other value."""
+    """Admin metrics for a community you own, raw (growth, engagement). range is always 30d."""
     client = _get_client()
     return _safe_raw(client.admin_metrics(client.group_id_for(community_slug), range_=range))
 
 
-@mcp.tool()
 def get_growth(community_slug: str,
                charts: str = "signups_by_source,signups_by_day,members") -> dict:
     """Growth of a community you own, as on its admin dashboard. Last 30 days only.
@@ -883,6 +884,159 @@ def get_growth(community_slug: str,
     for chart in [c.strip() for c in charts.split(",") if c.strip()]:
         out["charts"][chart] = client.analytics_chart(gid, chart)
     return out
+
+
+_REPORT_POSTS = 30  # recent posts the report reads (one or two feed pages)
+
+
+def _series_change(points) -> dict:
+    """First and last value of a dashboard series ({value, time} points)."""
+    vals = [p.get("value") for p in points or [] if isinstance(p, dict)]
+    vals = [v for v in vals if v is not None]
+    return {"now": vals[-1], "30_days_ago": vals[0]} if vals else {}
+
+
+def _report_posts(client, community_slug: str) -> dict:
+    """Recent posts in numbers: how many, how much talk, which wait for an answer."""
+    from datetime import timedelta, timezone
+
+    trees = client.posts(community_slug, limit=_REPORT_POSTS, sort="new")
+    rows = [normalize.post(t) for t in trees[:_REPORT_POSTS]]
+    week = datetime.now(timezone.utc) - timedelta(days=7)
+
+    def brief(r):
+        return {"post_id": r["skool_id"], "name": r["name"], "title": r["title"],
+                "author": r["user_name"], "comments": r["comments"],
+                "likes": r["upvotes"], "created_at": r["created_at"]}
+
+    unanswered = [r for r in rows if r["comments"] == 0]
+    top = sorted(rows, key=lambda r: (r["upvotes"], r["comments"]), reverse=True)[:3]
+    return _jsonable({
+        "read": len(rows),
+        "from": min((r["created_at"] for r in rows if r["created_at"]), default=None),
+        "last_7_days": sum(1 for r in rows if r["created_at"] and r["created_at"] >= week),
+        "comments": sum(r["comments"] for r in rows),
+        "likes": sum(r["upvotes"] for r in rows),
+        "unanswered": len(unanswered),
+        "unanswered_posts": [brief(r) for r in unanswered[:5]],
+        "top_posts": [brief(r) for r in top],
+    })
+
+
+def _report_members(client, community_slug: str) -> dict:
+    """The newest members and who is cancelling (what an admin sees)."""
+    def row(u):
+        rec = normalize.member(u)
+        out = {"name": rec["name"], "display_name":
+               f"{rec['first_name']} {rec['last_name']}".strip(),
+               "skool_id": rec["skool_id"]}
+        joined = normalize._ns_or_iso_to_dt((u.get("member") or {}).get("approvedAt"))
+        if joined:
+            out["joined_at"] = joined
+        until = normalize.member_billing(u).get("paid_until")
+        if until:
+            out["paid_until"] = until
+        return out
+
+    newest = client.members(community_slug, limit=5, sort="newest")
+    if newest.capped_by_role:
+        raise PermissionError("regular members see the first page only")
+    leaving = client.members(community_slug, limit=20, lifecycle="cancelling")
+    return _jsonable({"newest": [row(u) for u in list(newest)[:5]],
+                      "cancelling": [row(u) for u in list(leaving)[:20]],
+                      "cancelling_count": len(leaving)})
+
+
+@mcp.tool()
+def get_community_report(community_slug: str, charts: str = "") -> dict:
+    """How a community is doing, in one call: size, growth, activity, money, members coming and going, top members, recent posts, rank.
+
+    Owner and admin numbers (dashboard, new and cancelling members, rank)
+    say "not_available" for other accounts; a source that fails marks its
+    section and the rest still comes. Dashboards cover the last 30 days.
+    charts adds dashboard charts: signups_by_source, signups_by_day,
+    retention_members, retention_cohorts, mrr, mrr_cashflow, mrr_unit.
+    """
+    from .http import SkoolHTTPError, SkoolSecurityChallenge, turned_away
+
+    client = _get_client()
+    out: dict = {"community": community_slug}
+    state = {"denied": False, "stopped": ""}
+
+    def section(name, fn, admin=False):
+        if state["stopped"]:
+            out[name] = {"not_requested": state["stopped"]}
+            return
+        if admin and state["denied"]:
+            out[name] = {"not_available": "owners and admins only"}
+            return
+        try:
+            out[name] = fn()
+        except SkoolSecurityChallenge:
+            raise
+        except PermissionError as e:
+            out[name] = {"not_available": str(e)}
+        except Exception as e:  # noqa: BLE001 - one source must not sink the report
+            text = str(e)
+            if (admin and isinstance(e, SkoolHTTPError) and e.status in (401, 403)
+                    and "not permitted" in text.lower()):
+                state["denied"] = True
+                out[name] = {"not_available": "owners and admins only"}
+            elif turned_away(e):
+                # Skool turns the account away: nothing more is requested.
+                state["stopped"] = f"stopped after HTTP {e.status or 202} in {name}"
+                out[name] = {"error": text[:200]}
+                out["stopped"] = state["stopped"]
+            else:
+                out[name] = {"error": f"{type(e).__name__}: {text[:200]}"}
+
+    def about():
+        data = client.community_about(community_slug)
+        md = (((data.get("pageProps") or {}).get("currentGroup") or {})
+              .get("metadata") or {})
+        price = normalize.about_pricing(data)
+        return {"display_name": md.get("displayName", ""),
+                "members": md.get("totalMembers"), "online": md.get("totalOnlineMembers"),
+                "posts": md.get("totalPosts"), "courses": md.get("numCourses"),
+                "membership_model": price["membership_model"], "price": price["price"]}
+
+    def growth():
+        gid = client.group_id_for(community_slug)
+        tiles = client.growth_overview(gid)
+        visitors, signups = tiles.get("num_visitors"), tiles.get("num_signups")
+        res = {"members": tiles.get("num_members"), "visitors": visitors,
+               "signups": signups,
+               "conversion_rate": (round(signups / visitors, 3)
+                                   if visitors and signups is not None else None),
+               "new_mrr": tiles.get("new_mrr"),
+               "members_by_month": client.analytics_chart(gid, "members")[-3:]}
+        for chart in _csv_arg(charts):
+            res[chart] = client.analytics_chart(gid, chart)
+        return res
+
+    def activity():
+        raw = client.admin_metrics(client.group_id_for(community_slug)) or {}
+        return {"total_members": _series_change(raw.get("total_members")),
+                "active_members": _series_change(raw.get("active_members")),
+                "active_now": raw.get("latest_active_members")}
+
+    def rank():
+        d = client.discovery_rank(client.group_id_for(community_slug)) or {}
+        return {"rank": d.get("rank"), "category": (d.get("category") or {}).get("name"),
+                "category_rank": d.get("category_rank"), "is_showing": d.get("is_showing")}
+
+    def leaderboard():
+        board = normalize.leaderboard(client.leaderboards(community_slug), "30d")
+        return {"top_30_days": board["rows"][:5], "me": board["me"]}
+
+    section("about", about)
+    section("growth", growth, admin=True)
+    section("activity", activity, admin=True)
+    section("members", lambda: _report_members(client, community_slug), admin=True)
+    section("rank", rank, admin=True)
+    section("leaderboard", leaderboard)
+    section("posts", lambda: _report_posts(client, community_slug))
+    return _jsonable(out)
 
 
 def _join_queue(community_slug: str, *, max_pages: int = 10) -> list[dict]:
@@ -3636,9 +3790,9 @@ _READ_ONLY = {
     "get_notification_settings", "get_sidebar_links",
     "list_members", "list_posts", "get_post_comments", "get_post_likes",
     "get_member_profile", "get_follows", "get_community_about", "get_discovery",
-    "get_discovery_rank", "get_admin_metrics", "get_calendar", "get_classroom",
+    "get_discovery_rank", "get_community_report", "get_calendar", "get_classroom",
     "get_course_tree", "list_chat_channels", "read_dms", "list_my_communities",
-    "get_post", "get_video_transcript", "get_notifications", "search_community", "get_growth", "list_join_requests", "get_revenue_leaderboard", "get_leaderboard",
+    "get_post", "get_video_transcript", "get_notifications", "search_community", "list_join_requests", "get_revenue_leaderboard", "get_leaderboard",
     "search_members", "get_file_download_url", "get_community_rules", "get_community_levels",
     "get_join_questions",
 }
