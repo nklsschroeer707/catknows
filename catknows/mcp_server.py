@@ -381,6 +381,41 @@ def _safe_raw(payload):
     return normalize.scrub(payload)
 
 
+# What a write's answer carries back: Skool answers a write with the whole
+# object (a post with its body and its author's profile, an event with every
+# field). The caller needs to know it worked and what to point at next, not
+# the object again. Small answers stay as they are.
+_BRIEF_KEYS = ("id", "name", "unit_type", "state", "parent_id", "root_id",
+               "channel_id", "start_time", "end_time", "created_at", "updated_at")
+_BRIEF_META = ("title", "display_name", "timezone")
+_BRIEF_SMALL = 300  # characters: an answer this short is returned whole
+
+
+def _brief(answer):
+    """A write's answer, scrubbed and cut to what identifies the result."""
+    answer = _safe_raw(answer)
+    try:
+        size = len(json.dumps(answer, default=str))
+    except (TypeError, ValueError):
+        size = _BRIEF_SMALL + 1
+    if size <= _BRIEF_SMALL or not isinstance(answer, dict):
+        return answer if size <= _BRIEF_SMALL else f"(Skool's answer, {size} characters, not shown)"
+    out = {k: answer[k] for k in _BRIEF_KEYS if answer.get(k) not in (None, "")}
+    md = answer.get("metadata") if isinstance(answer.get("metadata"), dict) else {}
+    meta = {k: md[k] for k in _BRIEF_META if md.get(k)}
+    if meta:
+        out["metadata"] = meta
+    return _jsonable(out) or f"(Skool's answer, {size} characters, not shown)"
+
+
+def _brief_post(answer, community_slug: str) -> dict:
+    """A created post: id, name, title and the address to open it."""
+    out = _brief(answer)
+    if isinstance(out, dict) and out.get("name"):
+        out["url"] = f"https://www.skool.com/{community_slug}/{out['name']}"
+    return out
+
+
 @mcp.tool()
 def login_to_skool() -> str:
     """Log in to Skool (opens a browser window on first use). Call this if other tools report auth errors; afterwards the session is persisted and reused silently."""
@@ -530,10 +565,43 @@ def get_member_invoices(community_slug: str, member_id: str, invoice_id: str = "
             "has_more": bool(data.get("has_more")), "invoices": rows}
 
 
+_CONTENT_CAP = 1000  # characters of a post body in a list; get_post has it whole
+
+
+def _post_row(tree: dict, names: dict) -> dict:
+    """One post for a list: what a reader needs, no feed scaffolding.
+
+    Leaves out group_id, root_id and is_toplevel (a feed post is always top
+    level), empty poll, files and video ids, post_type "generic", a false
+    has_new_comments; the attachment id string becomes a count. A body
+    longer than _CONTENT_CAP is cut and says `truncated`.
+    """
+    rec = _jsonable(normalize.post(tree))
+    row = {k: rec[k] for k in ("skool_id", "name", "title", "content", "user_id",
+                                "user_name", "comments", "upvotes", "created_at",
+                                "category_id")}
+    row["category"] = names.get(rec["category_id"], "")
+    if len(row["content"]) > _CONTENT_CAP:
+        row["content"] = row["content"][:_CONTENT_CAP]
+        row["truncated"] = True
+    if rec["post_type"] not in ("", "generic"):
+        row["post_type"] = rec["post_type"]
+    for key in ("poll", "files", "video_ids"):
+        if rec[key]:
+            row[key] = rec[key]
+    ids = [a for a in (rec["attachments"] or "").split(",") if a.strip()]
+    if ids:
+        row["attachments"] = len(ids)
+    if rec["has_new_comments"]:
+        row["has_new_comments"] = True
+    return row
+
+
 @mcp.tool()
 def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
                sort: str = "activity", unread_only: bool = False,
-               category: str = "", author: str = "", offset: int = 0) -> list[dict]:
+               category: str = "", author: str = "", offset: int = 0,
+               unanswered: bool = False) -> list[dict]:
     """List posts of a Skool community (title, author, likes, comment count, content, category).
 
     Let Skool filter instead of reading everything:
@@ -544,9 +612,11 @@ def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
     - author: only posts this member CREATED, by @handle or full name.
       Complete, unlike search_community, which also finds posts that mention
       them. Not combined with sort, unread_only or category.
+    - unanswered=true: of the posts read, only those without a comment yet.
 
-    At most 200 per call; a last entry {"limit_capped": true, "next_offset": N}
-    means call again with offset=N.
+    Bodies over 1,000 characters are cut (`truncated`: get_post has them
+    whole). At most 200 per call; a last entry {"limit_capped": true,
+    "next_offset": N} means call again with offset=N.
     """
     effective, capped = _cap(limit, raw)
     offset = _offset(offset)
@@ -567,11 +637,9 @@ def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
         out = _safe_raw(trees)
     else:
         names = {c["id"]: c["name"] for c in client.post_categories(community_slug)}
-        out = []
-        for t in trees:
-            rec = _jsonable(normalize.post(t))
-            rec["category"] = names.get(rec["category_id"], "")
-            out.append(rec)
+        out = [_post_row(t, names) for t in trees]
+        if unanswered:
+            out = [r for r in out if r["comments"] == 0]
     marker = _batch_marker(capped, len(trees), offset, more=more)
     if marker:
         out = [*out, marker]
@@ -596,11 +664,7 @@ def search_community(community_slug: str, query: str, kind: str = "posts",
         return {"query": query, "kind": kind, "total": pp.get("totalMembers"),
                 "page": page, "results": hits}
     names = {c["id"]: c["name"] for c in client.post_categories(community_slug)}
-    hits = []
-    for t in pp.get("postTrees") or []:
-        rec = _jsonable(normalize.post(t))
-        rec["category"] = names.get(rec["category_id"], "")
-        hits.append(rec)
+    hits = [_post_row(t, names) for t in pp.get("postTrees") or []]
     return {"query": query, "kind": kind, "total": pp.get("totalPosts"),
             "page": page, "pages": pp.get("totalPostPages"), "results": hits}
 
@@ -758,7 +822,37 @@ def get_follows(user_name: str, direction: str = "followers", limit: int = 1000,
 
 @mcp.tool()
 def get_community_about(community_slug: str, raw: bool = False) -> dict:
-    """Get a community's public About info (description, About text, pricing, size, owner, media) — works without joining it."""
+    """Get a community's public About info (description, About text, pricing, size, owner, media) — works without joining it.
+
+    Several communities at once: comma-separated slugs (at most 5); each
+    entry of `communities` is one About, or its error.
+    """
+    slugs = _csv_arg(community_slug)
+    if len(slugs) <= 1:
+        return _about_one(slugs[0] if slugs else community_slug, raw)
+    if len(slugs) > _ABOUT_MAX:
+        raise ValueError(f"at most {_ABOUT_MAX} communities per call, {len(slugs)} given")
+    from .http import SkoolSecurityChallenge, turned_away
+
+    out = []
+    for slug in slugs:
+        try:
+            out.append(_about_one(slug, raw))
+        except SkoolSecurityChallenge:
+            raise
+        except Exception as e:  # noqa: BLE001 - one community must not sink the others
+            out.append({"slug": slug, "error": f"{type(e).__name__}: {str(e)[:200]}"})
+            if turned_away(e):
+                out.extend({"slug": s, "not_requested": "Skool turned the account away"}
+                           for s in slugs[len(out):])
+                break
+    return {"communities": out}
+
+
+_ABOUT_MAX = 5
+
+
+def _about_one(community_slug: str, raw: bool = False) -> dict:
     data = _get_client().community_about(community_slug)
     if raw:
         return _safe_raw(data)
@@ -1361,14 +1455,36 @@ def _read_course(client, data: dict, spec: str, community_slug: str) -> dict:
     return out
 
 
+def _course_by_title(client, course: str, community_slug: str) -> str:
+    """A course id as given, or the id of the course with this title (one classroom read)."""
+    course = (course or "").strip()
+    if re.fullmatch(r"[0-9a-f]{32}", course):
+        return course
+    if not community_slug:
+        raise ValueError("A course title needs community_slug; or pass the id from get_classroom.")
+    courses = [(c.get("id", ""), (c.get("metadata") or {}).get("title", ""), c.get("name", ""))
+               for c in ((client.classroom(community_slug).get("pageProps") or {})
+                         .get("allCourses") or [])]
+    want = course.casefold()
+    for test in (lambda t, n: t.casefold() == want or n.casefold() == want,
+                 lambda t, n: want in t.casefold()):
+        hits = [cid for cid, title, name in courses if test(title, name)]
+        if len(hits) == 1:
+            return hits[0]
+        if hits:
+            break
+    titles = "; ".join(title for _, title, _ in courses) or "none"
+    raise ValueError(f"No single course matches {course!r} in {community_slug}. Courses: {titles}")
+
+
 @mcp.tool()
 def get_course_tree(course_id: str, community_slug: str = "", raw: bool = False,
                     pages: str = "") -> dict:
     """Read one course's full structure: folders and pages with ids, titles, order and draft state.
 
-    course_id comes from get_classroom. Page bodies live here as "[v2]"
-    TipTap, the form update_course_item takes back. Child order is the display
-    order.
+    course_id: from get_classroom, or the course's title (with community_slug).
+    Page bodies live here as "[v2]" TipTap, the form update_course_item takes
+    back. Child order is the display order.
 
     pages="all", "1-10" or a folder id reads the texts instead: pages in order
     as plain text, Skool-hosted lesson videos with their transcript. One answer
@@ -1378,6 +1494,7 @@ def get_course_tree(course_id: str, community_slug: str = "", raw: bool = False,
     401) and for transcripts.
     """
     client = _get_client()
+    course_id = _course_by_title(client, course_id, community_slug)
     data = client.course_tree(course_id, community_slug)
     if raw:
         return _safe_raw(data)
@@ -1411,17 +1528,38 @@ def get_course_tree(course_id: str, community_slug: str = "", raw: bool = False,
 def list_chat_channels(offset: int = 0, limit: int = 30, unread_only: bool = False) -> dict:
     """List your Skool DM/chat channels (ids, participants, last message). Channel ids are what send_dm needs.
 
-    unread_only=true: only channels with unread messages. Each channel's
-    `read_receipt` says who wrote last and whether the other side has read it.
+    unread_only=true: only channels with unread messages. Each channel: who,
+    the last message (first 200 characters; read_dms for more),
+    `unread_for_me`, and `read_receipt` (who wrote last, whether the other
+    side has read it).
     """
-    # Channel objects embed the other participant's full metadata (and, on your
-    # own entries, afl/payout secrets) — scrub before returning.
+    # Channel objects embed the other participant's full profile (and, on your
+    # own entries, afl/payout secrets): only the listed fields leave here.
     data = _get_client().chat_channels(offset=offset, limit=limit, unread_only=unread_only)
-    receipts = [normalize.chat_read_receipt(ch) for ch in data.get("channels") or []]
-    out = _safe_raw(data)
-    for ch, receipt in zip(out.get("channels") or [], receipts):
-        ch["read_receipt"] = receipt
-    return out
+    rest = _safe_raw({k: v for k, v in data.items() if k != "channels"})
+    return {**rest, "channels": [_channel_row(ch) for ch in data.get("channels") or []]}
+
+
+_DM_PREVIEW = 200  # characters of a channel's last message; read_dms has it whole
+
+
+def _channel_row(ch: dict) -> dict:
+    """One chat channel for a list: who, the last message in short, unread, receipt."""
+    u = ch.get("user") or {}
+    md = (ch.get("last_message") or {}).get("metadata") or {}
+    text = md.get("content") or ""
+    row = {"id": ch.get("id", ""),
+           "with": {"user_id": u.get("id", ""), "handle": u.get("name", ""),
+                    "name": f"{u.get('firstName', '')} {u.get('lastName', '')}".strip()},
+           "last_message": {"text": text[:_DM_PREVIEW] + ("…" if len(text) > _DM_PREVIEW else ""),
+                            "at": ch.get("last_message_at") or ""},
+           "read_receipt": normalize.chat_read_receipt(ch)}
+    if md.get("attachments"):
+        row["last_message"]["has_attachments"] = True
+    me = [i for i in ch.get("user_ids") or [] if i != u.get("id")]
+    if len(me) == 1:
+        row["unread_for_me"] = me[0] in (ch.get("unread_user_ids") or [])
+    return row
 
 
 @mcp.tool()
@@ -1834,7 +1972,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             poll=poll_id,
             notify_members=notify_members,
         )
-        return {"status": "posted", "post": _safe_raw(created), **_tag_report(checks)}
+        return {"status": "posted", "post": _brief_post(created, community_slug),
+                **_tag_report(checks)}
 
     @mcp.tool()
     def create_comment(
@@ -1886,7 +2025,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             parent_comment_id=parent_comment_id,
             attachments=_upload_all(community_slug, attachments),
         )
-        return {"status": "commented", "comment": _safe_raw(created), **_tag_report(checks)}
+        return {"status": "commented", "comment": _brief(created), **_tag_report(checks)}
 
     def _edit_draft(post_id: str, title: str, content: str) -> dict:
         """Old -> new for one post/comment, without writing anything.
@@ -1928,7 +2067,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         checks = client.resolve_mentions(community_slug, new_content) if new_content else {}
         updated = client.update_post(post_id, title=new_title,
                                      content=checks.get("content", new_content))
-        return {"status": "edited", "post": _safe_raw(updated), **_tag_report(checks)}
+        return {"status": "edited", "post": _brief(updated), **_tag_report(checks)}
 
     @mcp.tool()
     def edit_comment(community_slug: str, comment_id: str, content: str = "",
@@ -1942,7 +2081,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client.group_id_for(community_slug, for_write=True)  # archived guard
         checks = client.resolve_mentions(community_slug, new_content) if new_content else {}
         updated = client.update_post(comment_id, content=checks.get("content", new_content))
-        return {"status": "edited", "comment": _safe_raw(updated), **_tag_report(checks)}
+        return {"status": "edited", "comment": _brief(updated), **_tag_report(checks)}
 
     def _delete_draft(post_id: str, kind: str) -> dict:
         """What exactly would be deleted — id alone is not reviewable."""
@@ -2211,7 +2350,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 for p in _csv_arg(attachments)
             ]
         sent = client.send_dm(channel_id, content, attachments=ids)
-        return {"status": "sent", "message": _safe_raw(sent)}
+        return {"status": "sent", "message": _brief(sent)}
 
     # -- classroom writes (docs/API.md §7) ------------------------------------
 
@@ -2241,7 +2380,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         created = _get_client().create_course(
             community_slug, title, desc=description, privacy=privacy,
             min_access_level=min_access_level, min_tier=min_tier, draft=draft)
-        return {"status": "created", "course": _safe_raw(created)}
+        return {"status": "created", "course": _brief(created)}
 
     @mcp.tool()
     def create_course_item(
@@ -2270,7 +2409,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         created = _get_client().create_course_item(
             course_id, title, parent_id=parent_id, folder=folder,
             content=content, video_link=video_link, draft=draft)
-        return {"status": "created", "item": _safe_raw(created)}
+        return {"status": "created", "item": _brief(created)}
 
     # What an edit does not touch. The draft does not contact Skool, so it
     # names the fields rather than their values.
@@ -2315,7 +2454,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                            "kept_on_confirm": _KEPT_ON_CONFIRM},
                           prose="desc" in fields or "title" in fields)
         updated = _get_client().update_course_item(item_id, fields)
-        return {"status": "updated", "item": _safe_raw(updated)}
+        return {"status": "updated", "item": _brief(updated)}
 
     @mcp.tool()
     def publish_course(course_id: str, published: bool = True, confirm: bool = False) -> dict:
@@ -2426,7 +2565,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 prose=False, not_verified=_NV_DRIP)
         answer = _get_client().set_course_drip(course_id, enabled, days)
         return {"status": "drip_set", "course_id": course_id, "enabled": enabled,
-                "days": days, "answer": _safe_raw(answer)}
+                "days": days, "answer": _brief(answer)}
 
     @mcp.tool()
     def move_course_to_folder(course_id: str, parent_id: str, confirm: bool = False) -> dict:
@@ -2449,7 +2588,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 prose=False, not_verified=_NV_MOVE_TO_FOLDER)
         answer = _get_client().move_course_to_folder(course_id, parent_id)
         return {"status": "moved", "course_id": course_id, "parent_id": parent_id,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     @mcp.tool()
     def create_course_share_key(course_id: str, confirm: bool = False) -> dict:
@@ -2505,7 +2644,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 prose=False, not_verified=_NV_IMPORT)
         answer = _get_client().import_course(course_id, community_slug, clone_code)
         return {"status": "import_started", "community": community_slug,
-                "course_id": course_id, "answer": _safe_raw(answer)}
+                "course_id": course_id, "answer": _brief(answer)}
 
     # -- calendar events ---------------------------------------------------------
     # Read from Skool's page code; create, read, update, delete run live on 2026-12-10
@@ -2674,7 +2813,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client = _get_client()
         created = client.create_calendar_event(
             community_slug, _with_cover(client, community_slug, event, cover_image))
-        return {"status": "created", "event": _safe_raw(created)}
+        return {"status": "created", "event": _brief(created)}
 
     @mcp.tool()
     def update_calendar_event(
@@ -2738,7 +2877,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         updated = client.update_calendar_event(
             event_id, SkoolClient.calendar_event_body(group_id, event),
             from_occurrence_id=from_occurrence_id)
-        return {"status": "updated", "event": _safe_raw(updated)}
+        return {"status": "updated", "event": _brief(updated)}
 
     @mcp.tool()
     def delete_calendar_event(community_slug: str, event_id: str,
@@ -2866,7 +3005,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client.group_id_for(community_slug, for_write=True)  # archived guard
         answer = client.vote_post(post_id, old, new)
         return {"status": "voted" if new == "up" else "vote_taken_back", "post_id": post_id,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     @mcp.tool()
     def pin_post(community_slug: str, post_id: str, pinned: bool = True,
@@ -2888,7 +3027,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client.group_id_for(community_slug, for_write=True)  # archived guard
         answer = client.pin_post(post_id, pinned=pinned)
         return {"status": "pinned" if pinned else "unpinned", "post_id": post_id,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     @_action
     def create_category(community_slug: str, display_name: str, default_sort: str,
@@ -2914,7 +3053,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         created = _get_client().create_category(
             community_slug, display_name, default_sort=default_sort,
             post_write_role=post_write_role)
-        return {"status": "created", "category": _safe_raw(created)}
+        return {"status": "created", "category": _brief(created)}
 
     @_action
     def rename_category(community_slug: str, category_id: str, display_name: str,
@@ -2934,7 +3073,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client = _get_client()
         client.group_id_for(community_slug, for_write=True)  # archived guard
         updated = client.rename_category(category_id, display_name)
-        return {"status": "renamed", "category": _safe_raw(updated)}
+        return {"status": "renamed", "category": _brief(updated)}
 
     @_action
     def delete_category(community_slug: str, category_id: str, migrate_to: str = "",
@@ -2959,7 +3098,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client.group_id_for(community_slug, for_write=True)  # archived guard
         answer = client.delete_category(category_id, migrate_to=migrate_to)
         return {"status": "deleted", "category_id": category_id, "migrate_to": migrate_to,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     @mcp.tool()
     def update_about_description(community_slug: str, description: str,
@@ -2976,7 +3115,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           {"community": community_slug, "description": description},
                           not_verified=_NV_ABOUT)
         answer = _get_client().update_about_description(community_slug, description)
-        return {"status": "updated", "answer": _safe_raw(answer)}
+        return {"status": "updated", "answer": _brief(answer)}
 
     @mcp.tool()
     def set_tier_benefits(community_slug: str, tier: str, benefits: list[str],
@@ -3167,7 +3306,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client.group_id_for(community_slug, for_write=True)  # archived guard
         answer = client.set_post_comments(post_id, enabled=enabled)
         return {"status": "comments_enabled" if enabled else "comments_disabled",
-                "post_id": post_id, "answer": _safe_raw(answer)}
+                "post_id": post_id, "answer": _brief(answer)}
 
     @mcp.tool()
     def pin_comment(community_slug: str, post_id: str, comment_id: str, pinned: bool = True,
@@ -3191,7 +3330,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client.group_id_for(community_slug, for_write=True)  # archived guard
         answer = client.pin_comment(post_id, comment_id, pinned=pinned)
         return {"status": "comment_pinned" if pinned else "comment_unpinned",
-                "post_id": post_id, "comment_id": comment_id, "answer": _safe_raw(answer)}
+                "post_id": post_id, "comment_id": comment_id, "answer": _brief(answer)}
 
     @mcp.tool()
     def follow_post(community_slug: str, post_id: str, follow: bool = True,
@@ -3212,7 +3351,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client.group_id_for(community_slug, for_write=True)  # archived guard
         answer = client.follow_post(post_id, follow=follow)
         return {"status": "followed" if follow else "unfollowed", "post_id": post_id,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     # -- chat read marks (docs/API.md §5.13) ------------------------------------
     # Both change the unread state of the account, nothing else. No slug and no
@@ -3256,7 +3395,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 prose=False, not_verified=_NV_MARK_READ)
         answer = _get_client().mark_chat_read(channel_id, last or None)
         return {"status": "marked_read", "channel_id": channel_id,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     @_action
     def mark_all_chats_read(confirm: bool = False) -> dict:
@@ -3275,7 +3414,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           "communities, not just one")},
                 prose=False, not_verified=_NV_MARK_ALL_READ)
         answer = _get_client().mark_all_chats_read()
-        return {"status": "all_chats_marked_read", "answer": _safe_raw(answer)}
+        return {"status": "all_chats_marked_read", "answer": _brief(answer)}
 
 
     # -- the write gaps closed on 2026-12-19 (docs/API.md §5.14) -----------------
@@ -3347,7 +3486,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         sent = client.send_dm(channel_id, content)
         return {"status": "sent", "channel_id": channel_id,
                 "new_conversation": bool((opened or {}).get("created")),
-                "message": _safe_raw(sent)}
+                "message": _brief(sent)}
 
     @_action
     def mark_chat_unread(channel_id: str, confirm: bool = False) -> dict:
@@ -3364,7 +3503,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           prose=False)
         answer = _get_client().mark_chat_unread(channel_id)
         return {"status": "marked_unread", "channel_id": channel_id,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     @_action
     def mark_notification_read(notification_id: str, read: bool = True,
@@ -3391,7 +3530,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                              "account; nothing was marked.")
         answer = client.mark_notification(notification_id, msg.get("created_at"), read=read)
         return {"status": "marked_read" if read else "marked_unread",
-                "notification_id": notification_id, "answer": _safe_raw(answer)}
+                "notification_id": notification_id, "answer": _brief(answer)}
 
     @_action
     def mark_all_notifications_read(community_slug: str = "", category: str = "",
@@ -3417,7 +3556,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 prose=False, not_verified=_NV_MARK_ALL_NOTIFICATIONS)
         answer = _get_client().mark_all_notifications_read(
             community_slug=community_slug, category=category)
-        return {"status": "all_notifications_marked_read", "answer": _safe_raw(answer)}
+        return {"status": "all_notifications_marked_read", "answer": _brief(answer)}
 
     @mcp.tool()
     def set_notification_setting(key: str, enabled: bool, confirm: bool = False) -> dict:
@@ -3430,7 +3569,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           {"key": key, "value": "on" if enabled else "off"}, prose=False)
         answer = _get_client().set_notification_setting(key, enabled)
         return {"status": "set", "key": key, "value": "on" if enabled else "off",
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     def _picture_source(value: str, name: str) -> dict:
         """A picture argument as the draft shows it: an address, or a local file."""
@@ -3509,7 +3648,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         file_obj = client.upload_file(community_slug, paths[0])
         answer = client.add_about_image(community_slug, file_obj["id"],
                                         client.file_urls(file_obj))
-        return {"status": "added", "file_id": file_obj["id"], "answer": _safe_raw(answer)}
+        return {"status": "added", "file_id": file_obj["id"], "answer": _brief(answer)}
 
     @_action
     def move_about_media(community_slug: str, attachment_id: str, move: int = -1,
@@ -3532,7 +3671,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 prose=False, not_verified=_NV_ABOUT_MOVE if move > 0 else "")
         answer = _get_client().move_about_media(community_slug, attachment_id, move)
         return {"status": "moved", "attachment_id": attachment_id, "move": move,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     @_action
     def remove_about_media(community_slug: str, attachment_id: str,
@@ -3552,7 +3691,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           prose=False)
         answer = _get_client().remove_about_media(community_slug, attachment_id)
         return {"status": "removed", "attachment_id": attachment_id,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     def _own_profile_fields(client) -> dict:
         """The editable fields of the own profile as they are now ("" = empty)."""
@@ -3591,7 +3730,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         answer = client.update_own_profile(fields)
         return {"status": "updated", "changed": sorted(fields),
                 "previous": {k: previous.get(k, "") for k in fields},
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     @mcp.tool()
     def duplicate_course_item(item_id: str, confirm: bool = False) -> dict:
@@ -3611,7 +3750,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         answer = _get_client().duplicate_course_item(item_id)
         return {"status": "duplicated", "item_id": item_id,
                 "next_step": "get_course_tree shows the copy and its id.",
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     @_action
     def move_category(community_slug: str, category_id: str, position: int,
@@ -3640,7 +3779,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           prose=False)
         answer = client.move_category(community_slug, old, position)
         return {"status": "moved", "category_id": category_id, "from_place": old,
-                "to_place": position, "answer": _safe_raw(answer)}
+                "to_place": position, "answer": _brief(answer)}
 
     @_action
     def create_sidebar_link(community_slug: str, url: str, label: str,
@@ -3655,7 +3794,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           {"community": community_slug, "url": url, "label": label},
                           prose=False)
         answer = _get_client().create_sidebar_link(community_slug, url, label)
-        return {"status": "added", "answer": _safe_raw(answer)}
+        return {"status": "added", "answer": _brief(answer)}
 
     def _link_at(community_slug: str, position: int) -> dict:
         """The sidebar link at `position` as it is now, or a refusal that names how many there are."""
@@ -3686,7 +3825,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                            "url": url, "label": label, "current": current}, prose=False)
         answer = _get_client().update_sidebar_link(community_slug, position, url, label)
         return {"status": "updated", "position": position, "previous": current,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     @_action
     def delete_sidebar_link(community_slug: str, position: int,
@@ -3706,7 +3845,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           prose=False)
         answer = _get_client().delete_sidebar_link(community_slug, position)
         return {"status": "deleted", "position": position, "deleted": link,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     # -- merged tools: one entry in the catalog for a family of rare actions -----
     # Each dispatches to the actions above, which keep their checks, drafts and

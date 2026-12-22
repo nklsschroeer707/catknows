@@ -22,6 +22,11 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   fails leaves the rest standing. It replaces `get_growth` and
   `get_admin_metrics` (their extra charts are in `charts`); a checkup now
   takes one call instead of seven or eight.
+- **Fewer calls for common jobs.** `list_posts(unanswered=true)` lists the
+  posts nobody has commented on yet. `get_course_tree` takes a course's
+  title as well as its id, so reading a course the user names is one call.
+  `get_community_about` takes up to 5 communities at once (comma-separated)
+  for comparisons; one that fails does not stop the others.
 - **Read a whole course cheaply.** `get_course_tree(pages="all")` returns the
   pages in order as plain text instead of Skool's editor JSON (a sample
   lesson: 1,700 characters down to 391), numbered and with their folder.
@@ -38,6 +43,13 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   "@Anna, ..." when only the first name is meant.
 
 ### Changed
+- **Smaller answers.** Post lists leave out Skool's internal fields and cut
+  bodies over 1,000 characters (`truncated`, the full text is in
+  `get_post`). The chat list shows per chat who, the start of the last
+  message, whether it is unread and whether the other side read yours,
+  instead of Skool's whole chat object. A confirmed write answers with the
+  status, the id, the title and (for a post) its address, not the whole
+  object Skool sends back.
 - **Fifteen rarely used tools are now four.** Tool names change, so an AI
   that remembered the old names finds the new ones in the list:
   - `mark_read` replaces `mark_chat_read`, `mark_all_chats_read`,

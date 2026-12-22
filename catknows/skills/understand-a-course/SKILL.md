@@ -12,13 +12,15 @@ in as few calls as possible.
 
 ## Read it
 
-1. `get_classroom` (slugs from `list_my_communities`) lists the courses with
-   `id`, `has_access` and `num_modules`. `has_access: false` means locked (a
+1. The user names the course: `get_course_tree` with its title as
+   `course_id`, the `community_slug` and `pages="all"`, in one call. You get
+   the pages in order as plain text, numbered, with their folder, and the
+   transcript of each video uploaded to Skool. An unclear title is refused
+   with the list of courses.
+2. Only when the user does not know which course: `get_classroom` lists them
+   with `has_access` and `num_modules`. `has_access: false` means locked (a
    level, a tier, or not a member yet). Tell the user; there is no way
    around it.
-2. `get_course_tree` with `course_id`, `community_slug` and `pages="all"`.
-   You get the pages in order as plain text, numbered, with their folder, and
-   the transcript of each video uploaded to Skool.
 3. If the answer has `next` (for example `"13-30"`), call again with
    `pages=next` until it is gone. For a course of more than about 60 pages,
    ask the user first: the whole course, or one folder (pass its id as

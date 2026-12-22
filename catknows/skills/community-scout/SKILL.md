@@ -15,7 +15,8 @@ reads. Any message to a person is the user's decision, one at a time.
 |---|---|
 | The user's own communities and roles | `list_my_communities` |
 | Skool's board, or a search on it | `get_discovery` (page, or `query`): rank, members, price, tags. Top 1000 only. |
-| One community up close | `get_community_about` (public, no membership needed), `get_community_rules`, `get_join_questions`, `get_leaderboard` |
+| Several communities side by side | `get_community_about` with the slugs comma-separated (up to 5, one call, public) |
+| One community up close | `get_community_rules`, `get_join_questions`, `get_leaderboard` |
 | Rank of the user's own community | `get_discovery_rank` (owners only) |
 
 Compare in one table: name, members, price, rank, what it promises, how

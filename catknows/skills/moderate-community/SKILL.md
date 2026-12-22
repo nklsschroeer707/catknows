@@ -65,10 +65,12 @@ then run the write loop per item.
 
 ### Members waiting for an answer
 
-`get_notifications` (category `mentions` or `comments`) and `list_posts`
-(`has_new_comments`, posts with 0 comments, `unread_only=true`) show who is
-waiting. Read each thread with `get_post_comments`. List who asked what and
-since when, then answer the ones the user picks.
+Start with `list_posts(unanswered=true)`: posts nobody has commented on
+yet, in one call (raise `limit` to look further back). For replies that wait,
+`get_notifications` (category `mentions` or `comments`) and `has_new_comments`
+in `list_posts`; read those threads with `get_post_comments`. A body marked
+`truncated` is whole in `get_post`. List who asked what and since when, then
+answer the ones the user picks.
 
 ### Join requests
 
@@ -96,8 +98,9 @@ the same id.
 
 ### Welcome newcomers
 
-`list_members` with `sort="newest"`. Welcome in public: a reply under their
-introduction, or one welcome post that tags them. A welcome DM to someone
+`list_members` with `sort="newest"` and a small `limit` (owners get the five
+newest in `get_community_report` too). Welcome in public: a reply under
+their introduction, or one welcome post that tags them. A welcome DM to someone
 with no chat yet is first contact, see below.
 
 ### Direct messages

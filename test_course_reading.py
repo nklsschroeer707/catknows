@@ -272,6 +272,45 @@ def test_structure_form_unchanged():
     assert out["children"][1]["children"][0]["video_link"] == "https://youtu.be/abc"
 
 
+def test_a_course_can_be_named_by_its_title():
+    class _Named(_Client):
+        def __init__(self):
+            super().__init__()
+            self.trees = []
+
+        def classroom(self, slug):
+            return {"pageProps": {"allCourses": [
+                {"id": "c" * 32, "name": "the-course", "metadata": {"title": "The Course"}},
+                {"id": "d" * 32, "name": "other", "metadata": {"title": "Another Course"}}]}}
+
+        def course_tree(self, course_id, slug=""):
+            self.trees.append(course_id)
+            return _tree()
+
+    for name in ("the course", "The Course", "the-course", "the c"):
+        c = _Named()
+        real = m._get_client
+        m._get_client = lambda: c
+        try:
+            out = _fn(m.get_course_tree)(name, community_slug="s", pages="1")
+        finally:
+            m._get_client = real
+        assert c.trees == ["c" * 32] and out["course"] == "The Course", (name, c.trees)
+    for bad, slug in (("course", "s"), ("nothing like it", "s"), ("The Course", "")):
+        c = _Named()
+        real = m._get_client
+        m._get_client = lambda: c
+        try:
+            _fn(m.get_course_tree)(bad, community_slug=slug)
+        except ValueError as e:
+            assert c.trees == [], "nothing is read for an unclear name"
+            assert slug == "" or "The Course" in str(e), e
+            continue
+        finally:
+            m._get_client = real
+        raise AssertionError(f"{bad!r} must be refused")
+
+
 # ---- the client's lesson route ------------------------------------------------
 
 class _Http:

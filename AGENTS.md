@@ -181,6 +181,18 @@ over `SkoolClient`; don't duplicate client logic in it.
   schema, forced off if a client sends it); it stays for Python callers and
   tests. What a user needs from a raw payload belongs in the compact answer
   (e.g. `about_text` of `get_community_about`).
+- **Lean results.** A list row carries what a reader needs: `_post_row`
+  (list_posts, search_community: no feed scaffolding, bodies cut at 1,000
+  characters with `truncated`), `_channel_row` (list_chat_channels: who, a
+  200-character preview, unread, receipt; never the participant's profile).
+  A confirmed write answers with `_brief` (id, name, title, times; a post
+  also its `url`), never Skool's whole object; small answers stay whole.
+  The vault and Skool Cat bridges read `post.id`, `post.name` and
+  `post.metadata.title` of a confirmed post: keep those. Every result costs
+  the user context on each call, hosted users a call of their 25 free ones:
+  prefer one call that answers the question (`get_community_report`,
+  `list_posts(unanswered=true)`, a course title in `get_course_tree`,
+  several slugs in `get_community_about`) over a chain.
 - **Secret scrubbing (SECURITY — never weaken):** Skool page/api payloads embed
   credential-class fields (cleartext Zapier `apiKeys`, Stripe `payoutAccountId`,
   `paymentCard`, `billingEmail`, affiliate secrets, `pageProps.self`, and Skool's
