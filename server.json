@@ -2,23 +2,23 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.nklsschroeer707/catknows",
   "title": "catknows: Skool MCP server",
-  "description": "Open-source Skool MCP server: members, posts, DMs, classroom, analytics. 87 tools.",
+  "description": "Open-source Skool MCP server: members, posts, DMs, classroom, analytics. 75 tools.",
   "websiteUrl": "https://catknows.app",
   "repository": {
     "url": "https://github.com/nklsschroeer707/catknows",
     "source": "github"
   },
-  "version": "0.2.5",
+  "version": "0.3.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "skool-mcp-server",
-      "version": "0.2.5",
+      "version": "0.3.0",
       "transport": { "type": "stdio" },
       "environmentVariables": [
         {
           "name": "CATKNOWS_ALLOW_WRITE",
-          "description": "Set to 1 to register the write tools (posts, comments, DMs, classroom). Off by default: 36 read tools, with it 87.",
+          "description": "Set to 1 to register the write tools (posts, comments, DMs, classroom). Off by default: 35 tools, with it 75.",
           "isRequired": false,
           "isSecret": false
         },

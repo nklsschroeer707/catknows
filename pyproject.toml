@@ -1,7 +1,7 @@
 [project]
 name = "catknows"
-version = "0.2.5"
-description = "Open-source Skool MCP server for Claude, ChatGPT & Cursor. 87 tools, so you don't need to pay for sh*t."
+version = "0.3.0"
+description = "Open-source Skool MCP server for Claude, ChatGPT & Cursor. 75 tools, so you don't need to pay for sh*t."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
