@@ -8,17 +8,17 @@
     "url": "https://github.com/nklsschroeer707/catknows",
     "source": "github"
   },
-  "version": "0.2.4",
+  "version": "0.2.5",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "skool-mcp-server",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "transport": { "type": "stdio" },
       "environmentVariables": [
         {
           "name": "CATKNOWS_ALLOW_WRITE",
-          "description": "Set to 1 to register the write tools (posts, comments, DMs, classroom). Off by default: 36 read tools, with it 86.",
+          "description": "Set to 1 to register the write tools (posts, comments, DMs, classroom). Off by default: 36 read tools, with it 87.",
           "isRequired": false,
           "isSecret": false
         },

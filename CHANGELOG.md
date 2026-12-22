@@ -10,7 +10,7 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
-## Unreleased
+## 2026-12-22 (0.2.5)
 
 ### Added
 - **See and change your join questions.** `get_join_questions` shows the
@@ -22,9 +22,15 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   or off too. Draft-first: shows the questions now, the new ones and every
   call it would make, and how long that takes. It sends only if Skool's list
   still looks like the approved draft, then one call per change, 15 seconds
-  apart, stops at the first error and reads the list back. Not yet run
-  against Skool.
+  apart, stops at the first error and reads the list back. Run live on our
+  own community on 2026-12-21.
   36 tools without the write switch, 87 with it.
+
+### Changed
+- **One name: catknows.** The Skool community is called catknows too, so the
+  README, the docs and the brand rules now say catknows everywhere a user
+  reads it. The community address stays
+  [skool.com/cat-knows-1423](https://www.skool.com/cat-knows-1423/about).
 
 ## 2026-12-21 (0.2.4)
 
