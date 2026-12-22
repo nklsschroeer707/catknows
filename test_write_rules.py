@@ -127,6 +127,34 @@ def test_a_capitalised_second_word_is_never_cut_to_the_first():
     assert out["content"] == "Thanks @Bob Miller, great" and out["tagged"] == [], out
 
 
+CAT = "u_cat"
+MULTI = MEMBERS + [
+    {"id": CAT, "firstName": "The Skool", "lastName": "Cat", "name": "the-skool-cat"},
+    {"id": "u_mary", "firstName": "Mary Ann", "lastName": "Van Dyke", "name": "mary-vd"},
+    {"id": "u_skool", "firstName": "The", "lastName": "Skool", "name": "the-skool"},
+]
+
+
+def test_names_of_three_and_four_words_are_tagged():
+    # Live 2026-12-22: "@The Skool Cat" was cut to "@The Skool" and stayed text.
+    out = _client(members=MULTI).resolve_mentions("s", "hi @The Skool Cat, welcome")
+    assert out["content"] == "hi [@The Skool Cat](obj://user/u_cat), welcome", out
+    out = _client(members=MULTI).resolve_mentions("s", "@Mary Ann Van Dyke thanks")
+    assert out["content"] == "[@Mary Ann Van Dyke](obj://user/u_mary) thanks", out
+
+
+def test_the_longest_full_name_wins_and_a_shorter_one_is_taken_when_exact():
+    # "The Skool" is a member too: the longer full name still wins.
+    out = _client(members=MULTI).resolve_mentions("s", "@The Skool Cat")
+    assert out["tagged"] == ["The Skool Cat"], out
+    # No "Ann Lee Danke": Ann Lee is an exact full name, "Danke" stays text.
+    out = _client().resolve_mentions("s", "@Ann Lee Danke dir")
+    assert out["content"] == "[@Ann Lee](obj://user/u_ann) Danke dir", out
+    # Never down to one word: "@Bea Thanks Again" tags nobody.
+    out = _client().resolve_mentions("s", "@Bea Thanks Again")
+    assert out["tagged"] == [] and out["content"] == "@Bea Thanks Again", out
+
+
 def test_a_lowercase_second_word_is_just_the_sentence():
     out = _client().resolve_mentions("s", "@Bea thanks a lot")
     assert out["content"] == "[@Bea Berg](obj://user/u_bea) thanks a lot", out

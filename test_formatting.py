@@ -92,6 +92,9 @@ def test_plain_mentions_are_found():
     assert plain_mentions("@Bob thanks") == ["Bob"]
     assert plain_mentions("hey @Bob Hendricks, and @ann!") == ["Bob Hendricks", "ann"]
     assert plain_mentions("@Bob and again @Bob") == ["Bob"], "each name once"
+    assert plain_mentions("hi @The Skool Cat!") == ["The Skool Cat"]
+    assert plain_mentions("@Mary Ann Van Dyke Smith x") == ["Mary Ann Van Dyke"], "at most four words"
+    assert plain_mentions("@Ann Lee and more") == ["Ann Lee"], "a lowercase word ends the name"
 
 
 def test_not_mentions():

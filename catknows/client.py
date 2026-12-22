@@ -2827,26 +2827,33 @@ class SkoolClient:
     def _mention_target(self, community_slug: str, cand: str) -> tuple[str, dict, str]:
         """(matched text, user, "") for one plain @name, or ("", {}, why).
 
-        A two-word name ("@Bob Miller") counts only as a full name. It is never
-        cut down to its first word: the second word starts with a capital and
-        may be a surname, and tagging the wrong Bob is worse than tagging none.
-        The first word is searched too, in case the search doesn't take two
-        words, but only a full-name match is taken from it.
+        A name of several words ("@Bob Miller", "@The Skool Cat") counts only
+        as a full name: the longest leading part that is exactly one member's
+        full name wins ("@Anna Berg Danke" tags Anna Berg when nobody is called
+        "Anna Berg Danke"). It is never cut down to its first word: a
+        capitalised word may be a surname, and tagging the wrong Bob is worse
+        than tagging none. The search runs for the whole name and for the
+        first word (in case it does not take several words); only full-name
+        matches are taken from either.
 
         One word is taken only when the search returned every hit, judged by
         ``totalMembers`` <= the hits on the page. ``totalMembers`` is the hit
         count, not the community size (measured live 2026-12-22 in a community
         of 160: "Kaseem Bradley" -> 1, "Mark" -> 3; §1.8).
         """
-        first = cand.split(" ")[0]
-        if " " in cand:
-            for query in (cand, first):
-                full = [u for u in self._member_hits(community_slug, query)[0]
-                        if _plain(_display_name(u)) == _plain(cand)]
+        words = cand.split(" ")
+        if len(words) > 1:
+            users: dict = {}
+            for query in (cand, words[0]):
+                for u in self._member_hits(community_slug, query)[0]:
+                    users.setdefault(u["id"], u)
+            for n in range(len(words), 1, -1):
+                name = " ".join(words[:n])
+                full = [u for u in users.values() if _plain(_display_name(u)) == _plain(name)]
                 if len(full) == 1:
-                    return cand, full[0], ""
+                    return name, full[0], ""
                 if len(full) > 1:
-                    return "", {}, f"several members are called {cand}"
+                    return "", {}, f"several members are called {name}"
             return "", {}, f"no member named '{cand}'"
         users, complete = self._member_hits(community_slug, cand)
         want = _plain(cand)

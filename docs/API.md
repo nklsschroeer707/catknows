@@ -1026,8 +1026,11 @@ tools apply both in code (`catknows/formatting.py`). In the draft, bare
 and code stay as they are); the confirmed text is linked the same way. Plain
 `@Name`s are listed in the draft (`will_try_to_tag`) and resolved on confirm
 against the community's member search (§1.8,
-`SkoolClient.resolve_mentions`): a two-word name must match one member's full
-name and is never cut down to its first word (a wrong tag is worse than none);
+`SkoolClient.resolve_mentions`): a name of two to four capitalised words
+("@The Skool Cat": first name "The Skool", last name "Cat") must match one
+member's full name, the longest leading part first ("@Ann Lee Danke" tags Ann
+Lee when nobody is called "Ann Lee Danke"), and is never cut down to its
+first word (a wrong tag is worse than none);
 one word must match one member's first name or handle, and only when
 `totalMembers` (the hit count, §1.8) is not larger than the hits returned.
 Anything else stays text and the result lists it under

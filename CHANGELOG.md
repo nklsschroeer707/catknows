@@ -72,7 +72,8 @@ take one call, and answers are shorter. 35 tools without the write switch,
   with status, id, title and (for a post) its address.
 - **Posts, comments and DMs follow Skool's rules by themselves.** Bare web
   addresses become links in the draft. A plain "@Name" becomes a real tag
-  on confirm when exactly one member fits. A reply tags the author of the
+  on confirm when exactly one member fits, names of up to four words
+  ("@The Skool Cat") included. A reply tags the author of the
   comment it answers. A post needs a category, by name or id. No comment
   under a deleted post, no second reply where you already answered, the
   email to all members at most once every 72 hours. The lookups run on
