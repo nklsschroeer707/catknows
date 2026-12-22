@@ -71,7 +71,7 @@ Open Cline's MCP settings file (`cline_mcp_settings.json`, via "Configure MCP Se
 }
 ```
 
-By default the server only has 36 tools, and none of them change anything on Skool: no posting, commenting or messaging. Leave it like this unless the user asks for more.
+By default the server only has 35 tools, and none of them change anything on Skool: no posting, commenting or messaging. Leave it like this unless the user asks for more.
 
 ## 5. Skool login
 
@@ -97,7 +97,7 @@ Only when the user explicitly wants Cline to write (posts, comments, direct mess
 
 If the entry already has an `env` block (for example the cookie from step 5), do not add a second one. Add `"CATKNOWS_ALLOW_WRITE": "1"` to the existing block.
 
-Then the server has 87 tools. The write tools are draft-first: Cline must show the user the draft and call again with `confirm=true` after the user agrees. Test in a private community first, because writes are posted as the user.
+Then the server has 75 tools. The write tools are draft-first: Cline must show the user the draft and call again with `confirm=true` after the user agrees. Test in a private community first, because writes are posted as the user.
 
 ## 7. Test
 

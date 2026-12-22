@@ -12,7 +12,7 @@ an official API and may break when Skool changes their frontend.
 ᓚᘏᗢ
 """
 
-__version__ = "0.2.5"
+__version__ = "0.3.0"
 __all__ = [
     "SkoolClient",
     "Session",
