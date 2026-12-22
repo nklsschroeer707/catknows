@@ -414,6 +414,38 @@ def test_an_empty_url_does_not_spread_the_replacement_through_the_message():
     assert said == "timed out", f"an empty piece must not be replaced: {said!r}"
 
 
+def test_a_register_answer_without_file_id_never_shows_its_signed_address():
+    # Since tool errors reach the model (ToolError), this text must not carry
+    # the answer's write_url with its X-Amz-Credential / X-Amz-Signature.
+    signed = ("https://bucket.s3.amazonaws.com/f?X-Amz-Algorithm=AWS4-HMAC-SHA256"
+              "&X-Amz-Credential=AKIAEXAMPLE%2F20261222&X-Amz-Signature=deadbeef")
+
+    class _H:
+        def post_api2(self, path, body):
+            return {"write_url": signed, "file": {}}
+
+    c = SkoolClient.__new__(SkoolClient)
+    c.http = _H()
+    with tempfile.NamedTemporaryFile(suffix=".png") as f:
+        f.write(b"x")
+        f.flush()
+        try:
+            c.upload_file("a" * 32, f.name)
+        except SkoolHTTPError as e:
+            text = str(e)
+        else:
+            raise AssertionError("no file id must be an error")
+    assert "AKIAEXAMPLE" not in text and "deadbeef" not in text and "amazonaws" not in text, text
+    assert "write_url" in text, "the keys say what came back"
+
+
+def test_redact_covers_every_signed_s3_parameter():
+    text = audit.redact(SIGNED := "https://b.s3.amazonaws.com/k?X-Amz-Credential=AKIA1&x-amz-security-token=T0K&X-Amz-Signature=sig&keep=1")
+    for secret in ("AKIA1", "T0K", "sig&"):
+        assert secret not in text, text
+    assert text.endswith("&keep=1") and SIGNED != text
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

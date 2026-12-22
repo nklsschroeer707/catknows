@@ -2202,7 +2202,12 @@ class SkoolClient:
     # What a page PUT must repeat to keep it: Skool may drop an omitted page
     # field (docs/API.md §7.4), and the uploaded video and its attachments are
     # the expensive ones to lose.
-    _PAGE_KEEP = ("title", "desc", "video_id", "video_link", "transcript", "resources")
+    # The one list of what a page PUT carries over; nothing else is added.
+    # Measured live 2026-12-22 (docs/API.md §7.4): {title, desc} answers 200
+    # and keeps video_link and the attachments; with video_link 200 too.
+    # Attachments (`resources`) are not in this list: a non-empty list without
+    # update_resources answers 400, and leaving the field out keeps them.
+    _PAGE_KEEP = ("title", "desc", "video_id", "video_link", "transcript")
 
     def _keep_page_fields(self, unit_id: str, fields: dict) -> dict:
         """The PUT body for a folder or page: `fields` plus what it already has.
@@ -2235,6 +2240,12 @@ class SkoolClient:
         md = found.get("metadata") or {}
         out = {k: md[k] for k in self._PAGE_KEEP if md.get(k) not in (None, "")}
         out.update(fields)
+        # Attachments are never carried over: Skool keeps them when the field
+        # is left out. Only a caller who sets them sends them, as a list and
+        # with update_resources, as Skool's own updateCourse does.
+        if "resources" in fields:
+            out["resources"] = _resource_list(fields["resources"])
+            out["update_resources"] = True
         return out
 
     def set_course_state(self, course_id: str, published: bool) -> dict:
@@ -2547,6 +2558,26 @@ class SkoolClient:
         """Your own user object (docs/API.md §4). Only bare ``/self`` works."""
         return self.http.get_api2("/self")
 
+    def my_id(self) -> str:
+        """The logged-in account's user id, without a request when the session has it.
+
+        Skool's ``auth_token`` is a JWT whose payload carries ``user_id`` (the
+        autopilot reads it the same way in production). Its signature is not
+        checked: it is the account's own cookie, and this only answers "is
+        that comment mine?". Without a readable token: ``/self``.
+        """
+        import base64
+
+        token = getattr(getattr(self.http, "session", None), "auth_token", "") or ""
+        try:
+            part = token.split(".")[1]
+            uid = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))).get("user_id")
+        except (IndexError, ValueError, AttributeError, TypeError):
+            uid = ""
+        if isinstance(uid, str) and re.fullmatch(r"[0-9a-f]{32}", uid):
+            return uid
+        return (self.self_user() or {}).get("id", "")
+
     def self_groups(self, *, all_pages: bool = True) -> list[dict]:
         """Every community you're in, with your role (docs/API.md §4).
 
@@ -2609,7 +2640,9 @@ class SkoolClient:
         file_obj = reg.get("file") or {}
         write_url = reg.get("write_url") or ""
         if not file_obj.get("id"):
-            raise SkoolHTTPError(f"Skool returned no file id for {name}: {str(reg)[:200]}")
+            # Not the answer itself: it carries the signed upload address.
+            keys = ", ".join(sorted(map(str, reg))[:10]) if isinstance(reg, dict) else type(reg).__name__
+            raise SkoolHTTPError(f"Skool returned no file id for {name} (answer had: {keys})")
         # Empty write_url = external file (a GIF registered by URL) — nothing to
         # upload. A local file always gets one; no URL here means the register
         # call didn't take, and posting the id would attach an empty file.
@@ -2811,26 +2844,33 @@ class SkoolClient:
     def _mention_target(self, community_slug: str, cand: str) -> tuple[str, dict, str]:
         """(matched text, user, "") for one plain @name, or ("", {}, why).
 
-        A two-word name ("@Bob Miller") counts only as a full name. It is never
-        cut down to its first word: the second word starts with a capital and
-        may be a surname, and tagging the wrong Bob is worse than tagging none.
-        The first word is searched too, in case the search doesn't take two
-        words, but only a full-name match is taken from it.
+        A name of several words ("@Bob Miller", "@The Skool Cat") counts only
+        as a full name: the longest leading part that is exactly one member's
+        full name wins ("@Anna Berg Danke" tags Anna Berg when nobody is called
+        "Anna Berg Danke"). It is never cut down to its first word: a
+        capitalised word may be a surname, and tagging the wrong Bob is worse
+        than tagging none. The search runs for the whole name and for the
+        first word (in case it does not take several words); only full-name
+        matches are taken from either.
 
         One word is taken only when the search returned every hit, judged by
         ``totalMembers`` <= the hits on the page. ``totalMembers`` is the hit
         count, not the community size (measured live 2026-12-22 in a community
         of 160: "Kaseem Bradley" -> 1, "Mark" -> 3; §1.8).
         """
-        first = cand.split(" ")[0]
-        if " " in cand:
-            for query in (cand, first):
-                full = [u for u in self._member_hits(community_slug, query)[0]
-                        if _plain(_display_name(u)) == _plain(cand)]
+        words = cand.split(" ")
+        if len(words) > 1:
+            users: dict = {}
+            for query in (cand, words[0]):
+                for u in self._member_hits(community_slug, query)[0]:
+                    users.setdefault(u["id"], u)
+            for n in range(len(words), 1, -1):
+                name = " ".join(words[:n])
+                full = [u for u in users.values() if _plain(_display_name(u)) == _plain(name)]
                 if len(full) == 1:
-                    return cand, full[0], ""
+                    return name, full[0], ""
                 if len(full) > 1:
-                    return "", {}, f"several members are called {cand}"
+                    return "", {}, f"several members are called {name}"
             return "", {}, f"no member named '{cand}'"
         users, complete = self._member_hits(community_slug, cand)
         want = _plain(cand)
@@ -2896,7 +2936,7 @@ class SkoolClient:
         top = parent_comment_id if top == post_id else top
         tree = self.comments(post_id, self.group_id_for(community_slug))
         thread = _thread(tree, top)
-        me = (self.self_user() or {}).get("id", "")
+        me = self.my_id()
         node = next((p for p in thread if p.get("id") == parent_comment_id), {})
         author = node.get("user_id") or (node.get("user") or {}).get("id") \
             or target.get("user_id", "")
@@ -2912,6 +2952,13 @@ class SkoolClient:
             if name:
                 out["content"] = f"[@{name}](obj://user/{author}) {out['content']}"
                 out["tagged"] = [name] + out["tagged"]
+        # Only the text that goes out: the author's tag in front makes a
+        # different reply from an earlier untagged "Thanks!".
+        same = _same_text_by(thread, me, top, (out["content"],))
+        if same:
+            return {**out, "stop": "already_posted", "your_reply": same,
+                    "why": ("You already posted this same text in this thread. "
+                            "Nothing was sent.")}
         return out
 
     def post_checks(self, community_slug: str, content: str, *, labels: str = "",
@@ -3481,6 +3528,16 @@ def _display_name(user: dict) -> str:
     return " ".join(x for x in (first, last) if x) or user.get("name", "")
 
 
+def _resource_list(value) -> list:
+    """A page's attachments as the PUT wants them: a list (a GET gives a JSON string)."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value.strip() or "[]")
+        except ValueError:
+            return []
+    return value if isinstance(value, list) else []
+
+
 def _thread(tree: dict, top_id: str) -> list[dict]:
     """The top-level comment ``top_id`` and every reply under it, as post objects."""
     roots = list(((tree.get("pinned_post_tree") or {}).get("children")) or []) \
@@ -3519,6 +3576,30 @@ def _notify_all(group: dict):
             if src.get(key):
                 return src[key]
     return None
+
+
+_TAG = re.compile(r"\[@([^\]\n]*)\]\(obj://user/[^)\s]*\)")
+
+
+def _comparable(text: str) -> str:
+    """A comment text for "is it the same?": tags as their names, case and spacing ignored."""
+    return " ".join(_TAG.sub(r"@\1", text or "").casefold().split())
+
+
+def _same_text_by(thread: list[dict], me: str, parent_id: str, texts) -> dict:
+    """The sender's reply in the thread of ``parent_id`` with one of ``texts``, or {}.
+
+    ``thread`` is the top-level comment and every reply under it (`_thread`);
+    the comment itself is not a reply to it. Texts are compared normalised.
+    """
+    want = {_comparable(t) for t in texts if t}
+    if not me or not want:
+        return {}
+    for p in thread:
+        if p.get("user_id") == me and p.get("id") != parent_id \
+                and _comparable((p.get("metadata") or {}).get("content", "")) in want:
+            return {"comment_id": p.get("id", ""), "created_at": p.get("created_at", "")}
+    return {}
 
 
 def _own_reply_after(thread: list[dict], me: str, author: str) -> dict:

@@ -151,6 +151,17 @@ over `SkoolClient`; don't duplicate client logic in it.
   author's tag, @names). A check that stops returns its status and writes
   nothing. docs/API.md §5.1, §5.8; `test_formatting.py`,
   `test_write_rules.py`, `test_draft_rules.py`.
+- **A failed call says why.** Every served tool is wrapped in `_tool_errors`:
+  an exception becomes a `ToolError` (MCP SDK 2.x shows any other exception
+  only as "Error executing tool X"). Skool's errors keep status and reason
+  ("Skool refused (HTTP 400): ..."), catknows' own refusals (`ValueError`,
+  `PermissionError`, `FileNotFoundError`) their text, anything else only its
+  type (the traceback goes to the server log, stderr). All of it passes
+  `http._answer_excerpt` (emails and secret query values masked). A
+  deliberate `ToolError` passes unchanged. So: refuse with a `ValueError`
+  whose text a user can act on, and never put a secret in it; never put a
+  Skool answer into an error text (name its keys instead).
+  `test_tool_errors.py`.
 - Every new tool must be listed in `_READ_ONLY` or `_DESTRUCTIVE` — a tool in
   neither fails the self-check, on purpose.
 - **Hosted only: 25 free requests a month** (`catknows/quota.py`,
@@ -186,7 +197,8 @@ over `SkoolClient`; don't duplicate client logic in it.
   untrue), and **the log never steers** — no queue, no retry hanging off it.
   It also must never break a write: `record()` swallows its own errors on purpose.
   A credential that rides in a **query** (`clone_code`, `client_id`, the one-shot
-  `token` of the dashboard numbers) belongs in `audit._SECRET_QUERY_KEYS`: the
+  `token` of the dashboard numbers) belongs in `audit._SECRET_QUERY_KEYS`
+  (every `X-Amz-*` parameter of a signed S3 address is covered already): the
   wire keeps the real value, the log line and every error text of the HTTP layer
   (writes and reads) show `[redacted]` or name the URL without its query, and on
   such a path the error carries no exception chain (docs/API.md §7.8, §7.6, §1.9).

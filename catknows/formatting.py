@@ -38,11 +38,14 @@ _PROTECTED = re.compile(
 _URL = re.compile(r"(?<![\w/@.\[])(?<!\]\()(?:https?://|www\.)[^\s<>\[\]`\"]+", re.I)
 _TRAILING = ".,;:!?'*"
 
-# "@Name" or "@First Last" (a second word only when it starts with a capital).
+# "@Name" up to "@Four Word Name" (each further word only when it starts with
+# a capital: "@The Skool Cat" is first name "The Skool", last name "Cat").
 # Not after a word character, a slash, a dot, a backtick or "[" (mail
 # addresses, URL paths, code, tags). Letters only to start: "@123" is no name.
-# The second word counts only when it starts with a capital (checked in code).
-_MENTION = re.compile(r"(?<![\w/.`\[@])@([^\W\d_][\w-]*)(?: ([^\W\d_][\w-]*))?")
+# The capitals are checked in code.
+MENTION_WORDS_MAX = 4
+_MENTION = re.compile(r"(?<![\w/.`\[@])@([^\W\d_][\w-]*)((?: [^\W\d_][\w-]*){0,%d})"
+                      % (MENTION_WORDS_MAX - 1))
 
 
 def _outside_protected(text: str, fn) -> str:
@@ -114,20 +117,24 @@ def plain_mentions(text: str) -> list[str]:
     """The plain "@Name" / "@First Last" candidates in ``text``, each once, in order.
 
     Tags (``[@Name](obj://…)``), addresses, link targets and code don't count.
-    A two-word candidate ("@Bob Miller") is matched as a full name only: the
-    second word starts with a capital, so it may be a surname, and tagging
-    another Bob would be worse than tagging nobody.
+    A candidate of several words ("@Bob Miller", "@The Skool Cat", at most
+    four, each further word capitalised) is matched as a full name only: a
+    capitalised word may be a surname, and tagging another Bob would be worse
+    than tagging nobody.
     """
     found: list[str] = []
 
     def collect(part: str) -> str:
         for piece in _URL.split(part):  # an @ inside a bare URL is no mention
             for m in _MENTION.finditer(piece):
-                first, second = _clean(m.group(1)), _clean(m.group(2) or "")
-                if second and not second[0].isupper():
-                    second = ""
-                cand = f"{first} {second}" if second else first
-                if first and cand not in found:
+                words = [_clean(m.group(1))]
+                for word in (m.group(2) or "").split():
+                    word = _clean(word)
+                    if not word or not word[0].isupper():
+                        break
+                    words.append(word)
+                cand = " ".join(words)
+                if words[0] and cand not in found:
                     found.append(cand)
         return part
 

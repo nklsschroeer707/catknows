@@ -1026,8 +1026,11 @@ tools apply both in code (`catknows/formatting.py`). In the draft, bare
 and code stay as they are); the confirmed text is linked the same way. Plain
 `@Name`s are listed in the draft (`will_try_to_tag`) and resolved on confirm
 against the community's member search (§1.8,
-`SkoolClient.resolve_mentions`): a two-word name must match one member's full
-name and is never cut down to its first word (a wrong tag is worse than none);
+`SkoolClient.resolve_mentions`): a name of two to four capitalised words
+("@The Skool Cat": first name "The Skool", last name "Cat") must match one
+member's full name, the longest leading part first ("@Ann Lee Danke" tags Ann
+Lee when nobody is called "Ann Lee Danke"), and is never cut down to its
+first word (a wrong tag is worse than none);
 one word must match one member's first name or handle, and only when
 `totalMembers` (the hit count, §1.8) is not larger than the hits returned.
 Anything else stays text and the result lists it under
@@ -1286,6 +1289,16 @@ object. (`?follow=true` subscribes you to the thread.)
   `already_answered` and shows that reply (`your_reply`). A reply of the
   sender's that tags only somebody else doesn't count. There is no override:
   edit the earlier reply instead.
+- **Already posted:** a reply whose text (tags read as their names, case and
+  spacing ignored) is the same as one of the sender's replies in that thread
+  stops with `already_posted` and `your_reply`, also when the thread reopened
+  (a live double reply, 2026-12-22). Uses the thread read above, no extra
+  request. A top-level comment has no thread read and no such check.
+- **Who is the sender:** the session token's `user_id` (a JWT claim, as the
+  autopilot reads it), `/self` only when the token can't be read. A reply's
+  confirm reads the post, the comment replied to (cached from the draft), the
+  group (needed for the write anyway) and the comment tree; the separate
+  `/self` read is gone.
 - **Tag the author:** a reply to a top-level comment starts with a tag of that
   comment's author, unless it is the sender or the text tags them already
   (Skool's own reply button does the same; a plain reply notifies nobody). A
@@ -2517,6 +2530,16 @@ Two verified traps:
 2. **Type asymmetry.** `lock_free_trial`/`is_afl_comp_eligible` are ints in
    the POST metadata but must be **booleans** in the PUT body — an int
    answers `400 invalid request body`.
+3. **Attachments (`resources`) only on purpose.** A GET returns a page's
+   attachments as a JSON *string*; the PUT wants a **list**, and a non-empty
+   list only together with `"update_resources": true` (as Skool's own
+   `updateCourse` sends it). Measured live 2026-12-22: `"resources": "[]"`
+   answers `400 invalid request body`; a non-empty list without the flag
+   `400 cannot set resources without update_resources`; `"resources": []`
+   200. A page PUT with only `{title, desc}` answers 200 and keeps
+   `video_link` and the attachments; with `video_link` 200 too. So catknows
+   never carries attachments over; only a caller who sets `resources` sends
+   them, as a list with `update_resources: true`.
 
 For pages, catknows does not trust Skool to keep an omitted field: on confirm
 `update_course_item` reads the page's course tree fresh and repeats `title`,

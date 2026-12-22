@@ -292,6 +292,8 @@ def _probe_write(text: str, reads_skool: bool = False, outcome: str = "", confir
         raise RuntimeError("Skool answered 500")
     if outcome == "refuse":
         return {"status": "REFUSED — no; nothing was changed."}
+    if outcome == "posted":
+        return {"status": "already_posted", "your_reply": "same text"}
     if outcome == "stop":
         return {"status": "already_answered", "your_reply": "earlier"}
     if outcome == "unchanged":
@@ -462,7 +464,7 @@ async def _fair():
         assert _status(r) == "written" and used() == 2, "a confirmed write counts"
 
         # Confirms that wrote nothing give the request back; the draft stays for a retry.
-        for outcome in ("refuse", "stop", "unchanged", "raise"):
+        for outcome in ("refuse", "stop", "posted", "unchanged", "raise"):
             await call("_probe_write", {"text": "c", "outcome": outcome})
             r = await call("_probe_write", {"text": "c", "outcome": outcome, "confirm": True})
             assert used() == 2, (outcome, used(), r)

@@ -127,6 +127,34 @@ def test_a_capitalised_second_word_is_never_cut_to_the_first():
     assert out["content"] == "Thanks @Bob Miller, great" and out["tagged"] == [], out
 
 
+CAT = "u_cat"
+MULTI = MEMBERS + [
+    {"id": CAT, "firstName": "The Skool", "lastName": "Cat", "name": "the-skool-cat"},
+    {"id": "u_mary", "firstName": "Mary Ann", "lastName": "Van Dyke", "name": "mary-vd"},
+    {"id": "u_skool", "firstName": "The", "lastName": "Skool", "name": "the-skool"},
+]
+
+
+def test_names_of_three_and_four_words_are_tagged():
+    # Live 2026-12-22: "@The Skool Cat" was cut to "@The Skool" and stayed text.
+    out = _client(members=MULTI).resolve_mentions("s", "hi @The Skool Cat, welcome")
+    assert out["content"] == "hi [@The Skool Cat](obj://user/u_cat), welcome", out
+    out = _client(members=MULTI).resolve_mentions("s", "@Mary Ann Van Dyke thanks")
+    assert out["content"] == "[@Mary Ann Van Dyke](obj://user/u_mary) thanks", out
+
+
+def test_the_longest_full_name_wins_and_a_shorter_one_is_taken_when_exact():
+    # "The Skool" is a member too: the longer full name still wins.
+    out = _client(members=MULTI).resolve_mentions("s", "@The Skool Cat")
+    assert out["tagged"] == ["The Skool Cat"], out
+    # No "Ann Lee Danke": Ann Lee is an exact full name, "Danke" stays text.
+    out = _client().resolve_mentions("s", "@Ann Lee Danke dir")
+    assert out["content"] == "[@Ann Lee](obj://user/u_ann) Danke dir", out
+    # Never down to one word: "@Bea Thanks Again" tags nobody.
+    out = _client().resolve_mentions("s", "@Bea Thanks Again")
+    assert out["tagged"] == [] and out["content"] == "@Bea Thanks Again", out
+
+
 def test_a_lowercase_second_word_is_just_the_sentence():
     out = _client().resolve_mentions("s", "@Bea thanks a lot")
     assert out["content"] == "[@Bea Berg](obj://user/u_bea) thanks a lot", out
@@ -223,6 +251,42 @@ def test_already_answered_stops_with_the_earlier_reply():
     assert out["stop"] == "already_answered", out
     assert out["your_reply"]["comment_id"] == MINE, out
     assert out["your_reply"]["content"] == "answer one", out
+
+
+def test_the_same_text_twice_is_refused_even_when_the_thread_reopened():
+    # Live 2026-12-22 the same reply went out twice. Their newer comment
+    # reopens the thread, but the identical text of ours stops it.
+    tree = _tree(_node(TOP, ANN, "Ann", "Lee", "2026-12-20T10:00:00Z", "question?", [
+        _node(MINE, ME, "Me", "Self", "2026-12-20T11:00:00Z",
+              "[@Ann Lee](obj://user/u_ann)  Answer   one"),
+        _node("ann2", ANN, "Ann", "Lee", "2026-12-20T12:00:00Z", "follow-up?"),
+    ]))
+    c = _client(by_id=EXISTS, tree=tree)
+    out = c.comment_checks("s", POST, "answer ONE", TOP)
+    assert out["stop"] == "already_posted" and out["your_reply"]["comment_id"] == MINE, out
+    out = _client(by_id=EXISTS, tree=tree).comment_checks("s", POST, "answer two", TOP)
+    assert out["stop"] == "", out
+    # An earlier untagged "Thanks!" is not the new "@Ann Lee Thanks!".
+    tree = _tree(_node(TOP, ANN, "Ann", "Lee", "2026-12-20T10:00:00Z", "question?", [
+        _node(MINE, ME, "Me", "Self", "2026-12-20T11:00:00Z", "Thanks!"),
+        _node("ann2", ANN, "Ann", "Lee", "2026-12-20T12:00:00Z", "follow-up?"),
+    ]))
+    out = _client(by_id=EXISTS, tree=tree).comment_checks("s", POST, "Thanks!", TOP)
+    assert out["stop"] == "" and out["content"].startswith("[@Ann Lee]"), out
+
+
+def test_my_id_comes_from_the_session_token_without_a_request():
+    import base64
+    import json
+    from types import SimpleNamespace
+
+    me = "a" * 32
+    body = base64.urlsafe_b64encode(json.dumps({"user_id": me}).encode()).decode().rstrip("=")
+    c = _client()
+    c.http.session = SimpleNamespace(auth_token=f"h.{body}.s")
+    assert c.my_id() == me and ("GET", "/self") not in c.http.log
+    c.http.session = SimpleNamespace(auth_token="not-a-jwt")
+    assert c.my_id() == ME and ("GET", "/self") in c.http.log, "falls back to /self"
 
 
 def test_a_newer_comment_of_theirs_reopens_the_thread():

@@ -72,15 +72,21 @@ take one call, and answers are shorter. 35 tools without the write switch,
   with status, id, title and (for a post) its address.
 - **Posts, comments and DMs follow Skool's rules by themselves.** Bare web
   addresses become links in the draft. A plain "@Name" becomes a real tag
-  on confirm when exactly one member fits. A reply tags the author of the
+  on confirm when exactly one member fits, names of up to four words
+  ("@The Skool Cat") included. A reply tags the author of the
   comment it answers. A post needs a category, by name or id. No comment
-  under a deleted post, no second reply where you already answered, the
+  under a deleted post, no second reply where you already answered or with
+  the same text you already posted there, the
   email to all members at most once every 72 hours. The lookups run on
   confirm; a draft costs no extra call.
 - **Editing a lesson keeps its video,** its typed transcript and its
   attachments. The page's course must have been read in the same session
   (or the page made there); otherwise nothing is sent and the answer says
   so.
+- **Errors say why.** A failed call now tells your AI the reason, e.g.
+  "Skool refused (HTTP 400): invalid request body" or catknows' own
+  "Nothing was changed: ...", instead of only "Error executing tool".
+  Unexpected errors name their kind only; nothing secret is shown.
 - **Shorter writing hint** on drafts that carry text.
 
 ### Hosted (catknows.app)
