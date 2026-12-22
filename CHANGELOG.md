@@ -92,9 +92,13 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   only goes out if the same draft was shown first (same tool, same
   arguments, within 30 minutes); otherwise you get the draft back and
   nothing is written. A confirmed write cannot be repeated by accident: the
-  next one needs a new draft. The tool descriptions no longer repeat the
-  rule, so every request carries about 5,000 characters less. Scripts that
-  import catknows in Python are not affected.
+  next one needs a new draft. Scripts that import catknows in Python are
+  not affected.
+- **A quarter less to load.** Your AI reads the whole tool list on every
+  request. It shrank from 65,379 to 49,296 characters: the descriptions no
+  longer repeat the draft rule, the raw switch is gone, fifteen rare tools
+  became four, and the longest descriptions lost what their answers say
+  anyway. The note on prose drafts is shorter too.
 - **No raw Skool payloads over MCP.** The `raw` switch is gone from the
   12 tools that had it (it stays for Python scripts). The compact answers
   carry what a task needs; `get_community_about` now also returns the

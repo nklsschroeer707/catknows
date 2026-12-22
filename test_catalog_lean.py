@@ -34,8 +34,13 @@ import catknows.mcp_server as m  # noqa: E402
 # set_join_questions (86 in all) to 67,000: 65,226 measured here, hosted-mcp
 # about 66,400 after the merge. With remove_members (87 in all) and a shorter
 # set_join_questions text on 2026-12-22: 65,591 here, about 66,700 on
-# hosted-mcp. Shorten a description before the next raise.
-BUDGET_CHARS = 67_000
+# hosted-mcp. On 2026-12-22 (0.3.0) the catalog was cut on purpose: the
+# server enforces draft-first (no description repeats it), raw is not offered
+# over MCP, 15 rare tools became 4 (76 in all) and the longest descriptions
+# lost what their answers say anyway: 65,379 -> 49,296 here, hosted-mcp about
+# 850 more. The budget follows it down to 51,000. Shorten a description
+# before the next raise.
+BUDGET_CHARS = 51_000
 
 
 def _titles(node, path=""):

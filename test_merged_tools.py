@@ -148,6 +148,14 @@ def test_old_names_are_actions_the_new_ones_tools():
         assert len(first) < 110, f"{name}: the first line names what it does, short"
 
 
+def test_no_description_names_a_tool_that_is_gone():
+    import re
+
+    for tool in m.mcp._tool_manager.list_tools():
+        named = set(re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", tool.description)) & set(OLD)
+        assert not named, f"{tool.name} still names {sorted(named)}"
+
+
 def test_the_gate_covers_a_merged_tool():
     from mcp import Client
 
