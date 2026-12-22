@@ -2520,6 +2520,13 @@ Two verified traps:
 2. **Type asymmetry.** `lock_free_trial`/`is_afl_comp_eligible` are ints in
    the POST metadata but must be **booleans** in the PUT body — an int
    answers `400 invalid request body`.
+3. **`resources` is a list in the PUT.** A GET returns a page's attachments as
+   a JSON *string*; the PUT wants a **list**. `"resources": "[]"` answers
+   `400 invalid request body`, `"resources": []` answers 200 and Skool stores
+   it back as a string. A page PUT with only `{title, desc}` answers 200 and
+   keeps `video_link` and `resources`; with `video_link` 200 too (all
+   measured live 2026-12-22). catknows sends `resources` as a list, and only
+   when the page has attachments or the caller gives some.
 
 For pages, catknows does not trust Skool to keep an omitted field: on confirm
 `update_course_item` reads the page's course tree fresh and repeats `title`,

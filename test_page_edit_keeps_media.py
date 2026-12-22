@@ -10,6 +10,7 @@ is sent. The draft stays off Skool.
 Run: python test_page_edit_keeps_media.py    (no network, no pytest)
 """
 
+import json
 import os
 
 os.environ["CATKNOWS_ALLOW_WRITE"] = "1"  # the write tools only exist with this
@@ -68,7 +69,7 @@ def test_text_edit_keeps_the_video():
     c.update_course_item("p1", {"desc": "New text"})
     sent = c.http.puts[0]
     assert sent["video_id"] == PAGE_MD["video_id"], sent
-    assert sent["transcript"] == "typed words" and sent["resources"] == PAGE_MD["resources"], sent
+    assert sent["transcript"] == "typed words" and sent["resources"] == json.loads(PAGE_MD["resources"]), sent
     assert sent["title"] == "Pre launch", "a body-only edit keeps the title"
     assert sent["desc"].startswith("[v2]") and "New text" in sent["desc"], sent
     assert "video_len_ms" not in sent, "server-filled fields are not sent back"
@@ -89,24 +90,30 @@ def test_explicit_fields_win_and_links_are_kept():
     assert sent["video_link"] == "https://youtu.be/x" and "transcript" not in sent, sent
 
 
-def test_an_empty_attachment_list_is_never_sent():
-    # Live 2026-12-22: a page PUT with resources "[]" (what create_course_item
-    # sets) answered 400 "invalid request body", so every edit of such a page failed.
+def test_attachments_go_out_as_a_list_never_as_a_string():
+    # Measured live 2026-12-22: the PUT refuses resources as the string "[]"
+    # (400 invalid request body) and takes a list; a GET gives a string.
+    c = _client()
+    c.update_course_item("p1", {"desc": "New"})
+    assert c.http.puts[0]["resources"] == [{"title": "Sheet", "link": "https://example.com"}], \
+        c.http.puts[0]
+    # A page whose list is empty ("[]", what create_course_item sets): left out,
+    # Skool keeps it.
     c = _client()
     tree = _tree()
     tree["children"][1]["course"]["metadata"]["resources"] = "[]"
     c.http.get_api2 = lambda path: (c.http.calls.append(("GET", path)), tree)[1]
     c.update_course_item("p2", {"desc": "New"})
     assert "resources" not in c.http.puts[0], c.http.puts[0]
+    # From the caller: a string becomes a list, an empty one keeps the page's own.
+    c = _client()
+    c.update_course_item("p1", {"desc": "New", "resources": '[{"title":"B","link":"https://b.example"}]'})
+    assert c.http.puts[0]["resources"] == [{"title": "B", "link": "https://b.example"}]
     c = _client()
     c.update_course_item("p1", {"desc": "New", "resources": " [] "})
-    assert c.http.puts[0]["resources"] == PAGE_MD["resources"], "the page's own list is kept"
-    c = _client()
-    tree = _tree()
-    tree["children"][1]["course"]["metadata"]["resources"] = "[]"
-    c.http.get_api2 = lambda path: (c.http.calls.append(("GET", path)), tree)[1]
-    c.update_course_item("p2", {"desc": "New", "resources": ""})
-    assert "resources" not in c.http.puts[0], c.http.puts[0]
+    assert c.http.puts[0]["resources"] == [{"title": "Sheet", "link": "https://example.com"}]
+    for put in c.http.puts:
+        assert not isinstance(put.get("resources"), str), put
     assert set(c.http.puts[0]) <= set(SkoolClient._PAGE_KEEP), "only the one list is carried"
 
 
