@@ -125,7 +125,13 @@ def test_nonsense_is_refused_before_anything_is_read():
                  lambda: m.edit_about_media(SLUG, "replace"),
                  lambda: m.edit_category(SLUG, "sort", "lb1"),
                  lambda: m.edit_category(SLUG, "create", display_name="X"),
-                 lambda: m.edit_category(SLUG, "move", "lb1")):
+                 lambda: m.edit_category(SLUG, "move", "lb1"),
+                 lambda: m.edit_sidebar_link(SLUG, "delete", 1, url="https://x.example"),
+                 lambda: m.edit_sidebar_link(SLUG, "add", 2, "https://x.example", "X"),
+                 lambda: m.edit_about_media(SLUG, "remove", image="a.png", attachment_id="att1"),
+                 lambda: m.edit_about_media(SLUG, "add", image="a.png", move=1),
+                 lambda: m.edit_category(SLUG, "rename", "lb1", "New", migrate_to="lb2"),
+                 lambda: m.edit_category(SLUG, "delete", "lb1", position=2)):
         c = _Client()
         try:
             _with(c, call)

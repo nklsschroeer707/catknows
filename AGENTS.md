@@ -99,7 +99,10 @@ over `SkoolClient`; don't duplicate client logic in it.
   draft for the same arguments (`confirm`, `draft_id` aside; per user on
   hosted via `_subject()`) within `CATKNOWS_DRAFT_WINDOW_S` (1800 s), else it
   returns that draft and writes nothing; a confirm that wrote uses its draft
-  up. Every tool with a `confirm` argument is gated automatically. The module
+  up. The draft is taken under a lock before the write (`_DRAFTS_LOCK`,
+  `_IN_FLIGHT`): a second identical confirm while the first runs gets "IN
+  PROGRESS" and sends nothing; a confirm that raised, was refused or came
+  back as a draft keeps its draft. Every tool with a `confirm` argument is gated automatically. The module
   functions stay ungated for Python callers (bridges, scripts), so don't call
   the registered `tool.fn` from Python. Because of the gate, descriptions do
   not repeat "draft first, confirm after approval"; `confirm`'s schema says

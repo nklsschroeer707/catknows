@@ -142,9 +142,19 @@ def _draft_key(name: str, arguments: dict) -> str:
                       ensure_ascii=False)
 
 
+_DRAFTS_LOCK = __import__("threading").Lock()  # sync tools run in worker threads
+_IN_FLIGHT: set[str] = set()  # confirms running right now
+
+
 def _is_draft(out) -> bool:
     status = str(out.get("status", "")) if isinstance(out, dict) else ""
     return status.startswith(("DRAFT", "NOT DELETED"))
+
+
+def _wrote_nothing(out) -> bool:
+    """A confirm that came back as a draft, a refusal or "unchanged": its draft stays."""
+    status = str(out.get("status", "")) if isinstance(out, dict) else ""
+    return _is_draft(out) or status.startswith(("REFUSED", "unchanged"))
 
 
 def _draft_gate(name: str, fn):
@@ -160,20 +170,40 @@ def _draft_gate(name: str, fn):
         arguments = dict(bound.arguments)
         key = _draft_key(name, arguments)
         now = time.monotonic()
-        for k, t in list(_DRAFTS.items()):
-            if now - t > _DRAFT_WINDOW_S:
-                del _DRAFTS[k]
-        if arguments.get("confirm") and key in _DRAFTS:
-            out = fn(**arguments)
-            if not _is_draft(out):
-                _DRAFTS.pop(key, None)  # used up: the same confirm cannot write twice
-            return out
-        early = bool(arguments.get("confirm"))
+        confirm = bool(arguments.get("confirm"))
+        # The draft is taken under the lock BEFORE the write, so two confirms
+        # arriving together (a client retrying while the first one waits out
+        # the write gap) cannot both write.
+        with _DRAFTS_LOCK:
+            for k, t in list(_DRAFTS.items()):
+                if now - t > _DRAFT_WINDOW_S:
+                    del _DRAFTS[k]
+            running = confirm and key in _IN_FLIGHT
+            shown_at = _DRAFTS.pop(key, None) if confirm and not running else None
+            if shown_at is not None:
+                _IN_FLIGHT.add(key)
+        if running:
+            return {"status": "IN PROGRESS — the same confirm is running right now; "
+                              "nothing more was sent. Wait for its answer.",
+                    "next_step": "Do not call again: report the first call's result."}
+        if shown_at is not None:
+            put_back = True
+            try:
+                out = fn(**arguments)
+                put_back = _wrote_nothing(out)  # used up once it wrote
+                return out
+            finally:
+                with _DRAFTS_LOCK:
+                    _IN_FLIGHT.discard(key)
+                    if put_back:
+                        _DRAFTS.setdefault(key, shown_at)
+        early = confirm
         out = fn(**{**arguments, "confirm": False})
-        _DRAFTS.pop(key, None)
-        _DRAFTS[key] = now
-        while len(_DRAFTS) > _DRAFTS_MAX:
-            _DRAFTS.pop(next(iter(_DRAFTS)))
+        with _DRAFTS_LOCK:
+            _DRAFTS.pop(key, None)
+            _DRAFTS[key] = now
+            while len(_DRAFTS) > _DRAFTS_MAX:
+                _DRAFTS.pop(next(iter(_DRAFTS)))
         if early and isinstance(out, dict):
             out["next_step"] = (
                 "Nothing was written: confirm=true works only after its draft was "
@@ -2716,7 +2746,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         """PERMANENTLY delete a calendar event. This cannot be undone.
 
         from_occurrence_id empty = the whole event, every occurrence; set = that
-        occurrence and all following ones of the series.
+        occurrence and all following ones of the series. The draft shows the
+        id, not the title: make sure the user knows which event it is.
         """
         from .client import SkoolClient
         SkoolClient.calendar_event_path(event_id, from_occurrence_id)  # refuse a bad id up front
@@ -3023,7 +3054,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         option max 100 (emoji counts 2), one line each. enabled omitted keeps it;
         removing every question while on needs enabled=false too. Confirm with
         the draft's draft_id; if Skool's list changed meanwhile, a new draft comes
-        back. Calls go 15 s apart: don't call again meanwhile.
+        back. Calls go 15 s apart (applicants may see in-between states):
+        don't call again meanwhile.
         """
         from .http import SkoolSecurityChallenge, _write_gap_s, turned_away
 
@@ -3541,7 +3573,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         """Change the logged-in user's OWN public profile: bio, location, links. Never anyone else's.
 
         Only what you pass changes (emptying a field is not built). bio at most
-        150 characters; links are full https:// addresses. The result carries the
+        150 characters; links are full https:// addresses. Name, e-mail,
+        password, picture and payment are out of reach. The result carries the
         old values as `previous`.
         """
         given = {"bio": bio, "location": location, "link_website": website,
@@ -3679,10 +3712,15 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     # Each dispatches to the actions above, which keep their checks, drafts and
     # not_verified texts unchanged.
 
-    def _pick(action: str, allowed: tuple[str, ...]) -> str:
+    def _pick(action: str, takes: dict[str, tuple[str, ...]], **given) -> str:
+        """The action, checked; an argument the action does not use is refused."""
         action = (action or "").strip().lower()
-        if action not in allowed:
-            raise ValueError(f"action must be one of: {', '.join(allowed)}.")
+        if action not in takes:
+            raise ValueError(f"action must be one of: {', '.join(takes)}.")
+        extra = [k for k, v in given.items() if v and k not in takes[action]]
+        if extra:
+            raise ValueError(f"{', '.join(extra)} does not go with action={action}; "
+                             "nothing was sent.")
         return action
 
     @mcp.tool()
@@ -3696,7 +3734,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         mentions, narrow them); that cannot be undone, tell the user plainly.
         unread=true marks the one id unread.
         """
-        kind = _pick(kind, ("chat", "notification"))
+        kind = _pick(kind, {"chat": (), "notification": ()})
         scoped = community_slug or category
         if unread and not id:
             raise ValueError("unread=true needs one id: only a single chat or "
@@ -3724,7 +3762,10 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         after a delete. url (https://...) and label (the text members see):
         update sends both, so pass the old value of the one that stays.
         """
-        action = _pick(action, ("add", "update", "delete"))
+        action = _pick(action, {"add": ("url", "label"),
+                                "update": ("position", "url", "label"),
+                                "delete": ("position",)},
+                       position=position, url=url, label=label)
         if action == "add":
             return create_sidebar_link(community_slug, url, label, confirm=confirm)
         if action == "update":
@@ -3742,7 +3783,10 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         (note its address first if it may come back). attachment_id: from
         `media` of get_community_about.
         """
-        action = _pick(action, ("add", "move", "remove"))
+        action = _pick(action, {"add": ("image",),
+                                "move": ("attachment_id", "move"),
+                                "remove": ("attachment_id",)},
+                       image=image, attachment_id=attachment_id, move=move != -1)
         if action == "add":
             return add_about_media(community_slug, image, confirm=confirm)
         if action == "move":
@@ -3764,7 +3808,13 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         place, from 1 (one request per place). delete is PERMANENT: migrate_to
         = another category that gets its posts, empty only for one without.
         """
-        action = _pick(action, ("create", "rename", "move", "delete"))
+        action = _pick(action, {
+            "create": ("display_name", "default_sort", "post_write_role"),
+            "rename": ("category_id", "display_name"),
+            "move": ("category_id", "position"),
+            "delete": ("category_id", "migrate_to")},
+            category_id=category_id, display_name=display_name, default_sort=default_sort,
+            post_write_role=post_write_role, position=position, migrate_to=migrate_to)
         if action == "create":
             return create_category(community_slug, display_name, default_sort,
                                    post_write_role, confirm=confirm)

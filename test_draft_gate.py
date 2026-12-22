@@ -124,6 +124,63 @@ def test_draft_id_and_confirm_are_not_part_of_the_key():
     assert a == b
 
 
+def test_two_confirms_at_once_write_once():
+    """A client retrying while the first confirm waits out the write gap."""
+    import threading
+    import time
+
+    class _Slow(_Client):
+        def follow_post(self, post_id, follow=True):
+            time.sleep(0.3)
+            return super().follow_post(post_id, follow)
+
+    c = _Slow()
+    m._DRAFTS.clear()
+    gated = m.mcp._tool_manager.get_tool("follow_post").fn
+    real = m._get_client
+    m._get_client = lambda: c
+    try:
+        gated(community_slug=SLUG, post_id=POST, follow=True, confirm=False)
+        results = []
+        threads = [threading.Thread(target=lambda: results.append(
+            gated(community_slug=SLUG, post_id=POST, follow=True, confirm=True)))
+            for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        after = gated(community_slug=SLUG, post_id=POST, follow=True, confirm=True)
+    finally:
+        m._get_client = real
+    assert c.writes == [(POST, True)], f"two confirms at once wrote {c.writes}"
+    assert sorted(r["status"][:11] for r in results) == ["IN PROGRESS", "followed"], results
+    assert after["status"].startswith("DRAFT") and c.writes == [(POST, True)], after
+
+
+def test_a_failed_or_refused_confirm_keeps_its_draft():
+    class _Failing(_Client):
+        def follow_post(self, post_id, follow=True):
+            raise RuntimeError("network down")
+
+    c = _fresh()
+    gated = m.mcp._tool_manager.get_tool("follow_post").fn
+    real = m._get_client
+    m._get_client = lambda: _Failing()
+    try:
+        gated(community_slug=SLUG, post_id=POST, confirm=False)
+        try:
+            gated(community_slug=SLUG, post_id=POST, confirm=True)
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("the error must reach the caller")
+    finally:
+        m._get_client = real
+    out = _call(c, "follow_post", community_slug=SLUG, post_id=POST, confirm=True)
+    assert out["status"] == "followed", "after an error the same draft can be confirmed again"
+    assert not m._IN_FLIGHT
+
+
 def test_python_callers_are_not_gated():
     c = _fresh()
     real = m._get_client
