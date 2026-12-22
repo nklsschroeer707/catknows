@@ -185,7 +185,8 @@ over `SkoolClient`; don't duplicate client logic in it.
   (list_posts, search_community: no feed scaffolding, bodies cut at 1,000
   characters with `truncated`), `_channel_row` (list_chat_channels: who, a
   200-character preview, unread, receipt; never the participant's profile).
-  The report's member lists run only when Skool's own `isAdmin` says so
+  The report runs its `members` section first and its member lists and
+  every owner section (growth, activity, rank) only when Skool's own `isAdmin` says so
   (`MemberList.is_staff`, set on page 1 even when a `limit` ends the walk
   there; `capped_by_role` is not set then). A cut body never splits a link
   or tag (`_cut`).

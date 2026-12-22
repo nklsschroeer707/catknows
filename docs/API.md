@@ -680,7 +680,9 @@ GET /_next/data/{buildId}/{slug}/-/search.json?q={query}&t=members&group={slug}
 The search box inside a community (measured 2026-09-22). `t=posts`:
 `pageProps.postTrees[]` (same trees as the feed, 10 per page), `totalPosts`,
 `totalPostPages`, `page`; page on with `&p=N`. `t=members`:
-`pageProps.members[]`, `totalMembers`. **A member hit is the membership**
+`pageProps.members[]`, `totalMembers` (the **hit count**, not the community size:
+measured live 2026-12-22 in a community of 160, "Kaseem Bradley" → 1, "Mark" → 3).
+**A member hit is the membership**
 (`id` = member id, `role`, `groupId`, `approvedAt`, `lastOffline`, `metadata`)
 with the person under `user` — the reverse nesting of `members.json`.
 `members.json` itself ignores a `q` parameter: this is the only member search of the
@@ -975,7 +977,8 @@ every 72 hours"). A successful send stamps the group's `lastNotifyAll` (ns
 timestamp) with the post's `createdAt` — that field is the proof the broadcast
 fired; members can individually opt out of admin broadcast emails, so one empty
 inbox proves nothing. Verified live 2026-08-13. On api2 the group object
-(`GET /groups/{slug}`) spells it `metadata.last_notify_all`; the Next.js page
+(`GET /groups/{slug}`) spells it `metadata.last_notify_all`, a nanosecond
+integer (measured live 2026-12-22; `post_checks` reads it so); the Next.js page
 data `lastNotifyAll`. Skool's own form greys the email switch out for 71 hours
 after it (page code, 2026-11-12); the server holds the hard limit. The
 `create_post` tool reads the field on confirm and, inside 72 hours, sends
@@ -1026,9 +1029,8 @@ against the community's member search (§1.8,
 `SkoolClient.resolve_mentions`): a two-word name must match one member's full
 name and is never cut down to its first word (a wrong tag is worse than none);
 one word must match one member's first name or handle, and only when
-`totalMembers` is not larger than the hits returned. Whether `totalMembers` is
-the hit count or the community size is not measured; if it is the size,
-one-word names are never tagged. Anything else stays text and the result lists it under
+`totalMembers` (the hit count, §1.8) is not larger than the hits returned.
+Anything else stays text and the result lists it under
 `not_tagged` with the reason. The `create_post` draft refuses a post without a
 category; `labels` takes the id or the name (resolved on confirm,
 `resolve_category`; an unknown name is answered with the list).
@@ -1567,7 +1569,9 @@ category ids are the `category_id` of a `list_posts` row, or `GET
 writes. Skool's editor counts at most 1000 characters of plain text; a refusal
 comes back as 422 with the message in `fields[0].error`. Which format the
 `description` string has on the wire (plain text, or `[v2]` TipTap as page bodies,
-§7.3) is not documented: catknows sends the string unchanged.
+§7.3) is not documented: catknows sends the string unchanged. Read back it is
+plain text, not `[v2]` (measured live 2026-12-22; `about_text` of
+`get_community_about` passes it on as it is).
 
 **Comments switch.** With comments off, creating a comment answers 409
 (read from the page code, not measured). Whether the existing comments stay visible is not known.
@@ -2406,8 +2410,10 @@ GET  …same URL…&md={firstModuleId}
   -> pageProps.course = {course, children:[…]}   // the full tree
 ```
 
-Two catches: the path wants the course's short `name`, not its `id` (resolve
-it through `classroom.json`), and without `md=` Skool answers a redirect stub
+Two catches: the path wants the course's short `name`, not its `id` (the api2
+tree's root carries `name`, measured live 2026-12-22, so a course read with
+`get_course_tree` needs no classroom call for it; otherwise resolve it through
+`classroom.json`), and without `md=` Skool answers a redirect stub
 instead of the tree — the browser follows it, so we do too. The payload is
 camelCase here and snake_case on api2 (`unitType`/`unit_type`,
 `hasAccess`/`has_access`); readers must take both.

@@ -142,7 +142,7 @@ def test_another_account_is_asked_once_for_the_owner_numbers():
     for name in ("growth", "activity", "members", "rank"):
         assert out[name] == {"not_available": "owners and admins only"}, (name, out[name])
     owner_asks = [a for a in c.asked if a in ("growth", "activity", "rank") or a.startswith("members")]
-    assert owner_asks == ["growth"], c.asked
+    assert owner_asks == ["members:newest"], c.asked
     assert "error" not in out["about"] and "error" not in out["posts"] and "error" not in out["leaderboard"]
 
 
@@ -156,8 +156,9 @@ def test_turned_away_stops_all_further_requests():
     c = _Client(turn_away={"activity"})
     out = _report(c)
     assert "stopped" in out and "error" in out["activity"]
-    for name in ("members", "rank", "leaderboard", "posts"):
+    for name in ("rank", "leaderboard", "posts"):
         assert "not_requested" in out[name], (name, out[name])
+    assert "error" not in out["members"], "members ran before the refusal"
     assert c.asked[-1] == "activity", c.asked
 
 
@@ -207,6 +208,13 @@ def test_a_regular_member_never_gets_the_owner_member_lists():
     out = _report(c)
     assert out["members"] == {"not_available": "owners and admins only"}, out["members"]
     assert "members:cancelling" not in c.asked, c.asked
+    # Live 22.12.2026 a member's report hit analytics-growth-overview-v2 (401):
+    # now Skool's isAdmin on members page 1 keeps every admin endpoint uncalled.
+    admin = [a for a in c.asked if a in ("growth", "activity", "rank") or a.startswith("chart:")]
+    assert admin == [], f"a member's report called admin endpoints: {admin}"
+    for name in ("growth", "activity", "rank"):
+        assert out[name] == {"not_available": "owners and admins only"}, (name, out[name])
+    assert "error" not in out["posts"] and "error" not in out["about"]
 
 
 def test_the_security_question_is_raised():
