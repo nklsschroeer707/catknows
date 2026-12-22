@@ -2511,6 +2511,15 @@ Two verified traps:
    the POST metadata but must be **booleans** in the PUT body — an int
    answers `400 invalid request body`.
 
+For pages, catknows does not trust Skool to keep an omitted field: on confirm
+`update_course_item` reads the page's course tree fresh and repeats `title`,
+`desc`, `video_id`, `video_link`, `transcript` and `resources` where the page
+has them and the caller did not set them. The course id comes from an earlier
+tree read (a page id alone names no course, and `GET /courses/{pageId}` is a
+400); a page no tree read has shown is refused unsent. **Not measured live
+yet:** whether Skool really drops these fields, and whether it accepts
+`video_link` and `resources` in the PUT body.
+
 **Publish / unpublish** is its own sub-resource, not a body field (a flat
 `{"state": 2}` PUT is ignored):
 

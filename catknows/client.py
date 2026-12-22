@@ -1982,14 +1982,41 @@ class SkoolClient:
         must stop on 401/403 must not pass ``community_slug``.
         """
         try:
-            return self.http.get_api2(f"/courses/{_id_segment(course_id, 'course_id')}")
+            tree = self.http.get_api2(f"/courses/{_id_segment(course_id, 'course_id')}")
         except SkoolHTTPError as e:
             if not community_slug or e.status not in (401, 403):
                 raise
             tree = self._course_tree_via_page(community_slug, course_id)
             if tree is None:
                 raise
-            return tree
+        self._remember_units(tree)
+        return tree
+
+    def _units(self) -> dict:
+        """unit id -> (id of its course, unit type), for every tree read so far.
+
+        A page's metadata can only be read through its course's tree, and
+        nothing about a page id says which course that is. Editing a page has
+        to know (`update_course_item`), so every tree read leaves its ids here.
+        """
+        if not hasattr(self, "_unit_course"):
+            self._unit_course = {}
+        return self._unit_course
+
+    def _remember_units(self, tree) -> None:
+        if not isinstance(tree, dict):
+            return
+        root = (tree.get("course") or {}).get("id") or ""
+        units = self._units()
+
+        def walk(node):
+            unit = node.get("course") or {}
+            if unit.get("id") and root:
+                units[unit["id"]] = (root, unit.get("unit_type") or unit.get("unitType") or "")
+            for ch in node.get("children") or []:
+                walk(ch)
+
+        walk(tree)
 
     def _course_tree_via_page(self, community_slug: str, course_id: str) -> dict | None:
         """The course as the website reads it, or None if it isn't visible there.
@@ -2121,15 +2148,21 @@ class SkoolClient:
         error and the security question are raised, and no PUT is sent.
         """
         fields = dict(fields)
-        try:
-            cur = (self.course_tree(unit_id).get("course") or {}).get("metadata") or {}
-        except SkoolSecurityChallenge:
-            raise  # Skool's security question is no "not a root unit": no blind PUT
-        except SkoolHTTPError as e:
-            # 401/403/429 or a network error say nothing about the unit: no blind PUT.
-            if e.status in REJECTED_STATUSES or not e.status:
-                raise
-            cur = None  # not a root unit -> flat update, caller sends full set
+        known = self._units().get(unit_id)
+        if known and known[1] in ("set", "module"):
+            cur = None  # a folder or page, known from a tree read: no probe needed
+        else:
+            try:
+                cur = (self.course_tree(unit_id).get("course") or {}).get("metadata") or {}
+            except SkoolSecurityChallenge:
+                raise  # Skool's security question is no "not a root unit": no blind PUT
+            except SkoolHTTPError as e:
+                # 401/403/429 or a network error say nothing about the unit: no blind PUT.
+                if e.status in REJECTED_STATUSES or not e.status:
+                    raise
+                cur = None  # not a root unit -> flat update
+        if cur is None:
+            fields = self._keep_page_fields(unit_id, fields)
         if cur is None and "desc" in fields and not str(fields["desc"]).startswith("[v2]"):
             fields["desc"] = tiptap(str(fields["desc"]))
         if cur is not None:
@@ -2145,6 +2178,44 @@ class SkoolClient:
                     base[flag] = bool(base[flag])
             fields = base
         return self.http.put_api2(f"/courses/{_id_segment(unit_id, 'unit_id')}", fields)
+
+    # What a page PUT must repeat to keep it: Skool may drop an omitted page
+    # field (docs/API.md §7.4), and the uploaded video and its attachments are
+    # the expensive ones to lose.
+    _PAGE_KEEP = ("title", "desc", "video_id", "video_link", "transcript", "resources")
+
+    def _keep_page_fields(self, unit_id: str, fields: dict) -> dict:
+        """The PUT body for a folder or page: `fields` plus what it already has.
+
+        Reads the unit's course tree again, fresh (one request, the same count
+        as the old "is it a course?" probe), and copies every field of
+        `_PAGE_KEEP` the caller did not set and the page has, so a text edit
+        keeps the video, its transcript and the attachments. A unit no tree
+        read has shown yet is refused before anything is sent: without its
+        course there is no way to read what it holds.
+        """
+        known = self._units().get(unit_id)
+        if not known:
+            raise ValueError(
+                "Nothing was changed: read this page's course with get_course_tree "
+                "first, so its video and attachments can be kept, then confirm again.")
+        course_id, _ = known
+        self.http.uncache(f"/courses/{_id_segment(course_id, 'course_id')}")
+        found: dict = {}
+
+        def find(node):
+            unit = node.get("course") or {}
+            if unit.get("id") == unit_id:
+                found.update(unit)
+                return True
+            return any(find(ch) for ch in node.get("children") or [])
+
+        if not find(self.course_tree(course_id)):
+            raise ValueError("Nothing was changed: the page is no longer in its course.")
+        md = found.get("metadata") or {}
+        out = {k: md[k] for k in self._PAGE_KEEP if md.get(k) not in (None, "")}
+        out.update(fields)
+        return out
 
     def set_course_state(self, course_id: str, published: bool) -> dict:
         """Publish (visible to members) or unpublish (draft) a course."""

@@ -27,6 +27,11 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   "@Anna, ..." when only the first name is meant.
 
 ### Changed
+- **Editing a lesson keeps its video.** When you change a page's text or
+  title, catknows reads the page again first and sends its video, typed
+  transcript and attachments along, so an edit cannot quietly remove them.
+  The page's course has to be read once before (`get_course_tree`, which the
+  edit needs anyway); otherwise nothing is sent and the answer says so.
 - **Posts, comments and DMs follow Skool's own rules by themselves.** No
   setting, for every catknows user:
   - Bare web addresses become tappable links with a short label
