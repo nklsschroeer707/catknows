@@ -214,6 +214,69 @@ def _draft_gate(name: str, fn):
     return gated
 
 
+try:  # MCP SDK 2.x
+    from mcp.server.mcpserver.exceptions import ToolError as _ToolError
+except ImportError:  # 1.x
+    from mcp.server.fastmcp.exceptions import ToolError as _ToolError
+try:
+    from mcp.shared.exceptions import MCPError as _ProtocolError  # 2.x
+except ImportError:  # 1.x has no protocol error a tool raises
+    _ProtocolError = _ToolError
+
+# Exceptions whose text catknows writes itself and keeps free of secrets: the
+# HTTP layer's errors (status, path without its query, Skool's reason through
+# http._answer_excerpt) and the tools' own refusals. Anything else shows only
+# its type: its text was not written for a client.
+_SAFE_ERRORS = (ValueError, PermissionError, FileNotFoundError)
+_ERROR_TEXT_MAX = 400
+
+
+def _error_text(e: BaseException) -> str:
+    """A short, safe text for a failed tool call, for the model and the user."""
+    from .http import SkoolHTTPError, _answer_excerpt
+
+    if isinstance(e, SkoolHTTPError):
+        status = f"HTTP {e.status}" if e.status else "no answer"
+        text = f"Skool refused ({status}): {e}"
+    elif isinstance(e, _SAFE_ERRORS):
+        text = str(e) or type(e).__name__
+    else:
+        return (f"Unexpected error ({type(e).__name__}); nothing more is shown here, "
+                "the server log has the details.")
+    # The same masking every error text of the HTTP layer gets (emails, secret
+    # query values), once more, in case a refusal quoted something.
+    return _answer_excerpt("", text, _ERROR_TEXT_MAX)
+
+
+def _tool_errors(fn):
+    """A served tool's failures reach the client as ToolError with a readable text.
+
+    MCP SDK 2.x shows the client only "Error executing tool X" for any other
+    exception, so "Skool refused (HTTP 400): invalid request body" never reached
+    the user (live 2026-12-22). A ToolError passes through unchanged (hosted
+    refusals). Python callers call the module function and still get the
+    original exception.
+    """
+    @functools.wraps(fn)
+    def call(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except (_ToolError, _ProtocolError):
+            raise
+        except Exception as e:
+            from .http import SkoolHTTPError
+
+            if not isinstance(e, (SkoolHTTPError, *_SAFE_ERRORS)):
+                # A crash: the SDK logs a ToolError without a traceback, so the
+                # server log (stderr, never stdout) gets it here.
+                import logging
+                logging.getLogger("catknows").error(
+                    "tool %s crashed", fn.__name__, exc_info=e)
+            raise _ToolError(_error_text(e)) from e
+
+    return call
+
+
 def _audited_tool(*d_args, **d_kwargs):
     """`mcp.tool()`, plus the audit context around every call.
 
@@ -231,7 +294,7 @@ def _audited_tool(*d_args, **d_kwargs):
                 lambda *a, _fn=audited, **k: _fn(*a, **{**k, "raw": False}))
         if "confirm" in params:
             served = _draft_gate(fn.__name__, served)
-        register(served)
+        register(_tool_errors(served))
         return audited
 
     return decorate

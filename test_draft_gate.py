@@ -170,8 +170,8 @@ def test_a_failed_or_refused_confirm_keeps_its_draft():
         gated(community_slug=SLUG, post_id=POST, confirm=False)
         try:
             gated(community_slug=SLUG, post_id=POST, confirm=True)
-        except RuntimeError:
-            pass
+        except Exception as e:  # the served tool answers with a ToolError
+            assert isinstance(e.__cause__, RuntimeError), e
         else:
             raise AssertionError("the error must reach the caller")
     finally:

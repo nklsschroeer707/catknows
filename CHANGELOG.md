@@ -82,6 +82,10 @@ take one call, and answers are shorter. 35 tools without the write switch,
   attachments. The page's course must have been read in the same session
   (or the page made there); otherwise nothing is sent and the answer says
   so.
+- **Errors say why.** A failed call now tells your AI the reason, e.g.
+  "Skool refused (HTTP 400): invalid request body" or catknows' own
+  "Nothing was changed: ...", instead of only "Error executing tool".
+  Unexpected errors name their kind only; nothing secret is shown.
 - **Shorter writing hint** on drafts that carry text.
 
 ## 2026-12-22 (0.2.5)
