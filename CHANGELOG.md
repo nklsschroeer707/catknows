@@ -12,6 +12,20 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 
 ## Unreleased
 
+### Added
+- **Read a whole course cheaply.** `get_course_tree(pages="all")` returns the
+  pages in order as plain text instead of Skool's editor JSON (a sample
+  lesson: 1,700 characters down to 391), numbered and with their folder.
+  Videos uploaded to a lesson come with their transcript; outside videos
+  (YouTube, Loom, Vimeo) are marked, not read. One answer holds about 60,000
+  characters and at most 8 video transcripts; `next` says which pages
+  follow, so a typical course takes one or two calls. `pages` also takes a
+  range (`"1-10"`) or a folder id. Without `pages` the tree looks as before,
+  with the bodies that editing needs.
+- **A hint for "@Anna Danke".** A capitalised word after a name makes catknows
+  look for the full name "Anna Danke". The draft now says so and suggests
+  "@Anna, ..." when only the first name is meant.
+
 ### Changed
 - **Posts, comments and DMs follow Skool's own rules by themselves.** No
   setting, for every catknows user:

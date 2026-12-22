@@ -27,7 +27,7 @@ active it is. Activity needs membership: posts of the last 30 days from
 
 Only in communities the user is a member of.
 
-1. Read a sample: `list_posts` with `sort="new"` (50 posts) or
+1. Read a sample: `list_posts` with `sort="new"` and `limit=50`, or
    `sort="top_month"`; `search_community` for a topic the user names.
 2. Open the threads that matter with `get_post_comments`.
 3. Group what people ask and talk about. Per topic: how many posts, two or

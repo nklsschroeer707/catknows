@@ -48,7 +48,8 @@ React to these, do not redo them by hand.
 - **Category.** A post needs `labels`, the category's name or id. Ask the
   user which one if it is unclear.
 - **Email to all.** `notify_members=true` emails every member. Use it only
-  when the user asked for that email in so many words.
+  when the user asked for that email in so many words. Point it out in the
+  draft.
 - **Stopped confirms.** Status `post_deleted`, `comment_deleted`,
   `already_answered` (shows `your_reply`, offer an edit instead) or
   `email_cooldown` (shows `email_allowed_again_at`, offer to post without
@@ -81,13 +82,17 @@ since when, then answer the ones the user picks.
    list of names, and you wait for a yes to that list.
 5. `review_join_request` with `member_id`, `decision` (`approve` or
    `decline`), one person per call. Check the draft names the right person.
+   Ten decisions take about three minutes. Say so.
 
-Judge by what the request says: answers, bio, source. `risk_flag` is a hint,
-say when you follow it. An empty answer is a fact you report. When unsure,
-say "unclear" and leave the person waiting; that hurts less than a wrong
-decline. Email answers stay masked; `reveal_email=true` only when the user
-asked for the addresses. "Not in the join queue" means it was handled
-already: read the queue again.
+Judge by what the request says: answers, bio, source. Do not guess from a
+name or a place. `risk_flag` is a hint, say when you follow it. An empty
+answer is a fact you report. When unsure, say "unclear" and leave the person
+waiting; that hurts less than a wrong decline.
+
+Email answers stay masked; `reveal_email=true` only when the user asked for
+the addresses. Do not copy addresses into notes or files. "Not in the join
+queue" means it was handled already: read the queue again. Do not retry with
+the same id.
 
 ### Welcome newcomers
 
@@ -98,10 +103,11 @@ with no chat yet is first contact, see below.
 ### Direct messages
 
 - **Inbox.** `list_chat_channels` with `unread_only=true` (30 per call,
-  `offset` for more), `read_dms` with the window you need. Report "Waiting
-  for you" and "Recent conversations", one line each.
+  `offset` for more). Open a chat with `read_dms` only where the last line
+  alone does not tell you what it is about. Report "Waiting for you" and
+  "Recent conversations", one line each. Send nothing on your own.
 - **Reply.** `send_dm` into the chat's `channel_id`. Show the person's name
-  and their last message, so the user knows it is the right person.
+  and their last message; two people can share a first name.
 - **First contact.** `start_dm` with the member's `id`. It is the riskiest
   action on Skool: a few per day, each written for that one person. If Skool
   says the limit for new chats is reached, stop for today.

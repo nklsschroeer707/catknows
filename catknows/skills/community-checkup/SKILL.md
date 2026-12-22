@@ -28,7 +28,7 @@ logging in again will not help. Offer what works from outside:
 
 `get_growth` also has `retention_members`, `retention_cohorts`, `mrr`,
 `mrr_cashflow` and `mrr_unit`; name them in `charts` when the user asks about
-retention or revenue.
+retention or revenue. Do not pull them by default.
 
 Write four short sections: **Growth**, **Life**, **Money** (only if the
 community charges), **Standing**. Each number gets a sentence a person would
@@ -44,6 +44,8 @@ thing. Findings, not coaching; advice only when asked.
 | "Who has the most points?" | `get_leaderboard` (top 10 only). |
 | "Who is new, leaving, paying?" | `list_members` with filters. |
 | "Everyone" | `list_members`, batch by batch. |
+
+`get_member_profile` wants the handle (`janedoe`), not the display name.
 
 Filters on `list_members`: `lifecycle` (`active`, `cancelling`, `churned`,
 `banned`), `sort` (`newest`, `last_active`, `most_points`), `filters` (flags
@@ -79,7 +81,8 @@ owner and admins first.
 
 ## These are people
 
-catknows returns no member email addresses; leave it that way. Use names and
+catknows returns no member email addresses. Do not try to find them
+another way. Use names and
 bios for the question at hand, not for files to keep or hand on. People who
 are cancelling are named for the owner only, never in a text for the
 community. A member list is not a mailing list.

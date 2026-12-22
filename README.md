@@ -277,6 +277,29 @@ MCP client asks permission before every tool call, the tools are draft-first
 emailing all members (`notify_members`) is a separate explicit switch. Test in
 a private community first — these post as *you*.
 
+### Skills that come with it
+
+catknows also hands your AI five short how-to guides (skills), one per role.
+Clients that support skills from MCP servers (Claude Code, the Claude apps
+with skills support) load them by themselves and pick the right one from your
+request; nothing to install. Other clients get the same files as resources
+(`skill://<name>/SKILL.md`) and a short note on connect.
+
+| For | Skill | What it covers |
+|---|---|---|
+| Owners and moderators | `moderate-community` | posts, replies, DMs with you approving each text; join requests, members waiting for an answer, welcomes, pinning and cleanup |
+| | `community-checkup` | growth, activity, money, rank; who is active, new, leaving |
+| | `build-a-course` | build, edit, copy and publish classroom courses |
+| Any member | `understand-a-course` | read a course you have access to, then a summary, answers, a quiz or a study plan |
+| | `community-scout` | compare communities, recurring topics, people worth knowing (read-only) |
+
+Some rules hold in code, whatever the AI does: bare web addresses become
+links; a plain `@Name` becomes a real tag on confirm when exactly one member
+fits; a reply tags the person it answers; a post needs a category; nothing is
+sent under a deleted post or comment; no second reply when you already
+answered in that thread; the email to all members goes out at most once every
+72 hours.
+
 ### Running it over HTTP (self-hosting)
 
 Same server, remote transport — for running catknows on your own machine or box
