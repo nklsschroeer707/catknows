@@ -86,7 +86,17 @@ over `SkoolClient`; don't duplicate client logic in it.
   `remove_about_media`), the own profile (`update_my_profile`) and
   `duplicate_course_item`: **only registered when `CATKNOWS_ALLOW_WRITE=1`**.
   They're draft-first — `confirm=false` returns the draft without writing;
-  `confirm=true` actually writes. Deletes show the title and text that would
+  `confirm=true` actually writes. **The server enforces it** (`_draft_gate`):
+  a call over MCP with `confirm=true` runs only if the same tool returned the
+  draft for the same arguments (`confirm`, `draft_id` aside; per user on
+  hosted via `_subject()`) within `CATKNOWS_DRAFT_WINDOW_S` (1800 s), else it
+  returns that draft and writes nothing; a confirm that wrote uses its draft
+  up. Every tool with a `confirm` argument is gated automatically. The module
+  functions stay ungated for Python callers (bridges, scripts), so don't call
+  the registered `tool.fn` from Python. Because of the gate, descriptions do
+  not repeat "draft first, confirm after approval"; `confirm`'s schema says
+  `false = draft only` (`_CONFIRM_SAYS`). `test_draft_gate.py`.
+  Deletes show the title and text that would
   disappear, because an id alone is not something a user can review.
   `notify_members` (email broadcast) is a separate explicit flag. Never weaken
   this: writes act as the user, visible to real members.

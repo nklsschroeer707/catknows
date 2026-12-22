@@ -52,7 +52,10 @@ until a new one is stored. It does not exist in a local install.
 
 `create_post`, `create_comment`, `send_dm`, `review_join_request` (approve/decline one `member_id` from `list_join_requests`) — all draft-first: the first call
 returns a preview, nothing is sent until called again with `confirm=true` after
-the human approved the exact text. Never set `notify_members` (it emails
+the human approved the exact text. The server enforces the order: a
+`confirm=true` with arguments no draft showed in the last 30 minutes returns
+that draft and writes nothing, and a confirm that went through cannot be
+repeated without a new draft. Never set `notify_members` (it emails
 everyone) unless the human explicitly asked for that.
 
 `set_member_tier(slug, member_id, tier)` puts ONE member on `standard`,

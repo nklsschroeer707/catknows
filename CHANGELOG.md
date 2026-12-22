@@ -71,6 +71,13 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   people worth knowing; it only reads). Your AI picks the right one by
   itself. Because the skill files changed, a client that asked you to approve
   a skill asks once more.
+- **Drafts first, enforced by the server.** A write with `confirm=true`
+  only goes out if the same draft was shown first (same tool, same
+  arguments, within 30 minutes); otherwise you get the draft back and
+  nothing is written. A confirmed write cannot be repeated by accident: the
+  next one needs a new draft. The tool descriptions no longer repeat the
+  rule, so every request carries about 5,000 characters less. Scripts that
+  import catknows in Python are not affected.
 - **The server introduces itself.** Clients that read server instructions
   (ChatGPT, Claude Code and others) get a short note on connect: your own
   Skool account, drafts first, one write at a time, and which skill fits

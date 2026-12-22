@@ -110,10 +110,96 @@ def _with_audit_context(fn):
     return wrapper
 
 
+# Draft first, enforced here and not only asked for in every description: a
+# tool call that arrives over MCP with confirm=true runs only if the same tool
+# returned the draft for the same arguments (confirm and draft_id aside) in
+# this process within _DRAFT_WINDOW_S. Otherwise the call answers with that
+# draft and writes nothing. A confirm that went through uses its draft up, so
+# a repeated call cannot write twice. Python callers (scripts, bridges that
+# import these functions) call the module functions, which are not gated:
+# they are the program deciding, not a model.
+_DRAFT_WINDOW_S = float(os.environ.get("CATKNOWS_DRAFT_WINDOW_S", "1800"))
+_DRAFTS: dict[str, float] = {}  # draft key -> monotonic time it was shown
+_DRAFTS_MAX = 500
+_NOT_IN_KEY = ("confirm", "draft_id")
+_NEXT_STEP = "Show this draft to the user; call again with confirm=true once they approve."
+
+
+def _draft_owner() -> str:
+    """Whose draft it is: the verified user on a server with several (hosted), else ""."""
+    subject = globals().get("_subject")
+    try:
+        return str(subject() or "") if callable(subject) else ""
+    except Exception:  # noqa: BLE001 - no user on this call: one shared key space
+        return ""
+
+
+def _draft_key(name: str, arguments: dict) -> str:
+    shown = {k: v.strip() if isinstance(v, str) else v
+             for k, v in arguments.items() if k not in _NOT_IN_KEY}
+    return json.dumps([_draft_owner(), name, shown], sort_keys=True, default=str,
+                      ensure_ascii=False)
+
+
+def _is_draft(out) -> bool:
+    status = str(out.get("status", "")) if isinstance(out, dict) else ""
+    return status.startswith(("DRAFT", "NOT DELETED"))
+
+
+def _draft_gate(name: str, fn):
+    """Wrap a write tool for MCP: confirm=true needs the draft shown first."""
+    import time
+
+    signature = inspect.signature(fn)
+
+    @functools.wraps(fn)
+    def gated(*args, **kwargs):
+        bound = signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        arguments = dict(bound.arguments)
+        key = _draft_key(name, arguments)
+        now = time.monotonic()
+        for k, t in list(_DRAFTS.items()):
+            if now - t > _DRAFT_WINDOW_S:
+                del _DRAFTS[k]
+        if arguments.get("confirm") and key in _DRAFTS:
+            out = fn(**arguments)
+            if not _is_draft(out):
+                _DRAFTS.pop(key, None)  # used up: the same confirm cannot write twice
+            return out
+        early = bool(arguments.get("confirm"))
+        out = fn(**{**arguments, "confirm": False})
+        _DRAFTS.pop(key, None)
+        _DRAFTS[key] = now
+        while len(_DRAFTS) > _DRAFTS_MAX:
+            _DRAFTS.pop(next(iter(_DRAFTS)))
+        if early and isinstance(out, dict):
+            out["next_step"] = (
+                "Nothing was written: confirm=true works only after its draft was "
+                "shown. " + str(out.get("next_step") or _NEXT_STEP))
+        return out
+
+    gated.draft_gated = True
+    return gated
+
+
 def _audited_tool(*d_args, **d_kwargs):
-    """`mcp.tool()`, plus the audit context around every call."""
+    """`mcp.tool()`, plus the audit context around every call.
+
+    A tool with a `confirm` argument is registered behind the draft gate. The
+    module keeps the ungated function, so Python callers are not gated.
+    """
     register = _raw_tool(*d_args, **d_kwargs)
-    return lambda fn: register(_with_audit_context(fn))
+
+    def decorate(fn):
+        audited = _with_audit_context(fn)
+        if "confirm" in inspect.signature(fn).parameters:
+            register(_draft_gate(fn.__name__, audited))
+        else:
+            register(audited)
+        return audited
+
+    return decorate
 
 
 _raw_tool = mcp.tool
@@ -1308,10 +1394,8 @@ def list_my_communities(raw: bool = False) -> list[dict]:
 def update_catknows(confirm: bool = False) -> dict:
     """Update the local catknows install (git checkout: pull + reinstall; pip install: upgrade from PyPI).
 
-    confirm=false (default) only reports the current version and what's new —
-    nothing is changed. Call again with confirm=true to install. Afterwards
-    the AI client must reconnect: this running server keeps the old code
-    until restarted. Works from any MCP client (ChatGPT, Claude, Cursor, …).
+    confirm=false reports the version and what's new. After installing, the AI
+    client must reconnect: this running server keeps the old code until restarted.
     """
     from . import update as _update
 
@@ -1488,7 +1572,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         out = {
             "status": status,
             key: body,
-            "next_step": "Show this draft to the user; call again with confirm=true once they approve.",
+            "next_step": _NEXT_STEP,
         }
         if not_verified:
             out["not_verified"] = not_verified
@@ -1579,16 +1663,12 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
         labels: the post's category, by name or id (required).
         attachments: comma-separated LOCAL FILE PATHS (images, PDFs, ...), uploaded
-        only when confirm=true; the draft lists their name, type and size.
+        on confirm.
         poll_options: 2–10 comma-separated answer options (e.g. "Yes,No") make it
         a Skool poll. Escape a comma inside an option as \\, or it splits in two.
-        ALWAYS check the option list in the draft before confirming.
+        Check the options in the draft.
         notify_members=true EMAILS EVERY MEMBER (max once per 72 h): only if the
         user explicitly asked.
-
-        Draft-first: confirm=false (the default) posts NOTHING and returns the exact
-        payload to show the user. Only call again with confirm=true after the user
-        explicitly approved that draft.
         """
         from .formatting import link_bare_urls
 
@@ -1651,12 +1731,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         reply beneath that comment. Skool threads are only two levels deep: a reply
         to a REPLY is posted under its top-level comment with an @-mention of the
         person first. The draft shows when that happens.
-        attachments: comma-separated LOCAL FILE PATHS, uploaded only when
-        confirm=true.
-
-        Draft-first: confirm=false (the default) writes NOTHING and returns the
-        draft to show the user. Only call again with confirm=true after the user
-        explicitly approved it.
+        attachments: comma-separated LOCAL FILE PATHS, uploaded on confirm.
         """
         from .client import with_mention
         from .formatting import link_bare_urls
@@ -1722,10 +1797,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
         Leave title or content empty to keep the current value: empty means
         "unchanged", not "blank it". Category and attachments are preserved too.
-
-        Draft-first: confirm=false (the default) changes NOTHING and returns the
-        current and the proposed text to show the user. Only call again with
-        confirm=true after they approved it.
         """
         new_title = title or None
         new_content = _edit_text(content)
@@ -1745,7 +1816,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         """Edit the text of an EXISTING comment or reply, as the logged-in user.
 
         comment_id comes from get_post_comments. A comment has no title, only
-        text. Same draft-first rule as edit_post: confirm=false changes nothing.
+        text.
         """
         new_content = _edit_text(content)
         if not confirm:
@@ -1772,10 +1843,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     def delete_post(community_slug: str, post_id: str, confirm: bool = False) -> dict:
         """PERMANENTLY delete a post. This cannot be undone.
 
-        confirm=false (the default) deletes nothing and returns the post's
-        title and text so the user can see WHAT would disappear before saying
-        yes. Deleting somebody else's post needs moderator rights and is
-        untested.
+        Deleting somebody else's post needs moderator rights (untested).
         """
         if not confirm:
             return {
@@ -1790,11 +1858,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     @mcp.tool()
     def delete_comment(community_slug: str, comment_id: str,
                        confirm: bool = False) -> dict:
-        """PERMANENTLY delete a comment or reply. This cannot be undone.
-
-        Same confirm-first rule as delete_post: confirm=false shows the text
-        that would disappear and deletes nothing.
-        """
+        """PERMANENTLY delete a comment or reply. This cannot be undone."""
         if not confirm:
             return {
                 "status": "NOT DELETED — confirmation required",
@@ -1810,11 +1874,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                             confirm: bool = False) -> dict:
         """Approve or decline ONE pending join request (member_id from list_join_requests).
 
-        decision is "approve" or "decline". Draft-first: confirm=false shows
-        who the request is from and changes nothing. Only call again with
-        confirm=true after the user decided on this person. Ids that are not
-        in the join queue right now are refused: the same Skool call would
-        change an existing member's role.
+        decision: approve or decline. Ids not in the join queue right now are
+        refused.
         """
         if decision not in ("approve", "decline"):
             return {"status": "REFUSED — decision must be 'approve' or 'decline'"}
@@ -1858,9 +1919,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         member_id is the member's skool_id from list_members (the member_id
         from search_community works too). No payment is taken; "standard"
         takes a gifted tier back. A member who pays is refused: change their
-        plan in Skool. Draft-first: confirm=false shows who it is and their
-        tier now, and changes nothing. Call again with confirm=true once the
-        user decided on this person. One member per call.
+        plan in Skool. One member per call.
         """
         from .client import SkoolClient
 
@@ -1912,7 +1971,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                        confirm: bool = False) -> dict:
         """Remove members (admin; not a ban). member_ids: comma-separated
         skool_ids from list_members, max 10. Never: staff, payers, you.
-        Draft-first: confirm=true only after the user approved these people.
         """
         from .http import REJECTED_STATUSES, SkoolHTTPError, SkoolSecurityChallenge
 
@@ -1998,12 +2056,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     ) -> dict:
         """Send a REAL direct message into an existing chat channel (ids via list_chat_channels).
 
-        attachments is a comma-separated list of LOCAL FILE PATHS (images, PDFs,
-        GIFs, ...), uploaded only when confirm=true; the draft just lists them.
-
-        Draft-first: with confirm=false (the default) NOTHING is sent — you get a
-        preview back. Only call again with confirm=true after the user explicitly
-        approved the message text.
+        attachments: comma-separated LOCAL FILE PATHS (images, PDFs, GIFs, ...),
+        uploaded on confirm.
         """
         from .formatting import link_bare_urls
 
@@ -2062,9 +2116,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         description is plain text. privacy: 0 open to all members, 1 unlocks at
         gamification level min_access_level, 2 private/tier-gated (min_tier).
         draft=true (default) keeps it INVISIBLE to members until publish_course.
-
-        Draft-first: with confirm=false NOTHING is created — you get the payload
-        back to show the user. Call again with confirm=true once approved.
         """
         would = {"community": community_slug, "title": title,
                  "description": description, "privacy": privacy,
@@ -2094,8 +2145,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         the page body — plain text works (it is converted to Skool's rich-text
         format), or pass a ready "[v2]…" TipTap string. video_link embeds a
         YouTube/Loom/Vimeo video on the page.
-
-        Draft-first: confirm=false previews, confirm=true writes.
         """
         would = {"course_id": course_id, "title": title,
                  "parent_folder": parent_id or "(course root)",
@@ -2131,8 +2180,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         title, text, video, transcript and attachments) is read fresh on
         confirm and kept. A page or folder needs its course read with
         get_course_tree first. content: plain text or "[v2]…" TipTap.
-
-        Draft-first: confirm=false previews, confirm=true writes.
         """
         fields: dict = {}
         if title:
@@ -2158,8 +2205,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     @mcp.tool()
     def publish_course(course_id: str, published: bool = True, confirm: bool = False) -> dict:
         """Publish a course (visible to all members!) or pull it back to an invisible draft.
-
-        Draft-first: confirm=false previews, confirm=true switches the state.
         """
         if not confirm:
             return {"status": "DRAFT — nothing was changed",
@@ -2176,7 +2221,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         This does not change the parent. To move a page into a folder or out of
         one, use move_course_to_folder (read from Skool's page code, not run live
         yet); until that has been tried, recreating the page in the target folder
-        is the proven way. Draft-first: confirm=true executes.
+        is the proven way.
         """
         if not confirm:
             return {"status": "DRAFT — nothing was moved",
@@ -2194,8 +2239,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         (docs/API.md §7.6) — without it Skool answers "invalid client ID".
         Deleting a FOLDER does NOT delete its pages — they move to the course
         root. Delete the pages first if they should go too.
-
-        Draft-first: confirm=false previews, confirm=true deletes.
         """
         if not confirm:
             return {"status": "DRAFT — nothing was deleted",
@@ -2255,10 +2298,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         is a PAGE's id (from get_course_tree). enabled=true needs days from 1 to
         999; enabled=false needs none. There is no default direction: say which one
         you mean.
-
-        Draft-first: confirm=false sends nothing; the draft shows the id, not the
-        page's title or its current setting. Call again with confirm=true once the
-        user approved.
         """
         from .client import SkoolClient
 
@@ -2283,9 +2322,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         get_course_tree), or the id of the course itself to take the page out of its
         folder. Only the parent changes; reorder with move_course_item afterwards.
         Pages only, never a folder into a folder.
-
-        Draft-first: confirm=false sends nothing; the draft shows the ids, not the
-        titles. Call again with confirm=true once the user approved.
         """
         from .client import SkoolClient
 
@@ -2308,9 +2344,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         Owner only. THE KEY IS A CREDENTIAL: give it only to the person the user
         names, never post, store or log it. The other side imports it with
         import_course. course_id is the course's id (get_classroom).
-
-        Draft-first: confirm=false sends nothing. Call again with confirm=true once
-        the user approved.
         """
         from .client import SkoolClient
 
@@ -2345,9 +2378,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         can take a while; only 1 course may be imported at a time. Check
         get_classroom afterwards to see whether it arrived as a draft or visible to
         members. Use a key only if its owner gave it to the user for this.
-
-        Draft-first: confirm=false sends nothing; the draft shows the key's length,
-        never the key. Call again with confirm=true once the user approved.
         """
         from .client import SkoolClient
 
@@ -2514,11 +2544,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         recurrence: JSON text of {"frequency": "daily" | "weekly" | "monthly" |
         "yearly", "interval", "days", "month_day", "position", "until", "count"}.
         cover_image: path of ONE local picture (at most 20 MB, best 1460 x 752 px;
-        it is not cropped), uploaded only when confirm=true.
-
-        Draft-first: confirm=false creates nothing and returns the request body as
-        `event` (its group_id is a placeholder). Call again with confirm=true once
-        the user approved.
+        it is not cropped), uploaded on confirm.
         """
         event = _calendar_event_object(title, description, start_time, end_time, timezone,
                                        reminder_disabled, location_type, location_info,
@@ -2564,10 +2590,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         event_id (and occurrence_id) come from get_calendar. from_occurrence_id
         empty = the whole event; set = that occurrence and all following ones
         (Skool then splits the series: they become a new event with a new id).
-
-        Draft-first: confirm=false changes nothing, contacts nobody and returns
-        the ids and the new values as `event`. Call again with confirm=true once
-        approved.
         """
         event = _calendar_event_object(title, description, start_time, end_time, timezone,
                                        reminder_disabled, location_type, location_info,
@@ -2614,10 +2636,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
         from_occurrence_id empty = the whole event, every occurrence; set = that
         occurrence and all following ones of the series.
-
-        confirm=false (the default) deletes nothing. The draft shows the id and what
-        it covers, not the event's title, so make sure the user knows which event
-        this id is.
         """
         from .client import SkoolClient
         SkoolClient.calendar_event_path(event_id, from_occurrence_id)  # refuse a bad id up front
@@ -2723,9 +2741,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         Like: old="" new="up" (the default). Take it back: old="up" new="". There
         are no other values (no downvote), and old and new must differ. post_id
         comes from list_posts.
-
-        Draft-first: confirm=false sends nothing. Call again with confirm=true once
-        the user approved.
         """
         _skool().check_post_vote(old, new)
         _skool().post_action_path(post_id, "vote")  # refuse a bad id up front
@@ -2748,10 +2763,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         """Pin a post to the top of the community feed (pinned=true), or unpin it (pinned=false).
 
         Group admins only. Pinning to a course page is not available here.
-
-        Draft-first: confirm=false sends nothing; the draft shows the id, not the
-        post's title, so make sure the user knows which post it is. Call again with
-        confirm=true once the user approved.
         """
         _skool().check_flag(pinned, "pinned")
         _skool().post_action_path(post_id, "pin" if pinned else "unpin")  # bad id up front
@@ -2779,9 +2790,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         it, 3 = admins only. There are no defaults: choose the values with the user.
         Skool's form stops at 10 categories. The answer carries the new category's
         id.
-
-        Draft-first: confirm=false creates nothing. Call again with confirm=true
-        once the user approved the name.
         """
         _skool().check_category_name(display_name)
         _skool().check_category_options(default_sort, post_write_role)
@@ -2804,10 +2812,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
         category_id is the `category_id` of a post from list_posts. display_name: at
         most 30 characters, public. Only the name changes.
-
-        Draft-first: confirm=false changes nothing; the draft shows the id and the
-        new name, not the current name. Call again with confirm=true once the user
-        approved.
         """
         _skool().check_category_name(display_name)
         _skool().category_path(category_id)  # refuse a bad id up front
@@ -2830,10 +2834,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         create_category answered. migrate_to is the id of ANOTHER category: every
         post of the deleted one moves there first. Leave it empty only for a
         category without posts. At least 1 category must remain.
-
-        confirm=false (the default) deletes nothing. The draft shows the ids only,
-        not the category's name or its number of posts, so make sure the user knows
-        which category this id is.
         """
         _skool().category_delete_path(category_id, migrate_to)  # refuse bad ids up front
         if not confirm:
@@ -2862,9 +2862,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         show it to the user next to the new one. The compact get_community_about
         does not carry it; raw=true does
         (pageProps.currentGroup.metadata.lpDescription) but is large.
-
-        Draft-first: confirm=false changes nothing. Call again with confirm=true
-        once the user approved that exact text.
         """
         _skool().check_about_description(description)
         if not confirm:
@@ -2882,10 +2879,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         benefits is the whole new list, one line each: at most 6 lines of at
         most 88 characters (an emoji counts 2). A line ending in two newlines
         keeps the empty line after it, as get_community_about shows. Prices
-        and members stay as they are. Draft-first: confirm=false shows the lines now and the new
-        ones and changes nothing. Call again with confirm=true once the user
-        approved them; the answer says whether Skool shows them after
-        (and, for free, whether other settings of the community changed).
+        and members stay as they are. The answer says whether Skool shows
+        them after.
         """
         skool = _skool()
         if tier not in skool.BENEFIT_TIERS:
@@ -2951,10 +2946,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         this type takes them) or email (one per community). Question max 150
         chars, option max 100 (emoji counts 2), one line each. enabled:
         true/false, omitted keeps it; removing every question while on needs
-        enabled=false too. Draft-first: confirm=false shows now vs. new, the
-        planned calls and a draft_id. After the user's yes: same arguments,
-        confirm=true, that draft_id; if Skool's list changed meanwhile nothing
-        is sent and a new draft comes back. Calls go 15 s apart
+        enabled=false too. Confirm with the draft's draft_id; if Skool's list
+        changed meanwhile, a new draft comes back. Calls go 15 s apart
         (takes_about_seconds; applicants may see in-between states), don't
         call again meanwhile. The answer says whether Skool shows the new list
         after.
@@ -3055,9 +3048,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
         Skool offers this to admins and moderators. post_id comes from list_posts.
         There is no default: say which direction you mean.
-
-        Draft-first: confirm=false sends nothing; the draft shows the id, not the
-        post's title. Call again with confirm=true once the user approved.
         """
         _skool().check_flag(enabled, "enabled")
         _skool().post_action_path(post_id, "enable-comments" if enabled else "disable-comments")
@@ -3082,9 +3072,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         post_id is the post the comment sits under, comment_id the comment's own id
         (both from get_post_comments / list_posts). Skool offers this to admins and
         moderators; one pinned comment per post.
-
-        Draft-first: confirm=false sends nothing; the draft shows the ids, not the
-        comment's text. Call again with confirm=true once the user approved.
         """
         _skool().check_flag(pinned, "pinned")
         _skool().comment_pin_path(post_id, comment_id, pinned=pinned)  # bad ids up front
@@ -3107,9 +3094,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         """Follow a post (follow=true, the bell on the post) or stop following it (follow=false).
 
         post_id comes from list_posts.
-
-        Draft-first: confirm=false sends nothing. Call again with confirm=true once
-        the user approved.
         """
         _skool().check_flag(follow, "follow")
         _skool().post_action_path(post_id, "follow" if follow else "unfollow")  # bad id up front
@@ -3153,9 +3137,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         chat message, sent exactly as given (its effect is not verified); leave it
         empty to mark the whole chat.
 
-        This changes what looks unread. Draft-first: confirm=false sends nothing;
-        the draft shows the ids, not the chat's participants. Call again with
-        confirm=true once the user approved.
+        This changes what looks unread.
         """
         _skool().chat_read_path(channel_id, last or None)  # bad ids up front
         if not confirm:
@@ -3178,9 +3160,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         For one chat use mark_chat_read. Afterwards nothing looks unread
         (list_chat_channels with unread_only finds none).
 
-        Draft-first: confirm=false sends nothing. Call again with confirm=true once
-        the user approved, and say in plain words that it is every chat of the
-        account.
+        Tell the user plainly that it is every chat of the account.
         """
         if not confirm:
             return _draft(
@@ -3232,9 +3212,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         channel_id. FIRST CONTACT IS THE RISKIEST ACTION ON SKOOL: only a few per
         day, never in bulk. If Skool's limit for new conversations is reached the
         tool says so: stop for today, do not retry.
-
-        Draft-first: confirm=false sends nothing and opens nothing. Call again with
-        confirm=true only after the user approved this message for this person.
         """
         _skool().chat_request_path(user_id, "g")  # a bad id up front
         if not isinstance(content, str) or not content.strip():
@@ -3274,9 +3251,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         channel_id comes from list_chat_channels. The counterpart of
         mark_chat_read, which takes the mark away again. The other person sees
         nothing of it.
-
-        Draft-first: confirm=false sends nothing. Call again with confirm=true once
-        the user approved.
         """
         _skool().chat_read_path(channel_id)  # a bad id up front
         if not confirm:
@@ -3294,9 +3268,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
         notification_id is the `id` of a get_notifications row. The notification
         must be among the newest 150 of the account.
-
-        Draft-first: confirm=false sends nothing. Call again with confirm=true once
-        the user approved.
         """
         from .client import _id_segment
 
@@ -3326,8 +3297,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         narrows it (mentions, comments, following, requests, new_posts,
         recordings). For a single one use mark_notification_read.
 
-        Draft-first: confirm=false sends nothing. Before confirm=true tell the
-        user in plain words that this cannot be undone.
+        Tell the user plainly that this cannot be undone.
         """
         if category and category not in _skool().NOTIFICATION_CATEGORIES:
             raise ValueError("category must be one of "
@@ -3350,9 +3320,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
         key is chat-emails, new-follower or global-likes (current values:
         get_notification_settings). It applies to the whole account.
-
-        Draft-first: confirm=false changes nothing. Call again with confirm=true
-        once the user approved.
         """
         if key not in _skool().NOTIFICATION_SETTINGS:
             raise ValueError(f"key must be one of {', '.join(_skool().NOTIFICATION_SETTINGS)}")
@@ -3384,9 +3351,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         back exactly: pass the four values of `previous`. Left out, they follow
         icon and cover. Removing a picture is not built.
 
-        Draft-first: confirm=false changes nothing and shows the CURRENT four
-        addresses as `current`: keep them, they are the only way back. The real
-        call returns them again as `previous`.
+        The draft shows the addresses now as `current`: keep them, they are the
+        only way back.
         """
         if not icon and not cover:
             raise ValueError("Nothing to set: give icon, cover or both.")
@@ -3429,9 +3395,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         image is ONE local file path of a picture, uploaded on confirm. Videos
         are not built. The pictures on the page and their ids: `media` of
         get_community_about. Reorder with move_about_media.
-
-        Draft-first: confirm=false uploads and changes nothing. Call again with
-        confirm=true once the user approved the picture.
         """
         paths = _csv_arg(image)
         if len(paths) != 1:
@@ -3454,9 +3417,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
         attachment_id is the `attachment_id` in `media` of get_community_about.
         One place per call.
-
-        Draft-first: confirm=false changes nothing. Call again with confirm=true
-        once the user approved.
         """
         from .client import _id_segment
 
@@ -3481,9 +3441,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         attachment_id is the `attachment_id` in `media` of get_community_about;
         note its address first if the user may want it back (the file itself may
         be gone afterwards).
-
-        Draft-first: confirm=false changes nothing. Call again with confirm=true
-        once the user approved.
         """
         from .client import _id_segment
 
@@ -3519,9 +3476,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         links are full addresses (https://...). Name, e-mail, password, picture
         and payment are not changed by any catknows tool.
 
-        Draft-first: confirm=false changes nothing. Call again with confirm=true
-        once the user approved the text. The real call returns the old values as
-        `previous`, so it can be put back.
+        The result carries the old values as `previous`.
         """
         given = {"bio": bio, "location": location, "link_website": website,
                  "link_instagram": instagram, "link_facebook": facebook,
@@ -3547,9 +3502,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         along. Move it with move_course_to_folder / move_course_item, rename and
         publish it with update_course_item. Do not pass a whole course's id: a
         course copy can only be deleted on skool.com with an e-mail confirmation.
-
-        Draft-first: confirm=false sends nothing. Call again with confirm=true once
-        the user approved.
         """
         _skool().course_action_path(item_id, "duplicate")  # a bad id up front
         if not confirm:
@@ -3571,9 +3523,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         place, counted from 1. The other categories shift. Skool moves one place per
         request, so a move over several places takes that many requests (about 15
         seconds each).
-
-        Draft-first: confirm=false changes nothing (it reads the current place).
-        Call again with confirm=true once the user approved.
         """
         _skool().category_path(category_id)  # a bad id up front
         if isinstance(position, bool) or not isinstance(position, int) or position < 1:
@@ -3600,9 +3549,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         """Add a link to the community's sidebar (the "Links" box), at the end. Admins only.
 
         url is a full address (https://...), label the text members see.
-
-        Draft-first: confirm=false changes nothing. Call again with confirm=true
-        once the user approved the address and the label.
         """
         _skool().check_sidebar_link(url, label)
         if not confirm:
@@ -3631,9 +3577,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         Read the links first: url and label are both sent, so pass the old value
         for the one that stays.
 
-        Draft-first: confirm=false changes nothing (it reads the link that is
-        there now and shows it as `current`). Call again with confirm=true once
-        the user approved. The real call returns the old link as `previous`.
+        The draft shows the link now as `current`.
         """
         _skool().check_sidebar_link(url, label)
         current = _link_at(community_slug, position)
@@ -3654,9 +3598,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         Read the links right before: the places shift with every delete, so
         never delete two in a row from one reading.
 
-        Draft-first: confirm=false changes nothing and returns the link's label
-        and address, so the user sees WHICH link would go. Call again with
-        confirm=true once they approved. The real call returns it as `deleted`.
+        The draft shows which link would go.
         """
         link = _link_at(community_slug, position)
         if not confirm:
@@ -3754,10 +3696,18 @@ def _without_titles(node):
     return node
 
 
+# The one word every write tool shares, said once per tool in its schema. The
+# server enforces the rest (_draft_gate), so no description repeats it.
+_CONFIRM_SAYS = "false = draft only"
+
+
 def _lean_catalog() -> None:
     for tool in mcp._tool_manager.list_tools():
         tool.description = inspect.cleandoc(tool.description or "")
         tool.parameters = _without_titles(tool.parameters)
+        confirm = tool.parameters.get("properties", {}).get("confirm")
+        if confirm is not None:
+            confirm["description"] = _CONFIRM_SAYS
 
 
 _lean_catalog()
