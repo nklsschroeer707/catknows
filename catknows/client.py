@@ -2204,11 +2204,10 @@ class SkoolClient:
     # the expensive ones to lose.
     # The one list of what a page PUT carries over; nothing else is added.
     # Measured live 2026-12-22 (docs/API.md §7.4): {title, desc} answers 200
-    # and keeps video_link and resources; with video_link 200 too. `resources`
-    # comes back from a GET as a JSON *string*, but the PUT wants a list: the
-    # string "[]" answered 400 "invalid request body", the list [] 200 (Skool
-    # stores it back as a string). So resources always goes out as a list.
-    _PAGE_KEEP = ("title", "desc", "video_id", "video_link", "transcript", "resources")
+    # and keeps video_link and the attachments; with video_link 200 too.
+    # Attachments (`resources`) are not in this list: a non-empty list without
+    # update_resources answers 400, and leaving the field out keeps them.
+    _PAGE_KEEP = ("title", "desc", "video_id", "video_link", "transcript")
 
     def _keep_page_fields(self, unit_id: str, fields: dict) -> dict:
         """The PUT body for a folder or page: `fields` plus what it already has.
@@ -2241,16 +2240,12 @@ class SkoolClient:
         md = found.get("metadata") or {}
         out = {k: md[k] for k in self._PAGE_KEEP if md.get(k) not in (None, "")}
         out.update(fields)
-        # Attachments go out as a list, and only when there are some: Skool
-        # keeps the page's list when the field is left out, and an empty list
-        # from the caller must not replace it.
-        page_list = _resource_list(md.get("resources"))
-        given = _resource_list(fields["resources"]) if "resources" in fields else None
-        out.pop("resources", None)
-        if given:
-            out["resources"] = given
-        elif page_list:
-            out["resources"] = page_list
+        # Attachments are never carried over: Skool keeps them when the field
+        # is left out. Only a caller who sets them sends them, as a list and
+        # with update_resources, as Skool's own updateCourse does.
+        if "resources" in fields:
+            out["resources"] = _resource_list(fields["resources"])
+            out["update_resources"] = True
         return out
 
     def set_course_state(self, course_id: str, published: bool) -> dict:

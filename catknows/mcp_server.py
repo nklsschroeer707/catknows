@@ -2505,8 +2505,9 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     # names the fields rather than their values.
     _KEPT_ON_CONFIRM = (
         "everything not passed here: a course's settings; a page's title, text, "
-        "uploaded video, outside video link, typed transcript and attachments "
-        "(read fresh from its course on confirm)")
+        "uploaded video, outside video link and typed transcript (read fresh "
+        "from its course on confirm and sent along); its attachments, which "
+        "Skool keeps when they are not sent")
 
     @mcp.tool()
     def update_course_item(
@@ -2521,8 +2522,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         """Rename or rewrite a course, folder or page (ids via get_course_tree).
 
         Only what you pass changes; the rest (a course's settings, a page's
-        title, text, video, transcript and attachments) is read fresh on
-        confirm and kept. A page or folder needs its course read with
+        title, text, video, transcript and attachments) is kept. A page or folder needs its course read with
         get_course_tree first. content: plain text or "[v2]…" TipTap.
         """
         fields: dict = {}
