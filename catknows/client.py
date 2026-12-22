@@ -793,10 +793,17 @@ class SkoolClient:
 
     # -- community metadata ----------------------------------------------------
 
-    def community_about(self, community_slug: str) -> dict:
-        """The community's About page data (raw ``pageProps``)."""
+    def community_about(self, community_slug: str, *, fresh: bool = False) -> dict:
+        """The community's About page data (raw ``pageProps``).
+
+        ``fresh=True`` drops a cached copy first, so the answer is Skool's state
+        now (for a write that goes by index, `set_join_questions`).
+        """
         slug = _id_segment(community_slug, "community_slug")
-        return self.http.get_next(f"/{slug}/about.json?group={slug}", slug)
+        path = f"/{slug}/about.json?group={slug}"
+        if fresh:
+            self.http.uncache(path)
+        return self.http.get_next(path, slug)
 
     def group_info(self, group_skool_id: str) -> dict:
         """Group metadata by UUID (raw api2 response)."""
@@ -1085,6 +1092,232 @@ class SkoolClient:
         return self.http.put_api2(
             f"/groups/{gid}/membership-products/{_id_segment(product_id, 'product_id')}",
             {"benefits": wire})
+
+    # Join questions, Skool's "membership questions" (docs/API.md §6.5d). The
+    # limits are those of Skool's settings form: at most 3 questions, a question
+    # at most 150 characters (JavaScript's length), 2 to 4 options for a multiple
+    # choice question, one email question at most. The form sets no limit on an
+    # option's length: JOIN_OPTION_CHARS is catknows' own.
+    JOIN_QUESTION_TYPES = ("text", "options", "email")
+    JOIN_QUESTIONS_MAX = 3
+    JOIN_QUESTION_CHARS = 150
+    JOIN_OPTIONS_MIN, JOIN_OPTIONS_MAX = 2, 4
+    JOIN_OPTION_CHARS = 100
+    # Invisible characters that hide or turn text: zero width space, word
+    # joiner, byte order mark, the direction marks and the bidi embeddings,
+    # overrides and isolates. The zero width joiner and non-joiner stay
+    # allowed: emoji sequences and some scripts need them.
+    _JOIN_HIDDEN = frozenset("\u200b\u2060\ufeff\u200e\u200f\u061c"
+                             "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+
+    @classmethod
+    def _join_text(cls, text, what: str, limit: int) -> str:
+        """One question or option text, kept exactly as given (spaces too)."""
+        if not isinstance(text, str) or all(
+                ch.isspace() or unicodedata.category(ch) in ("Cf", "Zs") for ch in text):
+            raise ValueError(f"{what} is blank.")
+        for ch in text:
+            kind = unicodedata.category(ch)
+            if kind == "Cs":
+                raise ValueError(f"{what} has a broken character (a lone surrogate).")
+            if kind == "Cc" or ch in "\u2028\u2029":  # line and paragraph separator
+                raise ValueError(f"{what} has a control character ({ord(ch):#06x}); "
+                                 "one plain line each.")
+            if ch in cls._JOIN_HIDDEN:
+                raise ValueError(f"{what} has an invisible character ({ord(ch):#06x}) "
+                                 "that hides or turns text.")
+        size = cls.benefit_length(text)
+        if size > limit:
+            raise ValueError(f"{what} has {size} characters, at most {limit} "
+                             f"(an emoji counts 2): {text!r}")
+        return text
+
+    @classmethod
+    def check_join_questions(cls, questions) -> list[dict]:
+        """The whole new list of join questions, checked: ``[{question, type, options}]``.
+
+        0 to 3 questions. ``type`` is ``text``, ``options`` (multiple choice,
+        2 to 4 different options) or ``email`` (at most one per community).
+        ``text`` and ``email`` take no options. Texts stay exactly as given;
+        blank texts (also one made only of invisible characters), control
+        characters (line breaks, tabs and the like), invisible characters that
+        hide or turn text (zero width space, bidi overrides), broken characters, a question over 150 or an option over 100
+        characters (an emoji counts 2) and the same question twice are refused
+        with ``ValueError``. An ``index`` key (as `get_join_questions` returns
+        it) is ignored, any other key is refused.
+        """
+        if isinstance(questions, (str, dict)) or not isinstance(questions, (list, tuple)):
+            raise ValueError("questions must be a list of {question, type, options}.")
+        if len(questions) > cls.JOIN_QUESTIONS_MAX:
+            raise ValueError(f"{len(questions)} questions: Skool asks at most "
+                             f"{cls.JOIN_QUESTIONS_MAX}.")
+        out, seen = [], set()
+        for i, q in enumerate(questions, 1):
+            if not isinstance(q, dict):
+                raise ValueError(f"question {i} must be an object with question, type, options.")
+            extra = sorted(map(str, set(q) - {"question", "type", "options", "index"}))
+            if extra:
+                raise ValueError(f"question {i} has unknown fields: {', '.join(extra)}.")
+            text = cls._join_text(q.get("question"), f"question {i}", cls.JOIN_QUESTION_CHARS)
+            kind = q.get("type")
+            if kind not in cls.JOIN_QUESTION_TYPES:
+                raise ValueError(f"question {i}: type must be one of "
+                                 f"{', '.join(cls.JOIN_QUESTION_TYPES)}, not {kind!r}.")
+            options = q.get("options")
+            if options is None:
+                options = []
+            if isinstance(options, str) or not isinstance(options, (list, tuple)):
+                raise ValueError(f"question {i}: options must be a list.")
+            if kind != "options":
+                if options:
+                    raise ValueError(f"question {i}: a {kind} question takes no options; "
+                                     "use type options for multiple choice.")
+            else:
+                if not cls.JOIN_OPTIONS_MIN <= len(options) <= cls.JOIN_OPTIONS_MAX:
+                    raise ValueError(f"question {i}: multiple choice takes "
+                                     f"{cls.JOIN_OPTIONS_MIN} to {cls.JOIN_OPTIONS_MAX} "
+                                     f"options, not {len(options)}.")
+                options = [cls._join_text(o, f"question {i}, option {n}", cls.JOIN_OPTION_CHARS)
+                           for n, o in enumerate(options, 1)]
+                if len(set(options)) != len(options):
+                    raise ValueError(f"question {i} has the same option twice.")
+            same = text.strip().casefold()
+            if same in seen:
+                raise ValueError(f"question {i} is asked twice.")
+            seen.add(same)
+            out.append({"question": text, "type": kind, "options": list(options)})
+        if sum(q["type"] == "email" for q in out) > 1:
+            raise ValueError("Skool allows one email question per community.")
+        return out
+
+    @staticmethod
+    def plan_join_questions(now: list[dict], new: list[dict], *,
+                            enabled_now: bool, enabled_new: bool) -> list[dict]:
+        """The calls that turn the questions ``now`` into ``new``, as few as possible.
+
+        Both lists hold ``{question, type, options}``. A question that differs
+        at the same place is updated there (``update``, by ``index``); extra
+        questions are added at the end (``add``); surplus ones are deleted from
+        the back (``delete``), so no index shifts under a later call. A pure
+        reordering uses ``move`` between neighbours (the only move Skool's own
+        page makes) when that takes fewer calls than updating. The email
+        question leaves its old place before it arrives at the new one, so
+        there are never two. Switching off comes first and switching on last,
+        so a list that is switched on or off with the change is never seen half
+        edited. When it stays switched on, people who open the join dialog
+        while the calls run (15 s apart, up to about a minute) can see the
+        in-between states, e.g. the shorter list after a delete. ``[]`` when
+        nothing differs.
+        """
+        calls: list[dict] = []
+        if enabled_now and not enabled_new:
+            calls.append({"call": "disable"})
+
+        def key(q):
+            return (q["question"], q["type"], tuple(q["options"]))
+
+        if now != new:
+            keys_now, keys_new = [key(q) for q in now], [key(q) for q in new]
+            moves = None
+            if sorted(keys_now) == sorted(keys_new) and len(set(keys_new)) == len(keys_new):
+                order = [keys_new.index(k) for k in keys_now]  # where each one must end up
+                moves = []
+                for end in range(len(order) - 1, 0, -1):  # bubble sort: neighbours only
+                    for i in range(end):
+                        if order[i] > order[i + 1]:
+                            order[i], order[i + 1] = order[i + 1], order[i]
+                            moves.append({"call": "move", "from": i, "to": i + 1})
+            changed = [i for i in range(min(len(now), len(new))) if now[i] != new[i]]
+            if moves is not None and len(moves) < len(changed):
+                calls += moves
+            else:
+                def update(i):
+                    return {"call": "update", "index": i, **new[i]}
+
+                leaving = [i for i in changed
+                           if now[i]["type"] == "email" and new[i]["type"] != "email"]
+                calls += [update(i) for i in leaving]
+                calls += [{"call": "delete", "index": i}
+                          for i in range(len(now) - 1, len(new) - 1, -1)]
+                calls += [update(i) for i in changed if i not in leaving]
+                calls += [{"call": "add", **q} for q in new[len(now):]]
+        if enabled_new and not enabled_now:
+            calls.append({"call": "enable"})
+        return calls
+
+    def join_questions(self, community_slug: str) -> dict:
+        """The community's join questions and whether they are on (`normalize.join_questions`).
+
+        Public: read from the About page, no membership needed.
+        """
+        from . import normalize
+        return normalize.join_questions(self.community_about(community_slug))
+
+    @classmethod
+    def join_question_request(cls, group_id: str, call: dict) -> tuple[str, str, dict | None]:
+        """``(method, path, body)`` of one planned call (`plan_join_questions`).
+
+        ``add`` and ``update`` send ``{question, type}``, plus ``options`` for
+        multiple choice only, as Skool's page does; ``move``, ``delete``,
+        ``enable`` and ``disable`` send no body. Raises ``ValueError`` for a
+        call that is not one of these or carries a bad index or question.
+        """
+        gid = _id_segment(group_id, "group_id")
+        name = call.get("call") if isinstance(call, dict) else None
+
+        def index(field):
+            value = call.get(field)
+            if isinstance(value, bool) or not isinstance(value, int) \
+                    or not 0 <= value < cls.JOIN_QUESTIONS_MAX:
+                raise ValueError(f"{name}: {field} must be 0 to {cls.JOIN_QUESTIONS_MAX - 1}.")
+            return value
+
+        def body():
+            q = cls.check_join_questions([{k: call.get(k) for k in
+                                           ("question", "type", "options")}])[0]
+            out = {"question": q["question"], "type": q["type"]}
+            if q["type"] == "options":
+                out["options"] = q["options"]
+            return out
+
+        if name == "add":
+            return "post", f"/groups/{gid}/add-survey-question", body()
+        if name == "update":
+            return ("post", f"/groups/{gid}/update-survey-question?idx={index('index')}",
+                    body())
+        if name == "delete":
+            return "delete", f"/groups/{gid}/delete-survey-question?idx={index('index')}", None
+        if name == "move":
+            a, b = index("from"), index("to")
+            if abs(a - b) != 1:
+                raise ValueError("move: only to a neighbouring place, as Skool's page does.")
+            return "post", f"/groups/{gid}/move-survey-question?from={a}&to={b}", None
+        if name in ("enable", "disable"):
+            return "post", f"/groups/{gid}/{name}-survey", None
+        raise ValueError(f"unknown join question call: {name!r}")
+
+    def send_join_question_calls(self, community_slug: str, calls: list[dict], *,
+                                 sent: list | None = None) -> list[dict]:
+        """Send planned join question calls in order (admin); stop at the first failure.
+
+        Every call is built and checked before the first goes out, and the
+        community is resolved once (an archived one is refused). The calls take
+        the normal write path: one audit line each, at least
+        `http.WRITE_GAP_S` apart. Each call Skool took is appended to ``sent``
+        (pass your own list to know how far it got when one raises); the error
+        of the failing call is raised as it is and nothing after it is sent.
+        Read from Skool's page code, not run live yet.
+        """
+        sent = [] if sent is None else sent
+        gid = self.group_id_for(community_slug, for_write=True)
+        requests = [self.join_question_request(gid, c) for c in calls]
+        for call, (method, path, body) in zip(calls, requests):
+            if method == "delete":
+                self.http.delete_api2(path)
+            else:
+                self.http.post_api2(path, body)
+            sent.append(call)
+        return sent
 
     # The admin dashboard's charts (docs/API.md §1.9), owner/admin only.
     ANALYTICS_CHARTS = ("signups_by_source", "signups_by_day", "members",

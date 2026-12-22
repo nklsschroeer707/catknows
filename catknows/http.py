@@ -843,6 +843,18 @@ class SkoolHTTP:
             headers["sec-ch-ua-mobile"] = "?0"
             headers["sec-ch-ua-platform"] = self._profile["platform"]
 
+    def uncache(self, path_and_query: str) -> int:
+        """Forget every cached read whose URL ends in ``path_and_query``.
+
+        For a caller that must see Skool's state now, not a copy up to
+        `CACHE_TTL_S` old (a write by index, `set_join_questions`). The next read
+        of that path goes to Skool. Returns how many entries were dropped.
+        """
+        stale = [url for url in self._cache if url.endswith(path_and_query)]
+        for url in stale:
+            del self._cache[url]
+        return len(stale)
+
     def _cacheable(self, url: str) -> bool:
         return CACHE_TTL_S > 0 and not any(p in url for p in _NEVER_CACHE)
 

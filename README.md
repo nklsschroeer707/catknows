@@ -254,7 +254,8 @@ the write tools — creating, editing and deleting posts and comments
 (`create_post`, `create_comment`, `edit_post`, `edit_comment`, `delete_post`,
 `delete_comment`), `send_dm`, join-request decisions (`review_join_request`),
 gifted tiers (`set_member_tier`), removing members (`remove_members`), the lines on the pricing cards
-(`set_tier_benefits`),
+(`set_tier_benefits`), the questions people answer when they ask to join
+(`set_join_questions`),
 the classroom writers (courses, pages, drip, folders, share key, import),
 calendar events, small post actions (likes, pins, categories, the About text,
 the comments switch, follows, category order, sidebar links), chat and
@@ -269,8 +270,8 @@ env var in the MCP config:
 }
 ```
 
-Without the flag the server has **35 tools** and your AI can't even see the
-write tools; with it, **85 tools**. With the flag, three guards remain: your
+Without the flag the server has **36 tools** and your AI can't even see the
+write tools; with it, **87 tools**. With the flag, three guards remain: your
 MCP client asks permission before every tool call, the tools are draft-first
 (the AI must show you the draft, then call again with `confirm=true`), and
 emailing all members (`notify_members`) is a separate explicit switch. Test in
@@ -390,7 +391,8 @@ growth curves build themselves.
 ## What can it pull?
 
 Members (and a name search) · posts · comments (full nested threads) ·
-likes/upvoters · single-member profiles · community About, rules and level names ·
+likes/upvoters · single-member profiles · community About, rules, level names,
+join questions ·
 leaderboards · calendar · classroom · discovery · admin metrics (owner only) ·
 chat channels & messages · download links for uploaded files · your communities
 & roles · pending join requests (with the applicants' survey answers, emails
@@ -448,7 +450,7 @@ no strings.
 [catknows.app](https://catknows.app) runs this same code on a server in Germany
 for people who don't want to install anything. **That one is a different deal:**
 a server costs money every month, so hosted is paid: $7 a month or $77 a year,
-as Premium in the [catnose community](https://www.skool.com/cat-knows-1423/about) on
+as Premium in the [catknows community](https://www.skool.com/cat-knows-1423/about) on
 Skool. Accounts made before 18 November 2026, 9am Berlin time, keep it free.
 
 **What you're reading here never changes.** The code in this repo is MIT and

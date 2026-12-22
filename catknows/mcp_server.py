@@ -891,6 +891,24 @@ def get_community_levels(community_slug: str) -> Any:
 
 
 @mcp.tool()
+def get_join_questions(community_slug: str) -> dict:
+    """Get the questions a community asks people who request to join, and whether they are switched on.
+
+    Works without joining. Returns enabled, updated_at and questions, each
+    with index, question, type (text, options = multiple choice, or email)
+    and options. Never the answers people gave.
+    """
+    data = _get_client().community_about(community_slug)
+    try:
+        found = normalize.join_questions(data)
+    except ValueError as e:
+        return {"status": f"UNREADABLE: {e}", "community": community_slug}
+    return {"community": community_slug, "enabled": found["enabled"],
+            "updated_at": found["updated_at"],
+            "questions": [{"index": i, **q} for i, q in enumerate(found["questions"])]}
+
+
+@mcp.tool()
 def get_discovery(page: int = 1, query: str = "") -> dict:
     """Get one page (~30) of Skool's discovery board, or search it like the discovery page does.
 
@@ -2793,6 +2811,21 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         "pricing model, privacy, prices and products before and after, and says "
         "SENT, CHECK GROUP if anything else changed. This REPLACES every free line."
     )
+    _NV_JOIN_QUESTIONS = (
+        "Not verified live: the calls come from Skool's page code. catknows sends one "
+        "call per change, at least 15 s apart, stops at the first error and reads the "
+        "questions back. With several calls this takes up to about a minute: do not "
+        "call again while it runs. While the questions stay switched on, applicants "
+        "may see the in-between states. It never touches answers people already gave."
+    )
+
+    def _join_draft_id(now: dict, calls: list) -> str:
+        """A short fingerprint of Skool's list and the planned calls, for the confirm."""
+        import hashlib
+
+        blob = json.dumps({"enabled": now["enabled"], "questions": now["questions"],
+                           "calls": calls}, sort_keys=True, ensure_ascii=False)
+        return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:12]
     _NV_COMMENTS = (
         "Not verified: who the server lets switch comments (the web client offers it to "
         "admins and moderators) and whether existing comments stay visible while "
@@ -3029,6 +3062,114 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         if changed:
             out["group_changes"] = changed
         return out
+
+    @mcp.tool()
+    def set_join_questions(community_slug: str, questions: list[dict] | None = None,
+                           enabled: bool | None = None, confirm: bool = False,
+                           draft_id: str = "") -> dict:
+        """REPLACE the questions people answer when they request to join (admin), and/or switch them on or off.
+
+        questions: the whole new list in order (omit = keep), at most 3 of
+        {question, type, options}. type: text, options (2 to 4 options, only
+        this type takes them) or email (one per community). Question max 150
+        chars, option max 100 (emoji counts 2), one line each. enabled:
+        true/false, omitted keeps it; removing every question while on needs
+        enabled=false too. Draft-first: confirm=false shows now vs. new, the
+        planned calls and a draft_id. After the user's yes: same arguments,
+        confirm=true, that draft_id; if Skool's list changed meanwhile nothing
+        is sent and a new draft comes back. Calls go 15 s apart
+        (takes_about_seconds; applicants may see in-between states), don't
+        call again meanwhile. The answer says whether Skool shows the new list
+        after.
+        """
+        from .http import SkoolSecurityChallenge, _write_gap_s, turned_away
+
+        skool = _skool()
+        if questions is None and enabled is None:
+            return {"status": "REFUSED — give questions, enabled or both; nothing was changed."}
+        try:
+            new = skool.check_join_questions(questions) if questions is not None else None
+        except ValueError as e:
+            return {"status": f"REFUSED — {e} Nothing was changed."}
+        client = _get_client()
+        # Fresh, not from the read cache: the calls go by index, so they must be
+        # planned on Skool's list as it is now (draft and confirm alike).
+        try:
+            now = normalize.join_questions(client.community_about(community_slug, fresh=True))
+        except ValueError as e:
+            return {"status": f"REFUSED — {e}; nothing was changed."}
+        new = now["questions"] if new is None else new
+        on = now["enabled"] if enabled is None else bool(enabled)
+        if enabled is True and not now["enabled"] and not new:
+            return {"status": "REFUSED — switching on needs at least one question; "
+                              "nothing was changed."}
+        if on and not new and now["questions"]:
+            return {"status": "REFUSED — the questions are switched on: to remove all of "
+                              "them, pass enabled=false too (an empty list stays off); "
+                              "nothing was changed."}
+        calls = skool.plan_join_questions(now["questions"], new,
+                                          enabled_now=now["enabled"], enabled_new=on)
+        shown = {"community": community_slug,
+                 "enabled_now": now["enabled"], "enabled_new": on,
+                 "questions_now": now["questions"], "questions_new": new, "calls": calls}
+        if not calls:
+            return {"status": "unchanged — Skool shows these questions already", **shown}
+        shown["takes_about_seconds"] = round(len(calls) * _write_gap_s())
+        shown["draft_id"] = _join_draft_id(now, calls)
+        if not confirm or draft_id != shown["draft_id"]:
+            status = "DRAFT — nothing was changed"
+            if confirm:
+                status += (": Skool's questions are not what the approved draft showed"
+                           if draft_id else ": confirm=true needs the draft_id of this draft")
+                status += ". Show this draft and confirm again with its draft_id"
+            out = _draft(status, "would_set_join_questions", shown,
+                         prose=any(c["call"] in ("add", "update") for c in calls),
+                         not_verified=_NV_JOIN_QUESTIONS)
+            out["next_step"] = ("Show this draft to the user; once they approve, call again "
+                                "with the same arguments, confirm=true and draft_id.")
+            return out
+        sent: list = []
+        failed = None
+        try:
+            client.send_join_question_calls(community_slug, calls, sent=sent)
+        except SkoolSecurityChallenge as e:
+            if not sent:
+                raise
+            raise SkoolSecurityChallenge(
+                e.code, e.method, e.path,
+                stopped=f"set_join_questions stopped after {len(sent)} of {len(calls)} "
+                        "calls; check the questions in Skool.") from e
+        except Exception as e:  # noqa: BLE001 — some calls may be out already
+            if isinstance(e, ValueError) and not sent:
+                raise  # refused before anything went out (an archived community)
+            failed = e
+        if failed is not None and turned_away(failed):
+            return {"status": f"STOPPED after {len(sent)} of {len(calls)} calls: Skool turned "
+                              f"the account away ({failed}). Nothing more was sent or read; "
+                              "check the questions in Skool before trying again.",
+                    **shown, "calls_sent": len(sent), "read_back": None}
+        # From here nothing raises except Skool's security question: the calls
+        # that went out emptied the read cache, so this is Skool's own state.
+        seen, why = None, ""
+        try:
+            seen = normalize.join_questions(client.community_about(community_slug, fresh=True))
+        except SkoolSecurityChallenge:
+            raise
+        except Exception as e:  # noqa: BLE001 — the writes already went out
+            why = f"reading back failed ({type(e).__name__}: {e})"
+        if failed is not None:
+            status = (f"STOPPED after {len(sent)} of {len(calls)} calls: call "
+                      f"{len(sent) + 1} ({calls[len(sent)]['call']}) failed "
+                      f"({type(failed).__name__}: {failed}). Nothing more was sent; "
+                      + ("read_back shows where the questions stand now."
+                         if seen is not None else why + "."))
+        elif seen is None:
+            status = f"SENT, NOT CONFIRMED — {why}; check the questions in Skool"
+        elif seen["questions"] == new and seen["enabled"] == on:
+            status = "join questions set"
+        else:
+            status = "SENT, NOT CONFIRMED — Skool shows other questions; compare read_back"
+        return {"status": status, **shown, "calls_sent": len(sent), "read_back": seen}
 
     @mcp.tool()
     def set_post_comments(community_slug: str, post_id: str, enabled: bool,
@@ -3668,6 +3809,7 @@ _READ_ONLY = {
     "get_course_tree", "list_chat_channels", "read_dms", "list_my_communities",
     "get_post", "get_video_transcript", "get_notifications", "search_community", "get_growth", "list_join_requests", "get_revenue_leaderboard", "get_leaderboard",
     "search_members", "get_file_download_url", "get_community_rules", "get_community_levels",
+    "get_join_questions",
 }
 # Acts as the user, visible to real members, can't be taken back.
 _DESTRUCTIVE = {
@@ -3685,7 +3827,7 @@ _DESTRUCTIVE = {
     "set_notification_setting", "set_community_images", "add_about_media",
     "move_about_media", "remove_about_media", "update_my_profile", "duplicate_course_item",
     "move_category", "create_sidebar_link", "update_sidebar_link", "delete_sidebar_link",
-    "set_tier_benefits",
+    "set_tier_benefits", "set_join_questions",
 }
 
 # Titles shown in the client's own tool list (Claude's Actions panel, for one).

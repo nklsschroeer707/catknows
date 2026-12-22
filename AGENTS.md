@@ -52,13 +52,13 @@ server over stdio — this is catknows' primary direction: **the bridge between
 Skool and any MCP-capable tool** (Claude, Codex, Cursor, …). It's a thin wrapper
 over `SkoolClient`; don't duplicate client logic in it.
 
-- The server registers **35 tools** by default and **85 tools** with
+- The server registers **36 tools** by default and **87 tools** with
   `CATKNOWS_ALLOW_WRITE=1`. `test_mcp_tools_doc.py` counts both against the
   running server and fails if this file, the README or the `catknows-update`
   skill says another number.
 - Read tools (always on, those in `_READ_ONLY`): members, member search,
   community search, posts, video transcripts, comments, likes (one page per
-  call), member profile, follows, community about, rules and level names,
+  call), member profile, follows, community about, rules, level names and join questions,
   discovery, leaderboards, admin metrics, growth, calendar, classroom, course
   tree, chat channels, DMs, notifications, join requests, a file's download
   link and `list_my_communities`. Three more are always on without being read
@@ -69,7 +69,7 @@ over `SkoolClient`; don't duplicate client logic in it.
   `metadata.owner` against your own `/self` id (`normalize.my_community`).
 - Write tools (those in `_DESTRUCTIVE`): posts and comments (`create_post`,
   `create_comment`, `edit_post`, `edit_comment`, `delete_post`,
-  `delete_comment`), `send_dm`, `review_join_request`, `set_member_tier`, `remove_members`, `set_tier_benefits`, the classroom writers
+  `delete_comment`), `send_dm`, `review_join_request`, `set_member_tier`, `remove_members`, `set_tier_benefits`, `set_join_questions`, the classroom writers
   (`create_course`, `create_course_item`, `update_course_item`,
   `publish_course`, `move_course_item`, `delete_course_item`,
   `set_course_drip`, `move_course_to_folder`, `create_course_share_key`,

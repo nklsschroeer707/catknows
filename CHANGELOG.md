@@ -6,9 +6,31 @@ All notable user-facing changes. To update your install: `/catknows-update`
 MCP client — a long-running MCP server keeps old code until reconnected.
 
 > **Posting an entry to the community?** This file may name functions and
-> parameters; the changelog comment in catnose may not. It is written for
+> parameters; the changelog comment in the community may not. It is written for
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
+
+## 2026-12-22 (0.2.5)
+
+### Added
+- **See and change your join questions.** `get_join_questions` shows the
+  questions a community asks people who request to join, and whether they are
+  switched on. It works for any community, without joining, and never shows
+  anyone's answers. `set_join_questions` replaces your own community's list
+  (admins): at most 3 questions, text, multiple choice with 2 to 4 options, or
+  one email question, as in Skool's own form. It can switch the questions on
+  or off too. Draft-first: shows the questions now, the new ones and every
+  call it would make, and how long that takes. It sends only if Skool's list
+  still looks like the approved draft, then one call per change, 15 seconds
+  apart, stops at the first error and reads the list back. Run live on our
+  own community on 2026-12-21.
+  36 tools without the write switch, 87 with it.
+
+### Changed
+- **One name: catknows.** The Skool community is called catknows too, so the
+  README, the docs and the brand rules now say catknows everywhere a user
+  reads it. The community address stays
+  [skool.com/cat-knows-1423](https://www.skool.com/cat-knows-1423/about).
 
 ## 2026-12-21 (0.2.4)
 

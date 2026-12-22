@@ -944,6 +944,62 @@ def tier_benefits(data: dict, tier: str) -> dict:
             "benefits": benefit_lines((product.get("metadata") or {}).get("benefits"))}
 
 
+_UNREADABLE_SURVEY = "the community's join questions came in a form catknows cannot read"
+
+
+def join_questions(data: dict) -> dict:
+    """The questions a community asks people who request to join (docs/API.md §6.5d).
+
+    ``{"enabled", "updated_at", "questions": [{"question", "type", "options"}]}``
+    from a RAW about payload: ``metadata.surveyEnabled`` and the JSON string
+    ``metadata.survey`` (``{"updated_at", "survey": [...]}``). ``options`` is
+    ``[]`` for ``text`` and ``email``. Texts come exactly as stored, spaces
+    included, so a read can be written back unchanged.
+
+    This reads the raw payload BEFORE `scrub`, which drops every ``survey`` key
+    (members' answers share the name). Only the community's own question list
+    is read, never a member object.
+
+    Only a page whose ``currentGroup.metadata`` is there and carries no
+    ``survey`` means "no questions". Anything else that cannot be read raises
+    ``ValueError``: a page without ``currentGroup`` or ``metadata`` (a
+    redirect, an empty answer), a ``survey`` that is not the JSON object
+    above, a question that is not a non-empty text, a ``type`` that is not
+    text, options that are not a list of texts, or a ``surveyEnabled`` other
+    than 0, 1, true, false or missing. Writing on top of a list nobody could
+    read would be a guess.
+    """
+    pp = data.get("pageProps") if isinstance(data, dict) else None
+    group = pp.get("currentGroup") if isinstance(pp, dict) else None
+    md = group.get("metadata") if isinstance(group, dict) else None
+    if not isinstance(md, dict):
+        raise ValueError(_UNREADABLE_SURVEY + " (the page has no community data)")
+    switch = md.get("surveyEnabled")
+    if not (switch is None or isinstance(switch, bool)
+            or (type(switch) is int and switch in (0, 1))):
+        raise ValueError(_UNREADABLE_SURVEY + " (the on/off switch)")
+    raw = md.get("survey")
+    parsed = maybe_json(raw) if raw not in (None, "") else {}
+    if not isinstance(parsed, dict):
+        raise ValueError(_UNREADABLE_SURVEY)
+    items = parsed.get("survey")
+    items = [] if items is None else items
+    updated = parsed.get("updated_at")
+    if not isinstance(items, list) or not isinstance(updated, (str, type(None))):
+        raise ValueError(_UNREADABLE_SURVEY)
+    questions = []
+    for q in items:
+        if not isinstance(q, dict):
+            raise ValueError(_UNREADABLE_SURVEY)
+        text, kind, options = q.get("question"), q.get("type"), q.get("options")
+        options = [] if options is None else options
+        if not (isinstance(text, str) and text.strip() and isinstance(kind, str) and kind
+                and isinstance(options, list) and all(isinstance(o, str) for o in options)):
+            raise ValueError(_UNREADABLE_SURVEY)
+        questions.append({"question": text, "type": kind, "options": list(options)})
+    return {"enabled": bool(switch), "updated_at": updated or "", "questions": questions}
+
+
 def _either(d: dict, camel: str, snake: str, default=None):
     """Read a field that Skool spells differently per endpoint.
 
@@ -1055,7 +1111,8 @@ SECRET_KEYS = frozenset({
 # snake_case. Normalizers read the RAW object before this runs (`join_request`
 # turns `survey` into `answers`); their flat output is never scrubbed. Accepted
 # side effect: a community's own join-QUESTION list is also called `survey`
-# (docs/API.md §6.3) and is gone from raw About payloads.
+# (docs/API.md §6.3) and is gone from raw About payloads; `join_questions`
+# reads that list from the raw payload first, the scrub stays as it is.
 PRIVATE_KEYS = frozenset({
     "survey",
     "searchAnswer", "search_answer",
@@ -1136,6 +1193,27 @@ if __name__ == "__main__":
     assert product_active({"deactivatedAt": "0001-01-01T00:00:00Z"}), "Go zero time is empty"
     assert benefit_lines('["a\\n","b\\n\\n"]') == ["a\n", "b\n\n"] == benefit_lines(["a\n", "b\n\n", 3])
     assert benefit_lines(None) == [] == benefit_lines("not json")
+    jq = join_questions({"pageProps": {"currentGroup": {"metadata": {"surveyEnabled": 1,
+        "survey": json.dumps({"updated_at": "2026-08-06T17:19:25Z", "survey": [
+            {"question": "Mail ", "type": "email"},
+            {"question": "Where from?", "type": "options", "options": ["A", "B"]}]})}}}})
+    assert jq == {"enabled": True, "updated_at": "2026-08-06T17:19:25Z", "questions": [
+        {"question": "Mail ", "type": "email", "options": []},
+        {"question": "Where from?", "type": "options", "options": ["A", "B"]}]}, jq
+    assert join_questions({"pageProps": {"currentGroup": {"metadata": {}}}}) == {
+        "enabled": False, "updated_at": "", "questions": []}, "community data, no survey: none"
+    for bad in ({}, {"pageProps": {}}, {"pageProps": {"__N_REDIRECT": "/x/about"}},
+                {"pageProps": {"currentGroup": {}}},
+                {"pageProps": {"currentGroup": {"metadata": None}}},
+                {"pageProps": {"currentGroup": {"metadata": "text"}}},
+                {"pageProps": {"currentGroup": {"metadata": {"survey": "{broken"}}}},
+                {"pageProps": {"currentGroup": {"metadata": {"surveyEnabled": "0"}}}}):
+        try:
+            join_questions(bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"an unreadable page must not pass for no questions: {bad}")
 
     m = member({"id": "u1", "name": "Ann", "member": {"role": "admin"},
                 "metadata": {"online": True, "lastOffline": ns,
