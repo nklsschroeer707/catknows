@@ -1682,8 +1682,9 @@ It is a read: `SkoolHTTP.post_api2_read`, which does not write an audit line, do
 not wait for the 15 s write gap and does not clear the read cache (§3 still
 applies: a security question stops it). The answer carries whatever Skool puts on
 a user object; the tool returns the `list_members` record (`normalize.member`
-fields, **no `email`, no other contact data**) or, with `raw=true`, the records
-through `normalize.scrub` and `normalize.strip_contact`. It is the third member
+fields, **no `email`, no other contact data**) or, with `raw=true` (Python only,
+not offered over MCP), the records through `normalize.scrub` and
+`normalize.strip_contact`. It is the third member
 search next to the community search (§1.8, which also finds bios and returns the
 membership id) and `members.json` (§1.1, which ignores a `q`).
 
@@ -1715,7 +1716,7 @@ The `mark_chat_read` and `mark_all_chats_read` MCP tools (behind
 `CATKNOWS_ALLOW_WRITE=1`) are draft-first and flagged destructive: `confirm=false`
 contacts nobody and returns what would be sent plus a fixed `not_verified` text.
 The `search_members` and `get_file_download_url` tools are read tools, always on,
-flagged read-only; `search_members(slug, query, limit=7, raw=false)` returns at most
+flagged read-only; `search_members(slug, query, limit=7)` returns at most
 `limit` of Skool's 7 hits and says so in `limit_capped` when `limit` was above 7; a
 `has_more` from Skool is passed on, its cursor never is.
 The audit line of a mark names the tool and `dm_channel_id` (and the path, which

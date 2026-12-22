@@ -78,6 +78,11 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   next one needs a new draft. The tool descriptions no longer repeat the
   rule, so every request carries about 5,000 characters less. Scripts that
   import catknows in Python are not affected.
+- **No raw Skool payloads over MCP.** The `raw` switch is gone from the
+  12 tools that had it (it stays for Python scripts). The compact answers
+  carry what a task needs; `get_community_about` now also returns the
+  About page's text as `about_text`, so you can show the current text next
+  to a new one before replacing it.
 - **The server introduces itself.** Clients that read server instructions
   (ChatGPT, Claude Code and others) get a short note on connect: your own
   Skool account, drafts first, one write at a time, and which skill fits

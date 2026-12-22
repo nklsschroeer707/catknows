@@ -7,7 +7,8 @@ short. This test reads the catalog the way a client gets it, through a real
 MCP client, in-process, and holds three lines:
 
 1. Nothing an agent needs is gone: every argument of every tool is still in
-   the schema, with its type, its default and its place in `required`.
+   the schema, with its type, its default and its place in `required`;
+   only `_HIDDEN_ARGS` (raw) are left out on purpose.
 2. The dead weight stays out: no indented description, no generated title.
 3. The catalog does not quietly grow back: a size budget, in characters.
 
@@ -92,8 +93,10 @@ def _catalog(tools: list) -> int:
         # Every argument the function takes is still there for the caller.
         fn = inspect.unwrap(m.mcp._tool_manager.get_tool(name).fn)
         props = schema.get("properties", {})
+        for arg in m._HIDDEN_ARGS:
+            assert arg not in props, f"{name}: {arg} is not offered over MCP"
         for arg, p in inspect.signature(fn).parameters.items():
-            if arg in ("ctx", "context"):
+            if arg in ("ctx", "context") or arg in m._HIDDEN_ARGS:
                 continue
             assert arg in props, f"{name}: argument {arg} fell out of the schema"
             spec = props[arg]
@@ -110,8 +113,42 @@ def _catalog(tools: list) -> int:
     return size
 
 
+def _raw_sent_over_mcp_is_ignored() -> None:
+    """A client that still sends raw=true gets the compact answer."""
+    from mcp import Client
+
+    class _C:
+        def self_groups(self):
+            return [{"id": "g1", "name": "my-group", "metadata": {"displayName": "Mine"},
+                     "secretStuff": {"apiKeys": "k"}}]
+
+        def self_user(self):
+            return {"id": "me"}
+
+    async def call():
+        async with Client(m.mcp) as client:
+            res = await client.call_tool("list_my_communities", {"raw": True})
+            assert not res.is_error, res
+            return res.structured_content["result"]
+
+    real = m._get_client
+    m._get_client = lambda: _C()
+    try:
+        out = asyncio.run(call())
+    finally:
+        m._get_client = real
+    rows = out
+    assert rows and rows[0].get("slug") == "my-group" and "secretStuff" not in json.dumps(rows), rows
+    m._get_client = lambda: _C()
+    try:
+        assert m.list_my_communities(raw=True)[0]["name"] == "my-group"
+    finally:
+        m._get_client = real
+
+
 def main() -> None:
     _without_titles_keeps_what_matters()
+    _raw_sent_over_mcp_is_ignored()
     tools = asyncio.run(_served())
     size = _catalog(tools)
     print(f"ok: {len(tools)} tools, catalog {size} characters (budget {BUDGET_CHARS}), "

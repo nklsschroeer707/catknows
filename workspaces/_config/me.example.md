@@ -17,7 +17,7 @@ your machine. Workspaces read this file when a contract says
 
 ## Maintainer mention (for write/report-a-bug's Skool fallback)
 - display name: <Your Name>
-- user id: <your Skool userId — find it via get_member_profile raw=true>
+- user id: <your Skool userId — `skool_id` in get_member_profile>
 - feedback category: <category name in your community>
 
 ## Vault (for vault-librarian and snapshots)

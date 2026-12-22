@@ -165,7 +165,11 @@ over `SkoolClient`; don't duplicate client logic in it.
   `limit_capped` trailer when the caller asked for more, so a capped list can't
   pass for a complete one; `get_community_about` and
   `get_discovery` return compact summaries, not the raw payload. Don't return big
-  raw blobs by default — mobile clients have no filesystem fallback.
+  raw blobs by default — mobile clients have no filesystem fallback. The
+  `raw` switch is **not offered over MCP** (`_HIDDEN_ARGS`: left out of the
+  schema, forced off if a client sends it); it stays for Python callers and
+  tests. What a user needs from a raw payload belongs in the compact answer
+  (e.g. `about_text` of `get_community_about`).
 - **Secret scrubbing (SECURITY — never weaken):** Skool page/api payloads embed
   credential-class fields (cleartext Zapier `apiKeys`, Stripe `payoutAccountId`,
   `paymentCard`, `billingEmail`, affiliate secrets, `pageProps.self`, and Skool's

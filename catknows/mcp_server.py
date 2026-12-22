@@ -193,10 +193,14 @@ def _audited_tool(*d_args, **d_kwargs):
 
     def decorate(fn):
         audited = _with_audit_context(fn)
-        if "confirm" in inspect.signature(fn).parameters:
-            register(_draft_gate(fn.__name__, audited))
-        else:
-            register(audited)
+        params = inspect.signature(fn).parameters
+        served = audited
+        if "raw" in params:  # not offered over MCP (_HIDDEN_ARGS), ignored if sent
+            served = functools.wraps(audited)(
+                lambda *a, _fn=audited, **k: _fn(*a, **{**k, "raw": False}))
+        if "confirm" in params:
+            served = _draft_gate(fn.__name__, served)
+        register(served)
         return audited
 
     return decorate
@@ -370,7 +374,7 @@ def list_members(community_slug: str, limit: int = 25, raw: bool = False,
                  levels: str = "", inactive_days: int = 0) -> list[dict]:
     """List members of a Skool community: name, role, points, level, last-active, and more.
 
-    Default order: last active first. raw=True: Skool's JSON (large, at most 30).
+    Default order: last active first.
     Each record has member_id (for get_member_course_progress and
     get_member_invoices). Admins also get tier, pays, payment_failed (the last
     charge failed), cancelling, paid_until, lifetime_value.
@@ -520,10 +524,9 @@ def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
       an ambiguous name errors with the handles.
     Each post says `category` and `has_new_comments`.
 
-    One call returns at most 200 posts (30 with raw=True). When more exist, the
-    last list entry is {"limit_capped": true, "next_offset": N}: call again with
-    offset=N, same order (works with author too). raw=True returns Skool's
-    unmodified post trees, which are large: keep limit small.
+    One call returns at most 200 posts. When more exist, the last list entry
+    is {"limit_capped": true, "next_offset": N}: call again with offset=N, same
+    order (works with author too).
     """
     effective, capped = _cap(limit, raw)
     offset = _offset(offset)
@@ -588,8 +591,7 @@ def search_members(community_slug: str, query: str, limit: int = 7, raw: bool = 
 
     A quick answer to "who is X?" when you need a person's handle or id. `query`
     is required; to list a community use list_members. Same fields as
-    list_members, no email or other contact data (raw=True: Skool's records with
-    secrets and email keys removed).
+    list_members, no email or other contact data.
 
     At most 7 hits and no paging: `limit` (1 to 7, default 7) only shortens the
     answer. To find someone further down, make the query more specific. Names
@@ -750,11 +752,7 @@ def get_follows(user_name: str, direction: str = "followers", limit: int = 1000,
 
 @mcp.tool()
 def get_community_about(community_slug: str, raw: bool = False) -> dict:
-    """Get a community's public About info (description, pricing, size, owner) — works without joining it.
-
-    Returns a compact summary by default. raw=True returns Skool's full page
-    payload, which is very large and may exceed the tool-result size limit.
-    """
+    """Get a community's public About info (description, About text, pricing, size, owner, media) — works without joining it."""
     data = _get_client().community_about(community_slug)
     if raw:
         return _safe_raw(data)
@@ -767,6 +765,7 @@ def get_community_about(community_slug: str, raw: bool = False) -> dict:
         "slug": g.get("name", community_slug),
         "display_name": md.get("displayName", ""),
         "description": md.get("description", ""),
+        "about_text": md.get("lpDescription") or "",
         "membership_model": pricing["membership_model"],
         "plan": md.get("plan"),
         "price": pricing["price"],
@@ -1045,8 +1044,6 @@ def get_calendar(community_slug: str, cal_date: int = 0, raw: bool = False) -> d
     occurrence_id (set for an event of a series) is their from_occurrence_id.
 
     cal_date is a unix timestamp inside another month (0 = current month).
-    raw=True returns Skool's full page payload, which is very large and may
-    exceed the tool-result size limit.
     """
     data = _get_client().calendar(community_slug, cal_date=cal_date)
     if raw:
@@ -1071,11 +1068,7 @@ def get_calendar(community_slug: str, cal_date: int = 0, raw: bool = False) -> d
 
 @mcp.tool()
 def get_classroom(community_slug: str, raw: bool = False) -> dict:
-    """Get the community classroom: the course list with titles, descriptions, module counts and access flags.
-
-    Compact by default. raw=True returns Skool's full page payload, which is
-    very large and may exceed the tool-result size limit.
-    """
+    """Get the community classroom: the course list with titles, descriptions, module counts and access flags."""
     data = _get_client().classroom(community_slug)
     if raw:
         return _safe_raw(data)
@@ -2853,10 +2846,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         description is the whole new text, sent exactly as given (Skool's editor
         allows 1000 plain characters, admins only). A blank text is refused.
 
-        The draft shows the NEW text only, so read the current About text first and
-        show it to the user next to the new one. The compact get_community_about
-        does not carry it; raw=true does
-        (pageProps.currentGroup.metadata.lpDescription) but is large.
+        The draft shows the new text only: show the user the current one
+        (about_text of get_community_about) next to it.
         """
         _skool().check_about_description(description)
         if not confirm:
@@ -3696,10 +3687,18 @@ def _without_titles(node):
 _CONFIRM_SAYS = "false = draft only"
 
 
+# Arguments the catalog does not offer. `raw` (Skool's payload, scrubbed)
+# stays for Python callers and tests; over MCP the compact answers are the
+# product, and a raw page can exceed the tool-result size limit.
+_HIDDEN_ARGS = ("raw",)
+
+
 def _lean_catalog() -> None:
     for tool in mcp._tool_manager.list_tools():
         tool.description = inspect.cleandoc(tool.description or "")
         tool.parameters = _without_titles(tool.parameters)
+        for arg in _HIDDEN_ARGS:
+            tool.parameters.get("properties", {}).pop(arg, None)
         confirm = tool.parameters.get("properties", {}).get("confirm")
         if confirm is not None:
             confirm["description"] = _CONFIRM_SAYS
