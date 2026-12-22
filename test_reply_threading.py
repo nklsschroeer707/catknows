@@ -207,6 +207,9 @@ def test_the_mcp_tool_does_not_pass_the_hint_on():
             seen["reply_target"] = parent
             return {"parent_id": parent, "flattened": False, "mention": ""}
 
+        def comment_checks(self, slug, post_id, content, parent):
+            return {"stop": "", "content": content, "tagged": [], "not_tagged": []}
+
         def create_comment(self, slug, post_id, content, **kwargs):
             seen["kwargs"] = kwargs
             return {"id": "new"}

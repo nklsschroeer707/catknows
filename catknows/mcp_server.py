@@ -1299,8 +1299,27 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         "delve, showcase, vibrant, crucial, landscape, underscore, tapestry), "
         "openers that announce the point ('Let's dive in', 'Here's the thing'), "
         "and vague sign-offs. Keep every fact, number and name exactly as it is. "
-        "Match how the user writes if you have seen their writing."
+        "Match how the user writes if you have seen their writing. In a post, "
+        "comment or DM: plain words, no **bold**, no # headings, and exactly one "
+        "ask, at the end."
     )
+
+    def _stopped(checks: dict) -> dict:
+        """A confirm the checks stopped: nothing was written, here is why."""
+        return {"status": checks["stop"],
+                **{k: checks[k] for k in ("why", "your_reply", "email_allowed_again_at")
+                   if k in checks}}
+
+    def _tag_report(checks: dict) -> dict:
+        """Who got a real tag, and which plain @names stayed text (and why)."""
+        return {k: checks[k] for k in ("tagged", "not_tagged") if checks.get(k)}
+
+    def _will_tag(content: str) -> dict:
+        """Draft note: the plain @names that are looked up and tagged on confirm."""
+        from .formatting import plain_mentions
+
+        names = plain_mentions(content)
+        return {"will_try_to_tag": [f"@{n}" for n in names]} if names else {}
 
     def _draft(status: str, key: str, body: dict, *, prose: bool = True,
                not_verified: str = "") -> dict:
@@ -1404,19 +1423,27 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     ) -> dict:
         """Create a REAL post in the community, as the logged-in user, visible to all members.
 
+        labels: the post's category, by name or id (required).
         attachments: comma-separated LOCAL FILE PATHS (images, PDFs, ...), uploaded
         only when confirm=true; the draft lists their name, type and size.
-        poll_options: a comma-separated list of 2–10 answer options (e.g. "Yes,No")
-        turns the post into a native Skool poll. An option that contains a comma
-        must escape it as \\, or it splits in two. ALWAYS check the option list in
-        the draft before confirming.
-        notify_members=true EMAILS EVERY MEMBER (Skool broadcast): set it only if
-        the user explicitly asked to email everyone.
+        poll_options: 2–10 comma-separated answer options (e.g. "Yes,No") make it
+        a Skool poll. Escape a comma inside an option as \\, or it splits in two.
+        ALWAYS check the option list in the draft before confirming.
+        notify_members=true EMAILS EVERY MEMBER (max once per 72 h): only if the
+        user explicitly asked.
 
         Draft-first: confirm=false (the default) posts NOTHING and returns the exact
         payload to show the user. Only call again with confirm=true after the user
         explicitly approved that draft.
         """
+        from .formatting import link_bare_urls
+
+        content = link_bare_urls(content)
+        if not labels.strip():
+            return {"status": "REFUSED — a post needs a category; nothing was posted",
+                    "next_step": "Ask the user which category, then call again with "
+                                 "labels=<category name or id>. A name Skool doesn't "
+                                 "know is answered with the list of categories."}
         options = _csv_arg(poll_options)
         if options and not 2 <= len(options) <= 10:
             raise ValueError(
@@ -1432,22 +1459,27 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             "attachments": _attachment_preview(attachments),
             "poll_options": options,
             "notify_members (emails everyone!)": notify_members,
+            **_will_tag(content),
         }
         if not confirm:
             return _draft("DRAFT — nothing was posted", "would_post", draft)
         client = _get_client()
+        checks = client.post_checks(community_slug, content, labels=labels,
+                                    notify_members=notify_members)
+        if checks["stop"]:
+            return _stopped(checks)
         poll_id = client.create_poll(community_slug, options)["poll_id"] if options else ""
         created = client.create_post(
             community_slug,
             title,
-            content,
-            labels=labels,
+            checks["content"],
+            labels=checks["labels"],
             video_links=video_links,
             attachments=_upload_all(community_slug, attachments),
             poll=poll_id,
             notify_members=notify_members,
         )
-        return {"status": "posted", "post": _safe_raw(created)}
+        return {"status": "posted", "post": _safe_raw(created), **_tag_report(checks)}
 
     @mcp.tool()
     def create_comment(
@@ -1473,7 +1505,9 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         explicitly approved it.
         """
         from .client import with_mention
+        from .formatting import link_bare_urls
 
+        content = link_bare_urls(content)
         # Only a reply needs Skool to look up where it may hang.
         target = (_get_client().reply_target(community_slug, post_id, parent_comment_id)
                   if parent_comment_id else {"flattened": False, "mention": ""})
@@ -1483,7 +1517,10 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             "content": with_mention(target["mention"], content),
             "replying_to_comment": parent_comment_id or "(none — top-level comment on the post)",
             "attachments": _attachment_preview(attachments),
+            **_will_tag(content),
         }
+        if parent_comment_id and not target["flattened"]:
+            draft["also_tags"] = "the author of that comment, unless it is you"
         if target["flattened"]:
             draft["threading"] = (
                 f"{parent_comment_id} is a reply, and Skool threads are two levels "
@@ -1491,12 +1528,16 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 "with an @-mention, like Skool's own reply button does.")
         if not confirm:
             return _draft("DRAFT — nothing was written", "would_comment", draft)
-        created = _get_client().create_comment(
-            community_slug, post_id, content,
+        client = _get_client()
+        checks = client.comment_checks(community_slug, post_id, content, parent_comment_id)
+        if checks["stop"]:
+            return _stopped(checks)
+        created = client.create_comment(
+            community_slug, post_id, checks["content"],
             parent_comment_id=parent_comment_id,
             attachments=_upload_all(community_slug, attachments),
         )
-        return {"status": "commented", "comment": _safe_raw(created)}
+        return {"status": "commented", "comment": _safe_raw(created), **_tag_report(checks)}
 
     def _edit_draft(post_id: str, title: str, content: str) -> dict:
         """Old -> new for one post/comment, without writing anything.
@@ -1511,7 +1552,14 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             change["title"] = {"from": meta.get("title", ""), "to": title}
         if content is not None:
             change["content"] = {"from": meta.get("content", ""), "to": content}
-        return {"post_id": post_id, "changes": change or "(nothing would change)"}
+        return {"post_id": post_id, "changes": change or "(nothing would change)",
+                **_will_tag(content or "")}
+
+    def _edit_text(content: str) -> str | None:
+        """Edited text with bare addresses linked; empty means "unchanged"."""
+        from .formatting import link_bare_urls
+
+        return link_bare_urls(content) if content else None
 
     @mcp.tool()
     def edit_post(community_slug: str, post_id: str, title: str = "",
@@ -1526,14 +1574,16 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         confirm=true after they approved it.
         """
         new_title = title or None
-        new_content = content or None
+        new_content = _edit_text(content)
         if not confirm:
             return _draft("DRAFT — nothing was changed", "would_edit",
                           _edit_draft(post_id, new_title, new_content))
         client = _get_client()
         client.group_id_for(community_slug, for_write=True)  # archived guard
-        updated = client.update_post(post_id, title=new_title, content=new_content)
-        return {"status": "edited", "post": _safe_raw(updated)}
+        checks = client.resolve_mentions(community_slug, new_content) if new_content else {}
+        updated = client.update_post(post_id, title=new_title,
+                                     content=checks.get("content", new_content))
+        return {"status": "edited", "post": _safe_raw(updated), **_tag_report(checks)}
 
     @mcp.tool()
     def edit_comment(community_slug: str, comment_id: str, content: str = "",
@@ -1543,14 +1593,15 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         comment_id comes from get_post_comments. A comment has no title, only
         text. Same draft-first rule as edit_post: confirm=false changes nothing.
         """
-        new_content = content or None
+        new_content = _edit_text(content)
         if not confirm:
             return _draft("DRAFT — nothing was changed", "would_edit",
                           _edit_draft(comment_id, None, new_content))
         client = _get_client()
         client.group_id_for(community_slug, for_write=True)  # archived guard
-        updated = client.update_post(comment_id, content=new_content)
-        return {"status": "edited", "comment": _safe_raw(updated)}
+        checks = client.resolve_mentions(community_slug, new_content) if new_content else {}
+        updated = client.update_post(comment_id, content=checks.get("content", new_content))
+        return {"status": "edited", "comment": _safe_raw(updated), **_tag_report(checks)}
 
     def _delete_draft(post_id: str, kind: str) -> dict:
         """What exactly would be deleted — id alone is not reviewable."""
@@ -1800,6 +1851,9 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         preview back. Only call again with confirm=true after the user explicitly
         approved the message text.
         """
+        from .formatting import link_bare_urls
+
+        content = link_bare_urls(content)
         if not confirm:
             return _draft("DRAFT — nothing was sent", "would_send", {
                 "channel_id": channel_id,

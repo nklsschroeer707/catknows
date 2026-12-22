@@ -2533,8 +2533,9 @@ class SkoolClient:
     ) -> dict:
         """Create a normal feed post (§5.1). Returns the created post object.
 
-        `labels` is a category id, `video_links` a YouTube/Loom/Vimeo URL —
-        both optional. `attachments` is a comma-joined list of file ids from
+        `labels` is a category id: Skool refuses a post without one (422 "You
+        must select a category"), this method doesn't check. `video_links` is
+        an optional YouTube/Loom/Vimeo URL. `attachments` is a comma-joined list of file ids from
         `upload_file`, `poll` a poll id from `create_poll`. `notify_members=True`
         is Skool's email broadcast: it emails every member and is subject to
         the group's cooldown.
@@ -2644,6 +2645,165 @@ class SkoolClient:
         uid = user.get("id") or target.get("user_id", "")
         mention = f"[@{name}](obj://user/{uid}) " if (name and uid) else ""
         return {"parent_id": top, "flattened": True, "mention": mention}
+
+    # -- checks right before a post or comment is sent ---------------------------
+    # Lessons from running catknows for real, enforced for every caller of the
+    # MCP tools. They read Skool, so the tools run them only on confirm; a
+    # draft stays free of Skool calls. Each returns ``stop`` ("" = go ahead)
+    # and the text to send. See docs/API.md §5.1 and §5.8.
+
+    MENTION_LOOKUPS_MAX = 10      # plain @names looked up per text, at most
+    EMAIL_COOLDOWN_H = 72         # Skool: one email to all members per 72 hours
+
+    def resolve_mentions(self, community_slug: str, text: str) -> dict:
+        """Plain "@Name" -> ``[@Name](obj://user/<id>)`` where exactly one member fits.
+
+        Each name is looked up in the community's member search (§1.8). A
+        two-word name ("@Bob Miller") must match a member's full name; one word
+        must match one member's first name or handle, and only when the search
+        returned every hit (a cut-off list proves nothing). Anything else stays
+        plain text and is listed under ``not_tagged`` with the reason. Returns
+        ``{content, tagged, not_tagged}``; no request when there is no "@Name".
+        """
+        from .formatting import apply_tags, plain_mentions
+
+        tags: dict = {}
+        tagged: list[str] = []
+        not_tagged: list[dict] = []
+        for i, cand in enumerate(plain_mentions(text)):
+            if i >= self.MENTION_LOOKUPS_MAX:
+                not_tagged.append({"name": cand, "why": f"more than {self.MENTION_LOOKUPS_MAX} "
+                                   "names in one text; the rest were not looked up"})
+                continue
+            key, user, why = self._mention_target(community_slug, cand)
+            if not user:
+                not_tagged.append({"name": cand, "why": why})
+                continue
+            name = _display_name(user)
+            tags[key] = (user["id"], name)
+            tagged.append(name)
+        return {"content": apply_tags(text, tags), "tagged": tagged, "not_tagged": not_tagged}
+
+    def _mention_target(self, community_slug: str, cand: str) -> tuple[str, dict, str]:
+        """(matched text, user, "") for one plain @name, or ("", {}, why)."""
+        first = cand.split(" ")[0]
+        why = "no member of this community has that name"
+        for query in ([cand, first] if " " in cand else [cand]):
+            page = self.search(community_slug, query, kind="members")
+            users = [m.get("user") or {} for m in page.get("members") or []]
+            users = [u for u in users if u.get("id")]
+            total = page.get("totalMembers")
+            complete = isinstance(total, int) and not isinstance(total, bool) \
+                and total <= len(users)
+            if " " in cand:
+                full = [u for u in users if _plain(_display_name(u)) == _plain(cand)]
+                if len(full) == 1:
+                    return cand, full[0], ""
+                if len(full) > 1:
+                    return "", {}, f"several members are called {cand}"
+            want = _plain(first)
+            fits = [u for u in users if want and want in (
+                _plain(u.get("firstName", "") or u.get("first_name", "")),
+                _plain(u.get("name", "")), _plain(_display_name(u)))]
+            if len(fits) > 1:
+                why = f"several members fit '{first}'; write the full name"
+            elif len(fits) == 1 and complete:
+                return first, fits[0], ""
+            elif len(fits) == 1:
+                why = "the member search returned more than one page; not sure who is meant"
+        return "", {}, why
+
+    def _gone(self, post_id: str) -> dict | None:
+        """``GET /posts/{id}``, or None when Skool answers 404 (deleted, §5.9)."""
+        try:
+            return self.post_by_id(post_id) or {}
+        except SkoolHTTPError as e:
+            if e.status == 404 and not isinstance(e, SkoolSecurityChallenge):
+                return None
+            raise
+
+    def comment_checks(self, community_slug: str, post_id: str, content: str,
+                       parent_comment_id: str = "") -> dict:
+        """What has to hold before a comment or reply is sent, and the text to send.
+
+        Stops (``stop``) with ``post_deleted`` / ``comment_deleted`` when Skool
+        no longer has the post or the comment replied to, and with
+        ``already_answered`` (plus ``your_reply``) when the sending account
+        already replied in that thread after the other person's last comment
+        there; a reply of the sender's that tags only somebody else doesn't
+        count. Otherwise ``content`` has its plain @names tagged
+        (:meth:`resolve_mentions`) and, for a reply to a top-level comment, the
+        author of that comment tagged first, unless that is the sender or the
+        text tags them already. A reply to a reply gets its tag from
+        :meth:`reply_target`, as before.
+        """
+        out = {"stop": "", "content": content, "tagged": [], "not_tagged": []}
+        if self._gone(post_id) is None:
+            return {**out, "stop": "post_deleted",
+                    "why": ("Skool no longer has this post (deleted, or this account "
+                            "can't see it). Nothing was sent.")}
+        if not parent_comment_id or parent_comment_id == post_id:
+            out.update(self.resolve_mentions(community_slug, content))
+            return out
+        target = self._gone(parent_comment_id)
+        if target is None:
+            return {**out, "stop": "comment_deleted",
+                    "why": ("Skool no longer has the comment you reply to (deleted). "
+                            "Nothing was sent.")}
+        top = target.get("parent_id") or post_id
+        top = parent_comment_id if top == post_id else top
+        tree = self.comments(post_id, self.group_id_for(community_slug))
+        thread = _thread(tree, top)
+        me = (self.self_user() or {}).get("id", "")
+        node = next((p for p in thread if p.get("id") == parent_comment_id), {})
+        author = node.get("user_id") or (node.get("user") or {}).get("id") \
+            or target.get("user_id", "")
+        earlier = _own_reply_after(thread, me, author)
+        if earlier:
+            return {**out, "stop": "already_answered", "your_reply": earlier,
+                    "why": ("You already replied in this thread after their last comment. "
+                            "Nothing was sent. To add something, edit that reply.")}
+        out.update(self.resolve_mentions(community_slug, content))
+        if top == parent_comment_id and author and author != me \
+                and f"obj://user/{author}" not in out["content"]:
+            name = _display_name(node.get("user") or {})
+            if name:
+                out["content"] = f"[@{name}](obj://user/{author}) {out['content']}"
+                out["tagged"] = [name] + out["tagged"]
+        return out
+
+    def post_checks(self, community_slug: str, content: str, *, labels: str = "",
+                    notify_members: bool = False, now=None) -> dict:
+        """What has to hold before a post is sent, and the text and category to send.
+
+        ``labels`` given as a category name is turned into its id
+        (:meth:`resolve_category`, ``ValueError`` listing the categories when
+        none fits); a 32-character id is taken as is. With ``notify_members``
+        the group's ``last_notify_all`` is read: inside 72 hours it stops with
+        ``email_cooldown`` and ``email_allowed_again_at`` (Skool's own form
+        won't send that email either, §5.1). Then the plain @names are tagged.
+        """
+        from datetime import datetime, timedelta, timezone
+
+        out = {"stop": "", "content": content, "labels": labels,
+               "tagged": [], "not_tagged": []}
+        if labels and not re.fullmatch(r"[0-9a-f]{32}", labels):
+            out["labels"] = self.resolve_category(community_slug, labels)
+        if notify_members:
+            slug = _id_segment(community_slug, "community_slug")
+            group = self.http.get_api2(f"/groups/{slug}") or {}
+            last = _when(_notify_all(group))
+            if last:
+                again = last + timedelta(hours=self.EMAIL_COOLDOWN_H)
+                if (now or datetime.now(timezone.utc)) < again:
+                    return {**out, "stop": "email_cooldown",
+                            "email_allowed_again_at": again.isoformat(timespec="minutes"),
+                            "why": ("Skool sends the email to all members at most once "
+                                    "every 72 hours. Nothing was posted. Post without the "
+                                    "email (notify_members=false) or wait until "
+                                    "email_allowed_again_at.")}
+        out.update(self.resolve_mentions(community_slug, content))
+        return out
 
     def post_by_id(self, post_id: str) -> dict:
         """One post or comment by its id: ``GET api2 /posts/{id}``.
@@ -3170,6 +3330,72 @@ def with_mention(mention: str, content: str) -> str:
     """Prefix ``mention`` unless the text already mentions that user."""
     ref = mention[mention.find("(") + 1:mention.find(")")] if mention else ""
     return content if (not mention or ref in content) else mention + content
+
+
+def _display_name(user: dict) -> str:
+    """"First Last" of a user object in either spelling, else the handle."""
+    first = user.get("firstName") or user.get("first_name") or ""
+    last = user.get("lastName") or user.get("last_name") or ""
+    return " ".join(x for x in (first, last) if x) or user.get("name", "")
+
+
+def _thread(tree: dict, top_id: str) -> list[dict]:
+    """The top-level comment ``top_id`` and every reply under it, as post objects."""
+    roots = list(((tree.get("pinned_post_tree") or {}).get("children")) or []) \
+        + list(((tree.get("post_tree") or {}).get("children")) or [])
+    stack = [n for n in roots if (n.get("post") or {}).get("id") == top_id][:1]
+    out = []
+    while stack:
+        node = stack.pop()
+        out.append(node.get("post") or {})
+        stack.extend(node.get("children") or [])
+    return out
+
+
+def _when(raw):
+    """A Skool time (ns number or digits, or ISO text) as an aware datetime, or None."""
+    from .normalize import _ns_or_iso_to_dt
+
+    if isinstance(raw, str) and raw.isdigit():
+        raw = int(raw)
+    try:
+        return _ns_or_iso_to_dt(raw)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def _notify_all(group: dict):
+    """The group's last email-to-all time, as Skool spells it on api2 or Next.js."""
+    meta = group.get("metadata") or {}
+    for key in ("last_notify_all", "lastNotifyAll"):
+        for src in (meta, group):
+            if src.get(key):
+                return src[key]
+    return None
+
+
+def _own_reply_after(thread: list[dict], me: str, author: str) -> dict:
+    """The sender's reply in ``thread`` after ``author``'s last comment there, or {}.
+
+    A reply that tags people but not ``author`` answered somebody else.
+    """
+    if not me or not author or me == author:
+        return {}
+    theirs = [_when(p.get("created_at")) for p in thread if p.get("user_id") == author]
+    theirs = [t for t in theirs if t]
+    if not theirs:
+        return {}
+    since = max(theirs)
+    for p in sorted(thread, key=lambda p: str(p.get("created_at") or "")):
+        when = _when(p.get("created_at"))
+        text = (p.get("metadata") or {}).get("content", "") or ""
+        if p.get("user_id") != me or not when or when <= since:
+            continue
+        if "obj://user/" in text and f"obj://user/{author}" not in text:
+            continue
+        return {"comment_id": p.get("id", ""), "created_at": p.get("created_at", ""),
+                "content": text[:300]}
+    return {}
 
 
 def _find_comment_user(tree: dict, comment_id: str) -> dict:

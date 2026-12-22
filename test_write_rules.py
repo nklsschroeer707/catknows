@@ -1,0 +1,264 @@
+"""Self-check: the checks a post or comment passes right before it is sent.
+
+Lessons from running catknows for real, enforced in code for every user, with
+no setting. They read Skool, so they run only when the user confirms (a draft
+stays free of Skool calls):
+
+- A plain "@Name" becomes a real tag when exactly one member of the community
+  fits; otherwise it stays text and is reported as not tagged.
+- A reply to a top-level comment tags that comment's author (not the sender,
+  not twice).
+- No comment under a deleted post, no reply to a deleted comment.
+- No second reply: if the sender already answered in that thread after the
+  other person's last comment, nothing is sent and their reply is shown.
+- The email to all members goes out at most once per 72 hours.
+- A post category given by name is turned into its id.
+
+Run: python test_write_rules.py    (no network, no pytest)
+"""
+
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlsplit
+
+from catknows.client import SkoolClient
+from catknows.http import SkoolHTTPError
+
+ME, ANN, BEA = "me1", "u_ann", "u_bea"
+POST, TOP, REPLY, MINE = "post1", "top1", "reply1", "mine1"
+NOW = datetime(2026, 12, 22, 12, 0, tzinfo=timezone.utc)
+
+
+def _node(pid, uid, first, last, created, content="", children=()):
+    return {"post": {"id": pid, "user_id": uid, "created_at": created,
+                     "metadata": {"content": content},
+                     "user": {"id": uid, "first_name": first, "last_name": last}},
+            "children": list(children)}
+
+
+def _tree(*top_children):
+    return {"post_tree": {"children": list(top_children)}}
+
+
+MEMBERS = [
+    {"id": BEA, "firstName": "Bea", "lastName": "Berg", "name": "bea-berg"},
+    {"id": "u_bob1", "firstName": "Bob", "lastName": "Hendricks", "name": "bob-h"},
+    {"id": "u_bob2", "firstName": "Bob", "lastName": "Miller", "name": "bob-m"},
+    {"id": ANN, "firstName": "Ann", "lastName": "Lee", "name": "ann-lee"},
+]
+
+
+class _FakeHTTP:
+    def __init__(self, by_id=None, tree=None, group=None, members=MEMBERS, total=None):
+        self.by_id = by_id or {}
+        self.tree = tree or _tree()
+        self.group = group or {"id": "g1", "metadata": {}}
+        self.members = members
+        self.total = total
+        self.log = []
+
+    def get_api2(self, path):
+        self.log.append(("GET", path))
+        if path == "/self":
+            return {"id": ME}
+        if path.startswith("/groups/"):
+            return self.group
+        if path.startswith(f"/posts/{POST}/comments"):
+            return self.tree
+        pid = path.removeprefix("/posts/")
+        if pid not in self.by_id:
+            raise SkoolHTTPError("404 post not found", 404)
+        return self.by_id[pid]
+
+    def get_next(self, q, slug):
+        self.log.append(("NEXT", q))
+        query = parse_qs(urlsplit(q).query)["q"][0].lower()
+        words = query.split()
+        hits = [u for u in self.members
+                if all(w in f"{u['firstName']} {u['lastName']} {u['name']}".lower() for w in words)]
+        total = len(hits) if self.total is None else self.total
+        return {"pageProps": {"members": [{"id": "m_" + u["id"], "user": u} for u in hits],
+                              "totalMembers": total}}
+
+
+def _client(**kw):
+    c = SkoolClient.__new__(SkoolClient)
+    c.http = _FakeHTTP(**kw)
+    return c
+
+
+EXISTS = {POST: {"id": POST}, TOP: {"id": TOP, "parent_id": POST, "user_id": ANN},
+          REPLY: {"id": REPLY, "parent_id": TOP, "user_id": BEA}}
+
+
+# -- plain @names --------------------------------------------------------------
+
+def test_unique_member_is_tagged():
+    out = _client().resolve_mentions("s", "thanks @Bea and @Ann Lee!")
+    assert out["content"] == ("thanks [@Bea Berg](obj://user/u_bea) and "
+                              "[@Ann Lee](obj://user/u_ann)!"), out
+    assert out["tagged"] == ["Bea Berg", "Ann Lee"] and out["not_tagged"] == [], out
+
+
+def test_ambiguous_and_unknown_stay_text():
+    out = _client().resolve_mentions("s", "@Bob and @Zed, hi")
+    assert out["content"] == "@Bob and @Zed, hi", out
+    names = [n["name"] for n in out["not_tagged"]]
+    assert names == ["Bob", "Zed"], out
+    assert "several" in out["not_tagged"][0]["why"], out
+
+
+def test_full_name_settles_a_shared_first_name():
+    out = _client().resolve_mentions("s", "@Bob Miller see this")
+    assert out["content"] == "[@Bob Miller](obj://user/u_bob2) see this", out
+
+
+def test_first_word_fallback_keeps_the_rest_of_the_sentence():
+    out = _client().resolve_mentions("s", "@Bea Thanks a lot")
+    assert out["content"] == "[@Bea Berg](obj://user/u_bea) Thanks a lot", out
+
+
+def test_a_cut_off_search_is_not_proof_of_uniqueness():
+    out = _client(total=40).resolve_mentions("s", "@Bea hi")
+    assert out["content"] == "@Bea hi" and out["not_tagged"][0]["name"] == "Bea", out
+
+
+def test_no_plain_mention_no_request():
+    c = _client()
+    out = c.resolve_mentions("s", "[@Bea Berg](obj://user/u_bea) hi, mail a@b.co")
+    assert c.http.log == [] and out["tagged"] == [] and out["not_tagged"] == [], c.http.log
+
+
+def test_lookups_are_capped():
+    text = " ".join(f"@Name{chr(97 + i)}" for i in range(14))
+    c = _client()
+    out = c.resolve_mentions("s", text)
+    assert len([x for x in c.http.log if x[0] == "NEXT"]) <= SkoolClient.MENTION_LOOKUPS_MAX
+    assert len(out["not_tagged"]) == 14, out
+
+
+# -- comments: deleted, already answered, author tag ----------------------------
+
+def test_comment_under_a_deleted_post_stops():
+    out = _client(by_id={}).comment_checks("s", POST, "hi")
+    assert out["stop"] == "post_deleted", out
+
+
+def test_reply_to_a_deleted_comment_stops():
+    out = _client(by_id={POST: {"id": POST}}).comment_checks("s", POST, "hi", TOP)
+    assert out["stop"] == "comment_deleted", out
+
+
+def test_reply_to_a_top_level_comment_tags_its_author():
+    tree = _tree(_node(TOP, ANN, "Ann", "Lee", "2026-12-20T10:00:00Z", "question?"))
+    out = _client(by_id=EXISTS, tree=tree).comment_checks("s", POST, "good point", TOP)
+    assert out["stop"] == "", out
+    assert out["content"] == "[@Ann Lee](obj://user/u_ann) good point", out
+    assert "Ann Lee" in out["tagged"], out
+
+
+def test_no_author_tag_when_already_tagged_or_own_comment():
+    tree = _tree(_node(TOP, ANN, "Ann", "Lee", "2026-12-20T10:00:00Z"))
+    out = _client(by_id=EXISTS, tree=tree).comment_checks("s", POST, "@Ann good point", TOP)
+    assert out["content"] == "[@Ann Lee](obj://user/u_ann) good point", out
+    own = _tree(_node(TOP, ME, "Me", "Self", "2026-12-20T10:00:00Z"))
+    by_id = {**EXISTS, TOP: {"id": TOP, "parent_id": POST, "user_id": ME}}
+    out = _client(by_id=by_id, tree=own).comment_checks("s", POST, "more", TOP)
+    assert out["content"] == "more", out
+
+
+def test_top_level_comment_gets_no_author_tag():
+    out = _client(by_id=EXISTS).comment_checks("s", POST, "hello all")
+    assert out["stop"] == "" and out["content"] == "hello all", out
+
+
+def test_already_answered_stops_with_the_earlier_reply():
+    tree = _tree(_node(TOP, ANN, "Ann", "Lee", "2026-12-20T10:00:00Z", "question?", [
+        _node(MINE, ME, "Me", "Self", "2026-12-20T11:00:00Z", "answer one"),
+    ]))
+    out = _client(by_id=EXISTS, tree=tree).comment_checks("s", POST, "answer two", TOP)
+    assert out["stop"] == "already_answered", out
+    assert out["your_reply"]["comment_id"] == MINE, out
+    assert out["your_reply"]["content"] == "answer one", out
+
+
+def test_a_newer_comment_of_theirs_reopens_the_thread():
+    tree = _tree(_node(TOP, ANN, "Ann", "Lee", "2026-12-20T10:00:00Z", "question?", [
+        _node(MINE, ME, "Me", "Self", "2026-12-20T11:00:00Z", "answer one"),
+        _node("ann2", ANN, "Ann", "Lee", "2026-12-20T12:00:00Z", "follow-up?"),
+    ]))
+    out = _client(by_id=EXISTS, tree=tree).comment_checks("s", POST, "answer two", TOP)
+    assert out["stop"] == "", out
+
+
+def test_a_reply_of_mine_to_someone_else_does_not_count():
+    tree = _tree(_node(TOP, ANN, "Ann", "Lee", "2026-12-20T10:00:00Z", "question?", [
+        _node(REPLY, BEA, "Bea", "Berg", "2026-12-20T10:30:00Z", "me too"),
+        _node(MINE, ME, "Me", "Self", "2026-12-20T11:00:00Z",
+              "[@Bea Berg](obj://user/u_bea) yes"),
+    ]))
+    out = _client(by_id=EXISTS, tree=tree).comment_checks("s", POST, "answer", TOP)
+    assert out["stop"] == "", out
+    # ...but it does count for Bea, whose reply it answered
+    out = _client(by_id=EXISTS, tree=tree).comment_checks("s", POST, "again", REPLY)
+    assert out["stop"] == "already_answered", out
+
+
+# -- posts: category, email cooldown -------------------------------------------
+
+def _group(last_ns):
+    return {"id": "g1", "metadata": {"last_notify_all": last_ns}}
+
+
+def _ns(dt):
+    return int(dt.timestamp() * 1_000_000_000)
+
+
+def test_email_inside_72_hours_stops_with_the_next_slot():
+    last = NOW - timedelta(hours=20)
+    out = _client(group=_group(_ns(last))).post_checks(
+        "s", "body", labels="a" * 32, notify_members=True, now=NOW)
+    assert out["stop"] == "email_cooldown", out
+    assert out["email_allowed_again_at"] == (last + timedelta(hours=72)).isoformat(timespec="minutes"), out
+
+
+def test_email_after_72_hours_passes_and_without_email_nothing_is_read():
+    out = _client(group=_group(_ns(NOW - timedelta(hours=73)))).post_checks(
+        "s", "body", labels="a" * 32, notify_members=True, now=NOW)
+    assert out["stop"] == "", out
+    c = _client(group=_group(_ns(NOW)))
+    out = c.post_checks("s", "body", labels="a" * 32, notify_members=False, now=NOW)
+    assert out["stop"] == "" and c.http.log == [], c.http.log
+
+
+def test_email_reads_the_camelcase_spelling_too():
+    group = {"id": "g1", "metadata": {"lastNotifyAll": _ns(NOW - timedelta(hours=1))}}
+    out = _client(group=group).post_checks("s", "b", labels="a" * 32,
+                                           notify_members=True, now=NOW)
+    assert out["stop"] == "email_cooldown", out
+
+
+def test_category_name_becomes_its_id():
+    c = _client()
+    c.post_categories = lambda slug, **kw: [{"id": "c" * 32, "name": "📮 Feedback"}]
+    out = c.post_checks("s", "b", labels="feedback", now=NOW)
+    assert out["labels"] == "c" * 32, out
+    try:
+        c.post_checks("s", "b", labels="nope", now=NOW)
+    except ValueError as e:
+        assert "Feedback" in str(e), e
+    else:
+        raise AssertionError("an unknown category must be refused with the list")
+
+
+def test_category_id_is_taken_as_is_without_a_request():
+    c = _client()
+    out = c.post_checks("s", "b", labels="d" * 32, now=NOW)
+    assert out["labels"] == "d" * 32 and c.http.log == [], c.http.log
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            fn()
+    print("ok: confirm-time checks tag members, stop on deleted posts, double replies "
+          "and an email inside 72 h, and resolve category names")
