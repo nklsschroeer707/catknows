@@ -2729,22 +2729,20 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     def set_join_questions(community_slug: str, questions: list[dict] | None = None,
                            enabled: bool | None = None, confirm: bool = False,
                            draft_id: str = "") -> dict:
-        """REPLACE the questions people answer when they request to join the community (admin), and/or switch them on or off.
+        """REPLACE the questions people answer when they request to join (admin), and/or switch them on or off.
 
-        questions is the whole new list, in order (omit it to keep the list):
-        at most 3 of {question, type, options}. type: text, options (multiple
-        choice, 2 to 4 options) or email (one per community); only options
-        takes options. A question at most 150 characters, an option at most
-        100 (an emoji counts 2), one line each. enabled true/false switches
-        them on or off, omitted keeps it; to remove every question while they
-        are on, pass enabled=false too. Draft-first: confirm=false shows the
-        questions now, the new ones, the planned calls and a draft_id, and
-        changes nothing. Once the user approved, call again with the same
-        arguments, confirm=true and that draft_id: if Skool's list changed
-        since the draft, nothing is sent and a new draft comes back. The calls
-        go out 15 s apart (takes_about_seconds), do not call again while they
-        run; while the questions stay on, applicants may see in-between states.
-        The answer says whether Skool shows the new list after.
+        questions: the whole new list in order (omit = keep), at most 3 of
+        {question, type, options}. type: text, options (2 to 4 options, only
+        this type takes them) or email (one per community). Question max 150
+        chars, option max 100 (emoji counts 2), one line each. enabled:
+        true/false, omitted keeps it; removing every question while on needs
+        enabled=false too. Draft-first: confirm=false shows now vs. new, the
+        planned calls and a draft_id. After the user's yes: same arguments,
+        confirm=true, that draft_id; if Skool's list changed meanwhile nothing
+        is sent and a new draft comes back. Calls go 15 s apart
+        (takes_about_seconds; applicants may see in-between states), don't
+        call again meanwhile. The answer says whether Skool shows the new list
+        after.
         """
         from .http import SkoolSecurityChallenge, _write_gap_s, turned_away
 

@@ -31,7 +31,9 @@ import catknows.mcp_server as m  # noqa: E402
 # (84 in all) to 65,000: 63,200 measured here, 64,341 on hosted-mcp after
 # the merge. Raised on 2026-12-21 for get_join_questions and
 # set_join_questions (86 in all) to 67,000: 65,226 measured here, hosted-mcp
-# about 66,400 after the merge.
+# about 66,400 after the merge. With remove_members (87 in all) and a shorter
+# set_join_questions text on 2026-12-22: 65,591 here, about 66,700 on
+# hosted-mcp. Shorten a description before the next raise.
 BUDGET_CHARS = 67_000
 
 
