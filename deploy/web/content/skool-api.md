@@ -58,7 +58,7 @@ No. catknows uses your normal Skool login. On the hosted version you type your p
 
 ## What catknows does instead
 
-catknows has 87 tools: 36 only read and are on by default, 51 write and appear only when you switch writing on. The hosted version swaps the vault export for two tools of its own: one makes it forget your Skool login, one shows the upgrade card. The full list is on the [Skool MCP page](/skool-mcp#which-tools-does-the-skool-mcp-have). <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (Zweig release-025 78ff021, remove_members + join questions), list_tools gezählt 22.12.2026: 36 ohne, 87 mit Schreib-Schalter -->
+catknows has 75 tools: 35 only read and are on by default, 40 write and appear only when you switch writing on. The hosted version leaves out the vault export, the login and the update tool, and has two tools of its own: one makes it forget your Skool login, one shows the upgrade card. The full list is on the [Skool MCP page](/skool-mcp#which-tools-does-the-skool-mcp-have). <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 658fb0b, 0.3.0), list_tools gezählt 22.12.2026: 35 ohne, 75 mit Schreib-Schalter; hosted 34/74 (test_hosted_catalog.py) -->
 
 You can use it four ways:
 

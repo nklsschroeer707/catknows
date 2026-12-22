@@ -7,13 +7,13 @@ related: get_post_comments, create_post, pull_to_vault, list_members
 
 ## params
 - community_slug: The community whose feed you want, from skool.com/....
-- limit: How many posts. One call stops at 200, or 30 with raw.
-- raw: Skool's unmodified post trees. Very large, keep the limit small.
+- limit: How many posts. One call stops at 200.
 - sort: activity (new comments bubble up), new, or top_day, top_week, top_month, top_year, top_all.
 - unread_only: Only posts you haven't opened yet.
 - category: A feed category by name ("feedback") or by id.
 - author: Only posts this member created, by @handle or full name.
 - offset: Where to continue when the last answer said there are more.
+- unanswered: Of the posts read, only those nobody has commented on yet.
 
 ## why
 `list_posts` is how your AI reads the feed of a Skool community: titles, authors, likes, comment counts, the text itself, the category, and whether there are new comments you haven't seen.
@@ -44,8 +44,8 @@ Each post also carries its id and its URL name, which the other post tools need.
 - At most 200 posts per call. With more, the last entry says `limit_capped` and `next_offset`, and your AI continues.
 - With `author` set, sort, category and unread don't apply. You get that person's posts, most recent activity first. An ambiguous name comes back with the handles to choose from.
 - An unknown category name errors with the list of existing ones, which is handy.
-- `raw` returns huge trees and can blow past what your AI can read in one answer. Leave it off.
 - Comments are not inside the list, only the count. The full thread comes from `get_post_comments`.
+- Post texts over 1,000 characters are cut and marked `truncated`. The whole text comes from `get_post`.
 
 ## faq
 Q: Can it read posts in communities I'm not a member of?

@@ -2,7 +2,7 @@
 title: "Top-earning Skool communities by MRR, read by your AI"
 description: "get_revenue_leaderboard reads Skool's top-earning board: top 100 overall or top 50 per category, with MRR, growth, traffic and your own standing."
 h1: get_revenue_leaderboard, who earns the most on Skool
-related: get_discovery, get_discovery_rank, get_growth
+related: get_discovery, get_discovery_rank, get_community_report
 ---
 
 ## params

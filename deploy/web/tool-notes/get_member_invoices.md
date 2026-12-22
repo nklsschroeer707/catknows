@@ -2,7 +2,7 @@
 title: "Skool payments: one member's invoices in your AI chat"
 description: "get_member_invoices lists a member's Skool invoices with status, amount, tax, attempts, refunds and disputes. Admin only, no card data, no e-mails."
 h1: get_member_invoices, the payment history of one member
-related: list_members, get_growth, get_member_course_progress
+related: list_members, get_community_report, get_member_course_progress
 ---
 
 ## params

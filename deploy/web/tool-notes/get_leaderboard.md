@@ -2,7 +2,7 @@
 title: "Skool leaderboard API for your AI: get_leaderboard"
 description: "get_leaderboard reads a Skool community's points board for all time, 30 days or 7 days: top 10, your own rank, level names and what each level unlocks."
 h1: get_leaderboard, who's on top of the points board
-related: get_admin_metrics, list_members, get_member_course_progress
+related: get_community_report, list_members, get_member_course_progress
 ---
 
 ## params

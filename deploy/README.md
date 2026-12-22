@@ -515,8 +515,14 @@ never reach the counter. The dry run counts nobody.
   `show_upgrade` with an MCP Apps card (`catknows/upgrade_app.py`); from the
   20th free request on, results carry one line "x of 25 free requests left".
   On 1.x the counting and the refusal text work, card and line are missing.
-* **Connecting is free:** `login_to_skool`, `forget_skool_session`,
-  `show_upgrade` and the dashboard never spend a request. Before counting or
+* **Connecting is free:** `forget_skool_session`, `show_upgrade` and the
+  dashboard never spend a request (`login_to_skool` and `update_catknows` are
+  not registered on the hosted server).
+* **Only what returns something counts:** a call that fails (Skool error,
+  refusal, bad argument), a confirm that wrote nothing and a draft that needed
+  no Skool call cost nothing; the request is taken up front and given back.
+  A draft that read Skool (a reply's target, a member list) counts once, also
+  when it refuses, and its confirm is then free. Before counting or
   refusing, the server rereads which Skool account is connected, so an upgrade
   with a newly connected Skool account counts from the next call, not after
   the 4 h client rebuild.

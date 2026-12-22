@@ -7,7 +7,6 @@ related: get_course_tree, get_video_transcript, get_member_course_progress
 
 ## params
 - community_slug: The community whose classroom you want, from skool.com/....
-- raw: Skool's whole page data instead of the short list. Very large, rarely worth it.
 
 ## why
 `get_classroom` lists the courses in a community's Classroom tab. Per course: its id, title, a short description (first 300 characters), the number of modules, whether you have access, how it's locked (open, level, or private/tier) and whether it's still a draft.
@@ -37,7 +36,6 @@ Each row also carries the course id and a description, which your AI can summari
 ## limits
 - This is the course list only. Folders, pages and lesson text are inside each course, read with `get_course_tree`.
 - Descriptions are cut at 300 characters to keep the answer small.
-- `raw` returns Skool's full page data, which can be too big for your AI to read in one go.
 - What you see depends on your account. As a member you see what the classroom shows you, including courses you can't open, marked as no access.
 
 ## faq

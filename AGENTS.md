@@ -65,7 +65,11 @@ over `SkoolClient`; don't duplicate client logic in it.
   calendar, classroom, course
   tree, chat channels, DMs, notifications, join requests, a file's download
   link and `list_my_communities`. Three more are always on without being read
-  tools: `login_to_skool`, `pull_to_vault` and `update_catknows`.
+  tools: `login_to_skool`, `pull_to_vault` and `update_catknows`. The hosted
+  server (per-user sessions on) registers none of those three (no window to
+  open, no shared install to update, no member data on its disk) and adds
+  `forget_skool_session` and `show_upgrade`: 34 tools, 74 with writing
+  (`test_hosted_catalog.py`).
 - `list_my_communities` is the entry point for cross-community questions —
   every other tool needs a slug, and this is where slugs come from. Skool omits
   `role` for communities you own, so it's derived by comparing
@@ -153,12 +157,17 @@ over `SkoolClient`; don't duplicate client logic in it.
   `catknows/upgrade_app.py`, `test_free_requests.py`). An account the paid
   check (`billing.py`) would refuse first spends one free request per tool
   call, counted per Skool account and calendar month in SQLite. Payers never
-  reach the counter. The hosted server also registers `show_upgrade` (MCP Apps
+  reach the counter. The request is taken when the call first asks for a
+  client and given back (`quota.refund`, `mcp_server._counted`) when the call
+  raises or answers with a refusal, a stopped confirm, "unchanged" or the
+  copy-paste block (`_NOT_A_REQUEST`). A draft without a Skool call takes
+  none; a draft that read Skool keeps its request whatever it answers (no free
+  read channel), and a real draft makes its confirm free (`_PREPAID` in the draft gate). The hosted server also registers `show_upgrade` (MCP Apps
   card, `_LOCAL_READ`) and appends "x of 25 free requests left" to results
   from the 20th on. A refusal meant for the person is raised as `ToolRefusal`:
   SDK 2.x masks any other exception as "Error executing tool X". Connect/status
-  tools call `_get_client(free_request=False)` (`login_to_skool`): they never
-  count and never stop at the limit. `--self-check` must pass with the hosted
+  calls use `_get_client(free_request=False)`: they never count and never
+  stop at the limit. `--self-check` must pass with the hosted
   environment too (`test_free_requests.py` runs it).
 - **Every write is logged, and you don't have to do anything for that.**
   `catknows/audit.py` writes one line per write in `http._write_api2` — the one

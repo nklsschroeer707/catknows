@@ -131,6 +131,19 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   drafts first, one write at a time, how to read a course, and which skill
   fits which request.
 
+### Hosted (catknows.app)
+- **Free requests count only what you get.** A call that fails (Skool
+  error, refusal, a wrong argument) gives its free request back, and so does
+  a confirm that wrote nothing. A draft that needs nothing from Skool costs
+  nothing; a draft that reads from Skool (the comment you reply to, the
+  member list for a removal) counts once, and its confirm is then free. So
+  one post, reply or change costs at most one free request.
+- **Two tools less on the hosted server.** `login_to_skool` promised a
+  browser window the server does not have (you connect Skool on
+  catknows.app), and `update_catknows` updated the shared server install;
+  catknows.app is updated by me. Both stay in your own install. The hosted
+  server has 34 tools, 74 with writing.
+
 ## 2026-12-22 (0.2.5)
 
 ### Added

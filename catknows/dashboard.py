@@ -593,6 +593,14 @@ def _indexnow_key() -> str:
     return key if _INDEXNOW_KEY.fullmatch(key) else ""
 
 
+# Tool pages whose tool went into another one (0.3.0): one permanent move each,
+# so links and search results land on the page that answers the same question.
+MOVED_PAGES = {
+    "tools/get-growth": "/tools/get-community-report",
+    "tools/get-admin-metrics": "/tools/get-community-report",
+}
+
+
 async def static_page(request):
     """The legal pages and the generated pages, by path, extension never.
 
@@ -605,6 +613,8 @@ async def static_page(request):
         f = WEB / f"{name}.html"
         return FileResponse(f) if f.exists() else HTMLResponse(
             _page_error("That page isn't published yet."), status_code=404)
+    if moved := MOVED_PAGES.get(name.strip("/")):
+        return RedirectResponse(moved, status_code=301)
     key = _indexnow_key()
     if key and name == f"{key}.txt":
         return PlainTextResponse(key, headers={"Cache-Control": "public, max-age=86400"})

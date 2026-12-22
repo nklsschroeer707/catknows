@@ -4,7 +4,7 @@ title: "Find a Skool member by name: search_members"
 description: "search_members uses Skool's @mention search so your AI finds one person fast: handle, id, points and level. At most 7 hits, no contact data."
 h1: "search_members, finding one person in a big Skool community"
 label: search_members
-updated: 2026-12-20
+updated: 2026-12-22
 schema: article
 faq:
   - q: "Why only 7 results?"
@@ -56,7 +56,6 @@ Then your AI asks you which Sarah you meant, or guesses from context ("the one o
 | `community_slug` | text | required | The community to search in, as in skool.com/your-community. |
 | `query` | text | required | The name or part of it. Required, an empty search is refused. |
 | `limit` | number | `7` | 1 to 7. Only makes the answer shorter, Skool never sends more than 7. |
-| `raw` | true / false | `false` | Skool's records as sent, with secrets and e-mail keys removed. |
 
 ## Limits and gotchas
 

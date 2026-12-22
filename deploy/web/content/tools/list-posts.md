@@ -4,7 +4,7 @@ title: "Read your Skool feed with AI: the list_posts tool"
 description: "list_posts gives your AI the posts of a Skool community, sorted by activity, newest or top, filtered by category, author or unread. Up to 200 per call."
 h1: "list_posts, the Skool feed your AI can read for you"
 label: list_posts
-updated: 2026-12-20
+updated: 2026-12-22
 schema: article
 faq:
   - q: "Can it read posts in communities I'm not a member of?"
@@ -56,26 +56,26 @@ Each post also carries its id and its URL name, which the other post tools need.
 | Parameter | Type | Default | What it means |
 |---|---|---|---|
 | `community_slug` | text | required | The community whose feed you want, from skool.com/.... |
-| `limit` | number | `25` | How many posts. One call stops at 200, or 30 with raw. |
-| `raw` | true / false | `false` | Skool's unmodified post trees. Very large, keep the limit small. |
+| `limit` | number | `25` | How many posts. One call stops at 200. |
 | `sort` | text | `activity` | activity (new comments bubble up), new, or top_day, top_week, top_month, top_year, top_all. |
 | `unread_only` | true / false | `false` | Only posts you haven't opened yet. |
 | `category` | text | empty | A feed category by name ("feedback") or by id. |
 | `author` | text | empty | Only posts this member created, by @handle or full name. |
 | `offset` | number | `0` | Where to continue when the last answer said there are more. |
+| `unanswered` | true / false | `false` | Of the posts read, only those nobody has commented on yet. |
 
 ## Limits and gotchas
 
 - At most 200 posts per call. With more, the last entry says `limit_capped` and `next_offset`, and your AI continues.
 - With `author` set, sort, category and unread don't apply. You get that person's posts, most recent activity first. An ambiguous name comes back with the handles to choose from.
 - An unknown category name errors with the list of existing ones, which is handy.
-- `raw` returns huge trees and can blow past what your AI can read in one answer. Leave it off.
 - Comments are not inside the list, only the count. The full thread comes from `get_post_comments`.
+- Post texts over 1,000 characters are cut and marked `truncated`. The whole text comes from `get_post`.
 
 ## Related tools
 
 - [`get_post_comments`](/tools/get-post-comments): Get the full nested comment thread of a post.
-- [`create_post`](/tools/create-post): Create a real post in the community, as the logged-in user, visible to all members.
+- [`create_post`](/tools/create-post): Create a real post in the community, visible to all members.
 - [`pull_to_vault`](/tools/pull-to-vault): Pull the whole community (members, posts, comments) into an Obsidian vault of Markdown notes with YAML frontmatter.
 - [`list_members`](/tools/list-members): List members of a Skool community: name, role, points, level, last-active, and more.
 

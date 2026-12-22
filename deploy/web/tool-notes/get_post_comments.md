@@ -8,7 +8,6 @@ related: list_posts, create_post, list_members
 ## params
 - community_slug: The community the post lives in, from its skool.com address.
 - post_id: The post's Skool id. Your AI gets it from list_posts.
-- raw: Skool's thread as it comes, unshaped. Large.
 
 ## why
 `get_post_comments` loads the full comment thread of one post: every comment, every reply underneath, who wrote it and when. The feed only shows you counts. This is where the actual conversation is.

@@ -4,7 +4,7 @@ title: "Read and summarise Skool DMs with Claude: read_dms"
 description: "read_dms loads the messages of one Skool chat, oldest to newest, with files. Ask your AI what you promised someone or what a long chat was about."
 h1: "read_dms, catching up on one Skool conversation"
 label: read_dms
-updated: 2026-12-20
+updated: 2026-12-22
 schema: article
 faq:
   - q: "Can it read every DM I ever got?"
@@ -54,7 +54,6 @@ Your AI would add: "You promised the replay on Monday and haven't sent it." Ouch
 |---|---|---|---|
 | `channel_id` | text | required | The chat's id from list_chat_channels. |
 | `count` | number | `30` | How many of the most recent messages you want. More than 50 is fine, catknows walks back for you. |
-| `raw` | true / false | `false` | Skool's messages exactly as sent, instead of the tidy records. |
 
 ## Limits and gotchas
 

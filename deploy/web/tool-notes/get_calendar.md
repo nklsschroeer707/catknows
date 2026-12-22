@@ -8,7 +8,6 @@ related: create_calendar_event, create_post, get_classroom
 ## params
 - community_slug: The community whose calendar you want, from skool.com/....
 - cal_date: A unix timestamp somewhere inside the month you want. 0 means the current month.
-- raw: Skool's whole calendar page instead of the short event list. Very large.
 
 ## why
 `get_calendar` reads the Calendar tab of a Skool community, one month at a time. Each event comes with its title, start and end, time zone, a short description, where it happens (Zoom, Meet, an address, a link, a Skool call) and the cover picture.
@@ -39,7 +38,6 @@ Each row also carries the `event_id`, and events of a series an `occurrence_id`.
 - Descriptions are cut at 300 characters in the short list.
 - Times come as Skool stores them, with the event's own time zone. Converting to yours is your AI's job, and worth double checking around daylight saving changes.
 - You see the calendar of communities you're a member of, with what your account may see there.
-- `raw` returns the full page, which can be too big to read in one answer.
 
 ## faq
 Q: Can it show events from all my communities at once?

@@ -83,13 +83,11 @@ GROUPS: list[tuple[str, str, list[str]]] = [
         "delete_post", "delete_comment", "vote_post", "pin_post", "pin_comment",
         "set_post_comments", "follow_post"]),
     ("Feed categories", "categories", [
-        "create_category", "rename_category", "move_category", "delete_category"]),
+        "edit_category"]),
     ("DMs and chat", "dms", [
-        "list_chat_channels", "read_dms", "send_dm", "start_dm", "mark_chat_read",
-        "mark_chat_unread", "mark_all_chats_read"]),
+        "list_chat_channels", "read_dms", "send_dm", "start_dm", "mark_read"]),
     ("Notifications", "notifications", [
-        "get_notifications", "get_notification_settings", "mark_notification_read",
-        "mark_all_notifications_read", "set_notification_setting"]),
+        "get_notifications", "get_notification_settings", "set_notification_setting"]),
     ("Classroom and courses", "classroom", [
         "get_classroom", "get_course_tree", "get_video_transcript", "create_course",
         "create_course_item", "update_course_item", "publish_course", "move_course_item",
@@ -101,10 +99,9 @@ GROUPS: list[tuple[str, str, list[str]]] = [
     ("Community page and settings", "community", [
         "get_community_about", "get_community_rules", "get_community_levels",
         "get_sidebar_links", "update_about_description", "set_community_images",
-        "add_about_media", "move_about_media", "remove_about_media", "create_sidebar_link",
-        "update_sidebar_link", "delete_sidebar_link", "set_tier_benefits"]),
-    ("Growth and admin numbers", "metrics", [
-        "get_admin_metrics", "get_growth"]),
+        "edit_about_media", "edit_sidebar_link", "set_tier_benefits"]),
+    ("Community report", "metrics", [
+        "get_community_report"]),
     ("Discovery and leaderboards", "discovery", [
         "get_discovery", "get_discovery_rank", "get_leaderboard", "get_revenue_leaderboard"]),
 ]
@@ -168,8 +165,18 @@ def web_sentence(doc: str) -> str:
     return s if s.endswith((".", "!", "?")) else s + "."
 
 
+def _hidden_args(tree: ast.Module) -> set[str]:
+    """`_HIDDEN_ARGS` of the server: arguments it does not offer over MCP (raw)."""
+    for n in tree.body:
+        if isinstance(n, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "_HIDDEN_ARGS" for t in n.targets):
+            return set(ast.literal_eval(n.value))
+    return set()
+
+
 def read_tools(server: Path = SERVER) -> list[Tool]:
     tree = ast.parse(server.read_text(encoding="utf-8"))
+    hidden = _hidden_args(tree)
     tools: list[Tool] = []
 
     def walk(nodes, conds: list[str]) -> None:
@@ -185,7 +192,7 @@ def read_tools(server: Path = SERVER) -> list[Tool]:
                 defaults = [None] * (len(a.args) - len(a.defaults)) + list(a.defaults)
                 params = [Param(x.arg, ast.unparse(x.annotation) if x.annotation else "",
                                 ast.unparse(d) if d is not None else None)
-                          for x, d in zip(a.args, defaults)]
+                          for x, d in zip(a.args, defaults) if x.arg not in hidden]
                 only = ""
                 for c in conds:
                     if c == "sessions.enabled()":

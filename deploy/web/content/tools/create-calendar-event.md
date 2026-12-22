@@ -4,7 +4,7 @@ title: "Create Skool calendar events from your AI chat"
 description: "create_calendar_event drafts a Skool event with time zone, place, reminder, access and repeats. You approve the draft, then it lands in your calendar."
 h1: "create_calendar_event, planning a Skool event by talking"
 label: create_calendar_event
-updated: 2026-12-20
+updated: 2026-12-22
 schema: article
 faq:
   - q: "Can I create repeating events?"
@@ -87,7 +87,7 @@ The table is simplified for reading: the real draft hands back the request catkn
 ## Related tools
 
 - [`get_calendar`](/tools/get-calendar): Get the community calendar: a compact list of events (title, start/end, description, location, cover).
-- [`create_post`](/tools/create-post): Create a real post in the community, as the logged-in user, visible to all members.
+- [`create_post`](/tools/create-post): Create a real post in the community, visible to all members.
 - [`get_classroom`](/tools/get-classroom): Get the community classroom: the course list with titles, descriptions, module counts and access flags.
 
 All tools, grouped: [the catknows tool list](/tools).

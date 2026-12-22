@@ -183,6 +183,7 @@ def _with_audit_context(fn):
 # they are the program deciding, not a model.
 _DRAFT_WINDOW_S = float(os.environ.get("CATKNOWS_DRAFT_WINDOW_S", "1800"))
 _DRAFTS: dict[str, float] = {}  # draft key -> monotonic time it was shown
+_PREPAID: set[str] = set()  # drafts that took a free request (hosted): their confirm is free
 _DRAFTS_MAX = 500
 _NOT_IN_KEY = ("confirm", "draft_id")
 _NEXT_STEP = "Show this draft to the user; call again with confirm=true once they approve."
@@ -240,16 +241,22 @@ def _draft_gate(name: str, fn):
             for k, t in list(_DRAFTS.items()):
                 if now - t > _DRAFT_WINDOW_S:
                     del _DRAFTS[k]
+            _PREPAID.intersection_update(_DRAFTS)
             running = confirm and key in _IN_FLIGHT
             shown_at = _DRAFTS.pop(key, None) if confirm and not running else None
+            prepaid = shown_at is not None and key in _PREPAID
             if shown_at is not None:
+                _PREPAID.discard(key)
                 _IN_FLIGHT.add(key)
         if running:
             return {"status": "IN PROGRESS — the same confirm is running right now; "
                               "nothing more was sent. Wait for its answer.",
                     "next_step": "Do not call again: report the first call's result."}
+        call = upgrade_app.CALL.get()
         if shown_at is not None:
             put_back = True
+            if prepaid and call is not None:
+                call["prepaid"] = True  # its draft took the free request (hosted)
             try:
                 out = fn(**arguments)
                 put_back = _wrote_nothing(out)  # used up once it wrote
@@ -259,13 +266,26 @@ def _draft_gate(name: str, fn):
                     _IN_FLIGHT.discard(key)
                     if put_back:
                         _DRAFTS.setdefault(key, shown_at)
+                        if prepaid:
+                            _PREPAID.add(key)
         early = confirm
+        if call is not None:
+            # Whatever a draft answers, it keeps a request it took: it read
+            # Skool, and a refusal can carry what it read (a member's name and
+            # tier, the current join questions). No free read channel.
+            call["draft_phase"] = True
         out = fn(**{**arguments, "confirm": False})
         with _DRAFTS_LOCK:
             _DRAFTS.pop(key, None)
             _DRAFTS[key] = now
+            # Hosted free tier: a draft that needed Skool took a request and
+            # showed Skool data, so it keeps it; the confirm is then free. A
+            # draft without a Skool call took nothing.
+            if _is_draft(out) and _charged():
+                _PREPAID.add(key)
             while len(_DRAFTS) > _DRAFTS_MAX:
                 _DRAFTS.pop(next(iter(_DRAFTS)))
+            _PREPAID.intersection_update(_DRAFTS)
         if early and isinstance(out, dict):
             out["next_step"] = (
                 "Nothing was written: confirm=true works only after its draft was "
@@ -293,7 +313,7 @@ def _audited_tool(*d_args, **d_kwargs):
                 lambda *a, _fn=audited, **k: _fn(*a, **{**k, "raw": False}))
         if "confirm" in params:
             served = _draft_gate(fn.__name__, served)
-        register(served)
+        register(_counted(served))
         return audited
 
     return decorate
@@ -513,18 +533,80 @@ def _spend_free_request(skool_id: str) -> None:
     unreadable Skool id cannot be counted, so it is refused as before.
     """
     call = upgrade_app.CALL.get()
+    if call is not None and call.get("prepaid"):
+        return  # the confirm of a draft that already took this write's request
     if call is not None and "free" in call:
         use = call["free"]
     else:
         use = quota.consume(skool_id) if skool_id else None
         if call is not None:
-            call["free"] = use
+            call["free"], call["free_id"] = use, skool_id
     if use is None:
         raise ToolRefusal(quota.NO_ID)
     if not use.allowed:
         raise ToolRefusal(quota.limit_reached(use, card=_upgrade_card_on()))
     if call is not None and use.used >= quota.NOTICE_FROM:
         call["notice"] = quota.notice(use)
+
+
+def _charged() -> bool:
+    """This tool call has taken one of the account's free requests and still holds it."""
+    call = upgrade_app.CALL.get()
+    use = call.get("free") if call else None
+    return bool(use is not None and use.allowed and not call.get("refunded"))
+
+
+def _refund_free_request() -> None:
+    """Give this call's free request back (it failed or wrote nothing). No-op otherwise."""
+    if not _charged():
+        return
+    call = upgrade_app.CALL.get()
+    call["refunded"] = True
+    after = quota.refund(call.get("free_id", ""), call["free"])
+    call.pop("notice", None)
+    if after is not None and after.used >= quota.NOTICE_FROM:
+        call["notice"] = quota.notice(after)
+
+
+# Answers that wrote nothing: refusals, a confirm that the checks stopped
+# (_stopped), "unchanged", the hosted copy-paste block. They give the request
+# back, except in a draft (_draft_gate sets draft_phase): a draft that needed
+# Skool keeps its request whatever it answers, and a real draft ("DRAFT",
+# "NOT DELETED") then pays for its confirm.
+_NOT_A_REQUEST = ("REFUSED", "unchanged", "IN PROGRESS", "NOT posted", "NOT written",
+                  "post_deleted", "comment_deleted", "already_answered", "email_cooldown")
+
+
+def _counted(fn):
+    """Fair counting of free requests around one MCP tool call (hosted, free tier).
+
+    The request is taken up front, when the tool first asks for a client
+    (_spend_free_request), so parallel calls cannot get past the limit. It is
+    given back when the call raises (Skool error, refusal, bad argument) or
+    answers with one of _NOT_A_REQUEST. Payers are never counted, so for them
+    this does nothing. Opens the call's dict when no interceptor did (stdio,
+    tests), so the draft gate and the counting see the same call.
+    """
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        token = upgrade_app.CALL.set({}) if upgrade_app.CALL.get() is None else None
+        try:
+            try:
+                out = fn(*args, **kwargs)
+            except BaseException:
+                _refund_free_request()
+                raise
+            status = str(out.get("status", "")) if isinstance(out, dict) else ""
+            call = upgrade_app.CALL.get()
+            if status.startswith(_NOT_A_REQUEST) and not call.get("draft_phase"):
+                _refund_free_request()
+            return out
+        finally:
+            if token is not None:
+                upgrade_app.CALL.reset(token)
+
+    return wrapper
 
 
 def _upgrade_card_on() -> bool:
@@ -696,12 +778,15 @@ def _brief_post(answer, community_slug: str) -> dict:
     return out
 
 
-@mcp.tool()
-def login_to_skool() -> str:
-    """Log in to Skool (opens a browser window on first use). Call this if other tools report auth errors; afterwards the session is persisted and reused silently."""
-    # Connecting is never a free request and never stops at the limit (hosted).
-    _get_client(free_request=False)
-    return "Logged in. Session persisted — future calls run without the browser."
+# Local installs only. The hosted server has no window to open: there the user
+# connects Skool at catknows.app/connect, which the "no session" answer names.
+if not sessions.enabled():
+
+    @mcp.tool()
+    def login_to_skool() -> str:
+        """Log in to Skool (opens a browser window on first use). Call this if other tools report auth errors; afterwards the session is persisted and reused silently."""
+        _get_client(free_request=False)
+        return "Logged in. Session persisted — future calls run without the browser."
 
 
 # -- per-user session tools ----------------------------------------------------
@@ -1977,21 +2062,26 @@ def list_my_communities(raw: bool = False) -> list[dict]:
     return [_jsonable(normalize.my_community(g, my_id)) for g in groups]
 
 
-@mcp.tool()
-def update_catknows(confirm: bool = False) -> dict:
-    """Update the local catknows install (git checkout: pull + reinstall; pip install: upgrade from PyPI).
+# Local installs only. On the hosted server every signed-in user could make the
+# shared install fetch and reinstall itself (/opt/catknows); updates there go
+# through the deploy, not through a tool call.
+if not sessions.enabled():
 
-    confirm=false reports the version and what's new. After installing, the AI
-    client must reconnect: this running server keeps the old code until restarted.
-    """
-    from . import update as _update
+    @mcp.tool()
+    def update_catknows(confirm: bool = False) -> dict:
+        """Update the local catknows install (git checkout: pull + reinstall; pip install: upgrade from PyPI).
 
-    if not confirm:
-        state = _update.check()
-        state["next_step"] = ("Nothing changed. Call again with confirm=true "
-                              "to install what's listed in new_commits.")
-        return state
-    return _update.update()
+        confirm=false reports the version and what's new. After installing, the AI
+        client must reconnect: this running server keeps the old code until restarted.
+        """
+        from . import update as _update
+
+        if not confirm:
+            state = _update.check()
+            state["next_step"] = ("Nothing changed. Call again with confirm=true "
+                                  "to install what's listed in new_commits.")
+            return state
+        return _update.update()
 
 
 # Writes member data to local files, so it only makes sense where the caller

@@ -4,7 +4,7 @@ title: "Skool payments: one member's invoices in your AI chat"
 description: "get_member_invoices lists a member's Skool invoices with status, amount, tax, attempts, refunds and disputes. Admin only, no card data, no e-mails."
 h1: "get_member_invoices, the payment history of one member"
 label: get_member_invoices
-updated: 2026-12-20
+updated: 2026-12-22
 schema: article
 faq:
   - q: "Can I see which members have a failed payment?"
@@ -71,7 +71,7 @@ Asking for EX-0003 in full then adds the decline code and the fees. Invoice numb
 ## Related tools
 
 - [`list_members`](/tools/list-members): List members of a Skool community: name, role, points, level, last-active, and more.
-- [`get_growth`](/tools/get-growth): Growth of a community you own, as on its admin dashboard.
+- [`get_community_report`](/tools/get-community-report): How a community is doing, in one call: size, growth, activity, money, members coming and going, top members, recent posts, rank.
 - [`get_member_course_progress`](/tools/get-member-course-progress): How far one member is in each course of your community (admin only).
 
 All tools, grouped: [the catknows tool list](/tools).

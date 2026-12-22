@@ -4,7 +4,7 @@ title: "Write a Skool post from Claude or ChatGPT: create_post"
 description: "create_post drafts a real Skool post with your AI: text, category, polls, images, video links. You approve the draft first. Never on a schedule."
 h1: "create_post, a Skool post drafted in your AI chat"
 label: create_post
-updated: 2026-12-20
+updated: 2026-12-22
 schema: article
 faq:
   - q: "Can I schedule posts with this?"
@@ -83,6 +83,6 @@ You check it, especially the poll options. After your yes, the same call runs wi
 - [`list_posts`](/tools/list-posts): List posts of a Skool community (title, author, likes, comment count, content, category).
 - [`get_post_comments`](/tools/get-post-comments): Get the full nested comment thread of a post.
 - [`send_dm`](/tools/send-dm): Send a real direct message into an existing chat channel (ids via list_chat_channels).
-- [`create_calendar_event`](/tools/create-calendar-event): Create a calendar event in the community, as the logged-in user.
+- [`create_calendar_event`](/tools/create-calendar-event): Create a calendar event in the community.
 
 All tools, grouped: [the catknows tool list](/tools).

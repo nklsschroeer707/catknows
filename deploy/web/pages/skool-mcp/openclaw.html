@@ -166,12 +166,12 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <ol start="3"><li>Prefer clicking? In the Control UI go to Settings, MCP, and under "Configured servers" pick "Add server". Same result.</li><li>Ask your agent something. On the first Skool call a browser window opens on the Gateway machine. Log in to Skool like always. The session is saved in <code>~/.catknows/skool-profile</code>, and later calls run without a window.</li></ol>
 <p>If your Gateway runs hot reload, the new server is live right away. Otherwise reload or restart the Gateway.</p>
 <h2 id="keep-the-agent-focused">Keep the agent focused</h2>
-<p>An agent with 36 Skool tools can wander. OpenClaw lets you pick which tools a server hands over with <code>--include</code>.  OpenClaw's docs only show <code>--include</code> for remote servers added with <code>--url</code>. I haven't tried it with a local <code>--command</code>, so this one is untested.  For a pure reporting agent it would look like this:</p>
+<p>An agent with 35 Skool tools can wander. OpenClaw lets you pick which tools a server hands over with <code>--include</code>.  OpenClaw's docs only show <code>--include</code> for remote servers added with <code>--url</code>. I haven't tried it with a local <code>--command</code>, so this one is untested.  For a pure reporting agent it would look like this:</p>
 <pre><code class="language-bash">openclaw mcp add catknows --command /absolute/path/to/.venv/bin/skool-mcp-server \
   --include &#x27;list_*,get_*,search_*,read_dms&#x27;</code></pre>
 <p>That should leave the listing, reading and search tools and drop things like the updater and the vault export. Which tool does what is on the <a href="/tools">tools page</a>.  Tools hidden this way? Check <code>toolFilter.include</code> first when the agent says it can't find one.</p>
 <h2 id="writing-off-and-staying-off-for-now">Writing: off, and staying off for now</h2>
-<p>catknows only registers its 51 writing tools when the server starts with <code>CATKNOWS_ALLOW_WRITE=1</code>.  OpenClaw's MCP page mentions an environment for stdio servers but shows no example of how to set it.  I won't guess a field name on a page that posts as you. For now your OpenClaw agent reads, and you post.</p>
+<p>catknows only registers its 40 writing tools when the server starts with <code>CATKNOWS_ALLOW_WRITE=1</code>.  OpenClaw's MCP page mentions an environment for stdio servers but shows no example of how to set it.  I won't guess a field name on a page that posts as you. For now your OpenClaw agent reads, and you post.</p>
 <p>For an agent that runs while you're not looking, read-only is the nicer default anyway. And before you ever switch writing on: Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in <a href="https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md">LEGAL.md</a>.</p>
 <h2 id="try-this-question">Try this question</h2>
 <pre><code class="language-text">Read the last 50 posts in my Skool community. Which questions were asked twice and never answered?</code></pre>
@@ -192,7 +192,7 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <h3 id="how-do-i-add-a-skool-mcp-server-to-openclaw">How do I add a Skool MCP server to OpenClaw?</h3>
 <p>Install catknows with pip, then run openclaw mcp add catknows --command followed by the absolute path to skool-mcp-server in your venv. Check it with openclaw mcp doctor catknows --probe.</p>
 <h3 id="can-my-openclaw-agent-post-on-skool">Can my OpenClaw agent post on Skool?</h3>
-<p>Not by default. catknows starts with 36 reading tools. Writing needs the CATKNOWS_ALLOW_WRITE switch, and OpenClaw's docs don't show yet how to hand a stdio server that variable.</p>
+<p>Not by default. catknows starts with 35 reading tools. Writing needs the CATKNOWS_ALLOW_WRITE switch, and OpenClaw's docs don't show yet how to hand a stdio server that variable.</p>
 <h3 id="does-openclaw-work-with-the-hosted-catknows">Does OpenClaw work with the hosted catknows?</h3>
 <p>OpenClaw can sign in to remote MCP servers with OAuth, but I haven't tested it with my server. The local setup is the safer bet.</p>
   </section>

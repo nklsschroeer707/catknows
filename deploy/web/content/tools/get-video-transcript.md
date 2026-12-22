@@ -4,7 +4,7 @@ title: "Skool video transcript for your AI: get_video_transcript"
 description: "get_video_transcript reads the captions Skool makes for videos it hosts in a post: full text plus timestamps. Turn a 40 minute replay into notes."
 h1: "get_video_transcript, what was said in a Skool video"
 label: get_video_transcript
-updated: 2026-12-20
+updated: 2026-12-22
 schema: article
 faq:
   - q: "Can it transcribe YouTube or Loom videos in a post?"
@@ -69,6 +69,6 @@ Your AI uses `cues` for the timestamps and `transcript` for the summary.
 
 - [`list_posts`](/tools/list-posts): List posts of a Skool community (title, author, likes, comment count, content, category).
 - [`get_course_tree`](/tools/get-course-tree): Read one course's full structure: folders and pages with ids, titles, order and draft state.
-- [`create_post`](/tools/create-post): Create a real post in the community, as the logged-in user, visible to all members.
+- [`create_post`](/tools/create-post): Create a real post in the community, visible to all members.
 
 All tools, grouped: [the catknows tool list](/tools).

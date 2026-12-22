@@ -4,7 +4,7 @@ title: "Summarise a Skool comment thread with get_post_comments"
 description: "get_post_comments loads the whole nested comment thread of one Skool post, replies included, so your AI can summarise it or find open questions."
 h1: "get_post_comments, every reply under a Skool post"
 label: get_post_comments
-updated: 2026-12-20
+updated: 2026-12-22
 schema: article
 faq:
   - q: "Can the AI reply to a comment it found?"
@@ -54,7 +54,6 @@ What the tool really returns is a list: one record per comment with its id, auth
 |---|---|---|---|
 | `community_slug` | text | required | The community the post lives in, from its skool.com address. |
 | `post_id` | text | required | The post's Skool id. Your AI gets it from list_posts. |
-| `raw` | true / false | `false` | Skool's thread as it comes, unshaped. Large. |
 
 ## Limits and gotchas
 
@@ -66,7 +65,7 @@ What the tool really returns is a list: one record per comment with its id, auth
 ## Related tools
 
 - [`list_posts`](/tools/list-posts): List posts of a Skool community (title, author, likes, comment count, content, category).
-- [`create_post`](/tools/create-post): Create a real post in the community, as the logged-in user, visible to all members.
+- [`create_post`](/tools/create-post): Create a real post in the community, visible to all members.
 - [`list_members`](/tools/list-members): List members of a Skool community: name, role, points, level, last-active, and more.
 
 All tools, grouped: [the catknows tool list](/tools).

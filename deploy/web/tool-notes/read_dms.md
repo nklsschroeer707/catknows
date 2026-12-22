@@ -8,7 +8,6 @@ related: list_chat_channels, send_dm, start_dm, search_members
 ## params
 - channel_id: The chat's id from list_chat_channels.
 - count: How many of the most recent messages you want. More than 50 is fine, catknows walks back for you.
-- raw: Skool's messages exactly as sent, instead of the tidy records.
 
 ## why
 `read_dms` loads the messages of one Skool chat: who wrote what, when, plus file names and links of anything attached. Newest last, so it reads like the conversation itself.

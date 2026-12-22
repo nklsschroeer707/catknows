@@ -1,91 +1,87 @@
 {
  "tools": {
   "date": "2026-12-22",
-  "sha256": "6c3a162c117abe1dae19fd57f439a6b9032c226ab30b271caa9439dcab1862ec"
+  "sha256": "9dc6408018b73ca59fada9569fe199f1d1286c5a0ebd2c8245bbb1edd5db5ad8"
  },
  "tools/create-calendar-event": {
-  "date": "2026-12-20",
-  "sha256": "0a221004a47ab2182964d2e3432fc8c332f2eb2c6086d8a1933ab77421cfb572"
+  "date": "2026-12-22",
+  "sha256": "1296963340c3f989b5b3038080d2017f83a5c7e18df4481c8e03112736622a83"
  },
  "tools/create-post": {
-  "date": "2026-12-20",
-  "sha256": "da296488928ca758b75cfb0d23cabf0fba853042fbdd603afffac3fc41cddb40"
- },
- "tools/get-admin-metrics": {
-  "date": "2026-12-20",
-  "sha256": "724b18ebaf2c1be2ef30b8244c96264adcfbea69aec4ee7f80488bff6286ced3"
+  "date": "2026-12-22",
+  "sha256": "dad851173f358c85e297f5ca766ca1417e1655753a83ca6e42ca2297c46f71ac"
  },
  "tools/get-calendar": {
-  "date": "2026-12-20",
-  "sha256": "248ffd9e4f61b00a092a3424ed0f3946b6902d3288aedf57e1a40be6438e4210"
+  "date": "2026-12-22",
+  "sha256": "50f8188e986e293ffca62c29365bb1605c6f8cf4104fd0f78ff1672cb8f5b649"
  },
  "tools/get-classroom": {
-  "date": "2026-12-20",
-  "sha256": "9c269f23a3ac994a46abaa1d10732592c38226e111a833508501ce78aaa9cd25"
+  "date": "2026-12-22",
+  "sha256": "2fd9031f72b54f0cf1b8be0af490203f7ebda492d9e0015c6a4186cec5b6cf42"
+ },
+ "tools/get-community-report": {
+  "date": "2026-12-22",
+  "sha256": "39df95475bc4d5acf3a9898b5267adacce6df4962fcc52bd2255e4915c2e90e3"
  },
  "tools/get-course-tree": {
-  "date": "2026-12-20",
-  "sha256": "649699d1a50de19a8d2ad992b9765485c350b66b41217c2ea2d01384602c9f16"
+  "date": "2026-12-22",
+  "sha256": "318ade1ba7a7518c9a65af9cda9ef1480f89df83ad82245224e95bf96bc4fbc8"
  },
  "tools/get-discovery": {
-  "date": "2026-12-20",
-  "sha256": "625c0b6be76e0af396e752e35db471a034acf3386417dacb93c81225c98d94a3"
- },
- "tools/get-growth": {
-  "date": "2026-12-20",
-  "sha256": "29c8d9ae1e79beac4b1cf6f3618b7db53d1c052614b6ac466dfe2cbb4cb72d52"
+  "date": "2026-12-22",
+  "sha256": "381e8b7e02ee0eac7f353a81ef7ce5fd032e8c4720d5424e3836ebfe701589b5"
  },
  "tools/get-leaderboard": {
-  "date": "2026-12-20",
-  "sha256": "5cbcf8da77ba0de3fb7c9198d43c31fd21c925f10c1e1ed944574656325d5c2d"
+  "date": "2026-12-22",
+  "sha256": "0579db968845099f45ef4ecc7487982ef67057ecb104f209adb583d17f30c009"
  },
  "tools/get-member-course-progress": {
   "date": "2026-12-20",
   "sha256": "36f71ccc8fd70f43cdff8245fccfc5e781928d97b9413dff2a20dc63a42fe448"
  },
  "tools/get-member-invoices": {
-  "date": "2026-12-20",
-  "sha256": "8d18e2aed7c46644631e92c7e90c90f5d19baf9d4c79c824797a3eaf4eb329db"
+  "date": "2026-12-22",
+  "sha256": "61e30c1783dd2c1aecc1d0c6d3991f4f3e8333f05a8a28d1120250736bb07a6f"
  },
  "tools/get-post-comments": {
-  "date": "2026-12-20",
-  "sha256": "4b57c5e83815da7c48aacee7c11cf727126aae5bb90fb349c53c57ca077a437f"
+  "date": "2026-12-22",
+  "sha256": "8a3d2e567660ce1f8495398b78eea761c1b739f17f2754e279f8248e90cabab6"
  },
  "tools/get-video-transcript": {
-  "date": "2026-12-20",
-  "sha256": "7b96b803b93695e712985e300ffb2eb4a67fd53a48605c2e50845930186ccc6f"
+  "date": "2026-12-22",
+  "sha256": "68c668519b3094043966283ae7c46e4c72826e0834dc81e5bc086a26403cb8c8"
  },
  "tools/list-chat-channels": {
-  "date": "2026-12-20",
-  "sha256": "8788a4932deb6b543e73bfc0944409828b92c46e3b1ab658877e732810d8c3b5"
+  "date": "2026-12-22",
+  "sha256": "9e8bc9e906d9c80c7d741133cb339bda5ca2ab7ef04996fcd5865ebbc3af03f5"
  },
  "tools/list-join-requests": {
   "date": "2026-12-20",
   "sha256": "4e5e9e180da0266683a8b62c3154022799b85b8480b26bdc66e0313d52203090"
  },
  "tools/list-members": {
-  "date": "2026-12-21",
-  "sha256": "aad0abb1b17509d254df202cd4ea476008e94838a40ec42eede7fe5bdf7e8ba2"
+  "date": "2026-12-22",
+  "sha256": "a62e40c249bb78d9b4543cf72afb77b17caa1e969510272631f56a5e072eaa4b"
  },
  "tools/list-posts": {
-  "date": "2026-12-20",
-  "sha256": "12727e33e60e6da08e410d111bba5085c981b64e0be37278de2500702196a8ce"
+  "date": "2026-12-22",
+  "sha256": "ec9541ec3057dd3a90524c14011c874ef7b4d6f8f8931575be3c562e28b61b5d"
  },
  "tools/pull-to-vault": {
   "date": "2026-12-20",
   "sha256": "52c171d0fd52fd12bfdfbf7dda723355b9a53d99d4b0b06ec3aabe04fa673c9c"
  },
  "tools/read-dms": {
-  "date": "2026-12-20",
-  "sha256": "9732cb6e68f3867b8045ba6965f9d8bc531ef0ef4ba2c863fa493a858a0a3c4c"
+  "date": "2026-12-22",
+  "sha256": "5a0100770cf4400cee09193148287d49bc90567f4325622ff072100060da24a8"
  },
  "tools/review-join-request": {
   "date": "2026-12-20",
   "sha256": "1f2482a2f6ad02d46fd63589415078774d880370ceb8dc2b1a1bfb870e6911df"
  },
  "tools/search-members": {
-  "date": "2026-12-20",
-  "sha256": "a523e107df100d5eb6ff48a877445ad3db6f727ed51ca5e59f79dd761a114e80"
+  "date": "2026-12-22",
+  "sha256": "6d40cea5a19b52e8a1c4a4f62d77c07769c66a5b11ea2777179291b0074e2717"
  },
  "tools/send-dm": {
   "date": "2026-12-20",

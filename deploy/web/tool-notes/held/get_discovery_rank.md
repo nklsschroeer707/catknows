@@ -2,7 +2,7 @@
 title: "Your Skool Discovery rank, even beyond the top 1000"
 description: "get_discovery_rank tells you as the owner where your community stands on Skool Discovery: overall rank, category rank, visibility and boost status."
 h1: get_discovery_rank, where your community stands on Discovery
-related: get_discovery, get_growth, get_admin_metrics
+related: get_discovery, get_community_report
 ---
 
 ## params

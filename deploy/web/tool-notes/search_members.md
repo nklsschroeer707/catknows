@@ -9,7 +9,6 @@ related: list_members, start_dm, get_member_course_progress
 - community_slug: The community to search in, as in skool.com/your-community.
 - query: The name or part of it. Required, an empty search is refused.
 - limit: 1 to 7. Only makes the answer shorter, Skool never sends more than 7.
-- raw: Skool's records as sent, with secrets and e-mail keys removed.
 
 ## why
 `search_members` answers the small question "who is that?" without loading the whole member list. You type an @ in a Skool comment, a little box pops up with names. That box is exactly what this tool asks.

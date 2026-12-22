@@ -6,7 +6,11 @@ calendar month (UTC). After that the paid check in billing.py refuses as
 before, with a pointer to Skool's plan picker for the catknows community.
 
 What counts as a request: one tool call that billing.refusal() would refuse
-today. Payers, founders and gift exceptions never reach this module, so they
+today, and that returned something. The call takes its request up front (so
+parallel calls cannot overrun 25) and gets it back through refund() when it
+fails or writes nothing (mcp_server._counted): an error, a refusal, a confirm
+that stopped. A draft that needed no Skool call never takes one; a draft that
+read Skool keeps it and makes its own confirm free (mcp_server._draft_gate). Payers, founders and gift exceptions never reach this module, so they
 are never counted and never limited. The dry run (CATKNOWS_KASSE_AB unset)
 refuses no one, so it counts no one either.
 
@@ -106,6 +110,7 @@ class Use:
     resets: date
     limit: int = FREE_LIMIT
     degraded: bool = False  # counted in memory because the file failed
+    month: str = ""  # the month it was counted in, for refund()
 
     @property
     def left(self) -> int:
@@ -157,7 +162,7 @@ def _consume_db(skool_id: str, now: datetime, limit: int) -> Use:
             if n >= limit:
                 con.execute("COMMIT")
                 _remember(skool_id, month, n)
-                return Use(False, n, resets_on(now), limit)
+                return Use(False, n, resets_on(now), limit, month=month)
             con.execute("INSERT INTO free_requests (skool_id, month, n) VALUES (?, ?, 1) "
                         "ON CONFLICT (skool_id, month) DO UPDATE SET n = n + 1", (skool_id, month))
             con.execute("COMMIT")
@@ -165,7 +170,7 @@ def _consume_db(skool_id: str, now: datetime, limit: int) -> Use:
             con.execute("ROLLBACK")
             raise
         _remember(skool_id, month, n + 1)
-        return Use(True, n + 1, resets_on(now), limit)
+        return Use(True, n + 1, resets_on(now), limit, month=month)
     finally:
         con.close()
 
@@ -264,12 +269,12 @@ def _consume_memory(skool_id: str, now: datetime, limit: int) -> Use:
         # mid-month must not hand out the month's 25 a second time.
         n = max(_mem.get(key, 0), _seen.get(key, 0))
         if n >= limit:
-            return Use(False, n, resets_on(now), limit, degraded=True)
+            return Use(False, n, resets_on(now), limit, degraded=True, month=key[1])
         _mem[key] = n + 1
         for d in (_mem, _seen):
             for k in [k for k in d if k[1] != key[1]]:
                 del d[k]
-        return Use(True, n + 1, resets_on(now), limit, degraded=True)
+        return Use(True, n + 1, resets_on(now), limit, degraded=True, month=key[1])
 
 
 # -- the two entry points -----------------------------------------------------
@@ -290,6 +295,48 @@ def consume(skool_id: str, now: datetime | None = None, limit: int = FREE_LIMIT)
         print(f"catknows: free request counter failed, counting in memory: {type(e).__name__}",
               file=sys.stderr)
         return _consume_memory(skool_id, now, limit)
+
+
+def refund(skool_id: str, use: Use) -> Use | None:
+    """Give back the free request `use` took: the call failed or wrote nothing. Never raises.
+
+    Only for a Use that consume() allowed. Counts down in the month it was
+    taken (a call that started on Dec 31 refunds December), never below 0, in
+    the file or, for a request counted in memory, in memory. Returns the count
+    after the refund, or None when nothing could be given back.
+    """
+    if not (use.allowed and use.month and _ID.fullmatch(skool_id or "")):
+        return None
+    key = (skool_id, use.month)
+    if use.degraded:
+        with _mem_lock:
+            n = max(0, _mem.get(key, 0) - 1)
+            _mem[key] = n
+        return Use(True, n, use.resets, use.limit, degraded=True, month=use.month)
+    try:
+        con = _connect(db_path())
+        try:
+            _schema(con, db_path())
+            con.execute("BEGIN IMMEDIATE")
+            try:
+                con.execute("UPDATE free_requests SET n = n - 1 WHERE skool_id = ? AND month = ? AND n > 0",
+                            key)
+                row = con.execute("SELECT n FROM free_requests WHERE skool_id = ? AND month = ?",
+                                  key).fetchone()
+                con.execute("COMMIT")
+            except BaseException:
+                con.execute("ROLLBACK")
+                raise
+        finally:
+            con.close()
+    except Exception as e:
+        print(f"catknows: free request refund failed: {type(e).__name__}", file=sys.stderr)
+        return None
+    n = int(row[0]) if row else 0
+    with _mem_lock:  # the memory fallback must not start from the count before the refund
+        if _seen.get(key, 0) > n:
+            _seen[key] = n
+    return Use(True, n, use.resets, use.limit, month=use.month)
 
 
 def peek(skool_id: str, now: datetime | None = None, limit: int = FREE_LIMIT) -> Use | None:

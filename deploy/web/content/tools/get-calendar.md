@@ -4,7 +4,7 @@ title: "Skool calendar events, read by your AI: get_calendar"
 description: "get_calendar lists the events in a Skool community's calendar for one month: title, start, end, time zone, place and cover. Ask what's on this week."
 h1: "get_calendar, what's coming up in a Skool community"
 label: get_calendar
-updated: 2026-12-20
+updated: 2026-12-22
 schema: article
 faq:
   - q: "Can it show events from all my communities at once?"
@@ -54,7 +54,6 @@ Each row also carries the `event_id`, and events of a series an `occurrence_id`.
 |---|---|---|---|
 | `community_slug` | text | required | The community whose calendar you want, from skool.com/.... |
 | `cal_date` | number | `0` | A unix timestamp somewhere inside the month you want. 0 means the current month. |
-| `raw` | true / false | `false` | Skool's whole calendar page instead of the short event list. Very large. |
 
 ## Limits and gotchas
 
@@ -62,12 +61,11 @@ Each row also carries the `event_id`, and events of a series an `occurrence_id`.
 - Descriptions are cut at 300 characters in the short list.
 - Times come as Skool stores them, with the event's own time zone. Converting to yours is your AI's job, and worth double checking around daylight saving changes.
 - You see the calendar of communities you're a member of, with what your account may see there.
-- `raw` returns the full page, which can be too big to read in one answer.
 
 ## Related tools
 
-- [`create_calendar_event`](/tools/create-calendar-event): Create a calendar event in the community, as the logged-in user.
-- [`create_post`](/tools/create-post): Create a real post in the community, as the logged-in user, visible to all members.
+- [`create_calendar_event`](/tools/create-calendar-event): Create a calendar event in the community.
+- [`create_post`](/tools/create-post): Create a real post in the community, visible to all members.
 - [`get_classroom`](/tools/get-classroom): Get the community classroom: the course list with titles, descriptions, module counts and access flags.
 
 All tools, grouped: [the catknows tool list](/tools).

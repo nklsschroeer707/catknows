@@ -8,7 +8,6 @@ related: search_members, get_member_invoices, get_member_course_progress, pull_t
 ## params
 - community_slug: Which community. It's the part after skool.com/ in the address bar.
 - limit: How many members you want back. One call stops at 200.
-- raw: Skool's own unmodified JSON instead of the tidy records. Big, at most 30 per call.
 - lifecycle: Which members: active, cancelling, churned or banned. Empty is Skool's normal view.
 - sort: Order of the list: newest, last_active or most_points.
 - filters: Flags separated by commas, all must match: admins, online, trials, monthly, annual, one_time, free.

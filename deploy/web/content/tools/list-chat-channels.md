@@ -4,7 +4,7 @@ title: "Skool DM inbox in your AI: list_chat_channels"
 description: "list_chat_channels shows your Skool chats with participants, last message and read receipts. Ask your AI who is waiting for an answer from you."
 h1: "list_chat_channels, your Skool inbox at a glance"
 label: list_chat_channels
-updated: 2026-12-20
+updated: 2026-12-22
 schema: article
 faq:
   - q: "Can it read the messages too?"
@@ -63,6 +63,7 @@ Ella needs an answer from you. Tom read yours. Mia hasn't opened it yet.
 - At most 30 chats per call, that's Skool's limit. Your AI pages back with `offset` for older ones.
 - `read_by_recipient` only says something when your message is the last one. When they wrote last it's empty, there's nothing of yours to read.
 - The read time (`read_at_latest`) is the moment they read it or a bit later, not always the exact second.
+- The last message is shown with its first 200 characters. The whole conversation comes from `read_dms`.
 - Listing only reads, it sends nothing.
 - Chats are always live, they're not cached like other reads.
 

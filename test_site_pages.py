@@ -13,7 +13,7 @@ What must hold (search work, 2026-12-20):
   <h1>, Open Graph pointing at the same address, and JSON-LD that parses.
 * The build refuses content that breaks the contract (description > 155,
   title > 60, bad slug, a second H1, dead internal link, "official" claim,
-  "87 tools" without the 36) and exits non-zero.
+  "75 tools" without the 35) and exits non-zero.
 * The landing's live numbers still get filled in (dashboard._fill_live).
 * The files on disk are what the build produces (nobody forgot to run it).
 
@@ -126,6 +126,13 @@ for p in pages:
     ok(status == 301 and headers["location"] == f"/{p.slug}", f"/{p.slug}/: {status}")
 status, headers, _ = get("/faq/")
 ok(status == 301 and headers["location"] == "/faq", f"/faq/: {status}")
+# Retired tool pages move for good to the page of the tool that took them in.
+for old, new in dashboard.MOVED_PAGES.items():
+    for path in (f"/{old}", f"/{old}/"):
+        status, headers, _ = get(path)
+        ok(status == 301 and headers["location"] == new, f"{path}: {status} {headers.get('location')}")
+    ok(get(new)[0] == 200, f"{new}: the moved page's target must exist")
+    ok(not (WEB / "pages" / f"{old}.html").exists(), f"{old}: moved, so no page of its own")
 
 # -- path tricks: 404, never a file -------------------------------------------------
 for bad in (
@@ -407,7 +414,7 @@ refuses(page_src(body="# Second H1\n\ntext"), "a second H1")
 refuses(page_src(body="See [x](/no-such-page)."), "dead internal link")
 refuses(page_src(body="See [x](other.md)."), "relative link")
 refuses(page_src(body="The official Skool MCP server."), "official claim")
-refuses(page_src(body="It has 87 tools."), "87 tools without the 36")
+refuses(page_src(body="It has 75 tools."), "75 tools without the 35")
 refuses(page_src(slug="skool-mcp", body="No licence named here, $7 or $77."),
         "the pillar's JSON-LD names MIT, so the page must show it")
 refuses(page_src(extra="color: red\n"), "unknown front matter field")
@@ -433,8 +440,8 @@ with tempfile.TemporaryDirectory() as d:   # allowed phrasing passes
     Path(d, "a.md").write_text(page_src(body=(
         "## Setup\n\ncatknows is not an official Skool product. Skool has no official API. "
         "It's not official. It isn't official. It isn’t an official app. "
-        "Unofficial, too. UNOFFICIAL. Keep a to-do list. 87 tools with "
-        "CATKNOWS_ALLOW_WRITE=1, 36 without. [up](#setup), [login](/auth/login?register=1), "
+        "Unofficial, too. UNOFFICIAL. Keep a to-do list. 75 tools with "
+        "CATKNOWS_ALLOW_WRITE=1, 35 without. [up](#setup), [login](/auth/login?register=1), "
         "[home](/), [image](/media/og-image.jpg), [privacy](/privacy), [dpa](/dpa), "
         "[faq](/faq), [robots](/robots.txt), [connect](/connect).")))
     bp.build(Path(d))

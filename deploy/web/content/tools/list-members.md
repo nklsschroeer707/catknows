@@ -4,7 +4,7 @@ title: "Skool MCP list_members: export members with AI"
 description: "list_members hands your AI the member list of a Skool community: points, level, last active, and for admins who pays, who cancels and whose card failed."
 h1: "list_members, your Skool member list inside the AI chat"
 label: list_members
-updated: 2026-12-21
+updated: 2026-12-22
 schema: article
 faq:
   - q: "Can I export my Skool members to a CSV with this?"
@@ -58,7 +58,6 @@ Your AI usually adds a line of its own, something like "Tom hasn't been back sin
 |---|---|---|---|
 | `community_slug` | text | required | Which community. It's the part after skool.com/ in the address bar. |
 | `limit` | number | `25` | How many members you want back. One call stops at 200. |
-| `raw` | true / false | `false` | Skool's own unmodified JSON instead of the tidy records. Big, at most 30 per call. |
 | `lifecycle` | text | empty | Which members: active, cancelling, churned or banned. Empty is Skool's normal view. |
 | `sort` | text | `last_active` | Order of the list: newest, last_active or most_points. |
 | `filters` | text | empty | Flags separated by commas, all must match: admins, online, trials, monthly, annual, one_time, free. |

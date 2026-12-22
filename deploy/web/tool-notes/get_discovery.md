@@ -2,7 +2,7 @@
 title: "Search Skool Discovery from your AI: get_discovery"
 description: "get_discovery reads one page of Skool's Discovery board or its search: rank, name, price, members and category tags. Research a niche before you build."
 h1: get_discovery, Skool's Discovery board as data
-related: get_leaderboard, get_growth
+related: get_leaderboard, get_community_report
 ---
 
 ## params

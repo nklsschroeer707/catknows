@@ -15,6 +15,9 @@ What must hold:
 * from the 20th request on the result carries "x of 25 free requests left",
   appended as its own text block, structured output untouched;
 * one tool call is one request, however often it asks for a client;
+* failures and refusals give their request back, drafts without a Skool call
+  take none; a draft that read Skool keeps it (refusal or not) and a real
+  draft makes its confirm free;
 * show_upgrade is an MCP Apps tool whose card is valid HTML without any
   external resource; it costs no request;
 * the dashboard shows "x of 25" and the stored data is id, month and count only.
@@ -262,6 +265,44 @@ def _probe_dict() -> _Probe:
     return _Probe(members=3, ok=True)
 
 
+@mcp_server.mcp.tool()
+def _probe_read(fail: bool = False) -> dict:
+    """Test-only read tool: asks Skool, or fails the way a Skool error does."""
+    mcp_server._get_client()
+    if fail:
+        raise RuntimeError("Skool answered 500")
+    return {"posts": 2}
+
+
+@mcp_server.mcp.tool()
+def _probe_write(text: str, reads_skool: bool = False, outcome: str = "", confirm: bool = False) -> dict:
+    """Test-only write tool behind the real draft gate.
+
+    reads_skool: the draft looks something up on Skool (like a reply's target).
+    outcome on confirm: "" writes, "refuse", "stop", "unchanged" or "raise" write nothing.
+    """
+    if reads_skool:
+        mcp_server._get_client()
+    if not confirm:
+        if outcome == "draft_refuse":
+            return {"status": "REFUSED — not allowed; nothing was changed."}
+        return {"status": "DRAFT — nothing was written", "would_write": text}
+    mcp_server._get_client()
+    if outcome == "raise":
+        raise RuntimeError("Skool answered 500")
+    if outcome == "refuse":
+        return {"status": "REFUSED — no; nothing was changed."}
+    if outcome == "stop":
+        return {"status": "already_answered", "your_reply": "earlier"}
+    if outcome == "unchanged":
+        return {"status": "unchanged — already so"}
+    WRITES.append(text)
+    return {"status": "written", "id": "w1"}
+
+
+WRITES: list = []
+
+
 def _call_as(subject, fn=None):
     mcp_server._subject = lambda: subject
     try:
@@ -380,6 +421,117 @@ async def _wire():
             r = await client.call_tool("_probe_dict", {})
             assert len(r.content) == 1, r.content
         assert quota.peek("u-pay").used == 0
+    os.environ.pop("CATKNOWS_KASSE_AB", None)
+
+
+async def _fair():
+    """Only reads that return data and confirmed writes take a free request.
+
+    Failures (a Skool error, a bad argument, a refusal, a confirm the checks
+    stopped) give it back; a draft without a Skool call never takes one. A
+    draft that read Skool keeps its request (no free read channel), and its
+    confirm is then free, so one write never costs more than one request.
+    """
+    from mcp import Client
+
+    _db("fair.sqlite")
+    os.environ["CATKNOWS_KASSE_AB"] = "1"
+    mcp_server._DRAFTS.clear()
+    mcp_server._PREPAID.clear()
+    used = lambda: quota.peek("u-free").used  # noqa: E731
+
+    def _status(r):
+        assert not r.is_error, r
+        return json.loads(r.content[0].text)["status"]
+    async with Client(mcp_server.mcp) as client:
+        mcp_server._subject = lambda: "acc-free"
+        call = client.call_tool
+
+        assert not (await call("_probe_read", {})).is_error and used() == 1, "a read with data counts"
+        r = await call("_probe_read", {"fail": True})
+        assert r.is_error and used() == 1, "a failing read gives its request back"
+        r = await call("_probe_read", {"fail": {"no": "bool"}})
+        assert r.is_error and used() == 1, "a bad argument never takes one"
+
+        # Draft without Skool: free. Early confirm turned into a draft: free.
+        r = await call("_probe_write", {"text": "a"})
+        assert _status(r).startswith("DRAFT") and used() == 1, (r, used())
+        r = await call("_probe_write", {"text": "b", "confirm": True})
+        assert _status(r).startswith("DRAFT") and used() == 1, "early confirm = draft, free"
+        r = await call("_probe_write", {"text": "a", "confirm": True})
+        assert _status(r) == "written" and used() == 2, "a confirmed write counts"
+
+        # Confirms that wrote nothing give the request back; the draft stays for a retry.
+        for outcome in ("refuse", "stop", "unchanged", "raise"):
+            await call("_probe_write", {"text": "c", "outcome": outcome})
+            r = await call("_probe_write", {"text": "c", "outcome": outcome, "confirm": True})
+            assert used() == 2, (outcome, used(), r)
+        r = await call("_probe_write", {"text": "c", "outcome": "draft_refuse"})
+        assert used() == 2, "a draft refused before any Skool call is free"
+        # A draft that read Skool keeps its request, refusal or not: drafting is no
+        # free read channel (a refusal can carry what it read).
+        r = await call("_probe_write", {"text": "c", "outcome": "draft_refuse", "reads_skool": True})
+        assert _status(r).startswith("REFUSED") and used() == 3, used()
+        r = await call("_probe_write", {"text": "c", "outcome": "draft_refuse", "reads_skool": True,
+                                        "confirm": True})
+        assert _status(r) == "written" and used() == 4, "a refused draft prepays nothing: its confirm counts"
+        for i in range(3):
+            await call("_probe_write", {"text": "d", "reads_skool": True})
+            assert used() == 5 + i, (i, used())
+        # ... and its confirm is free, even when the month is used up by then.
+        con = sqlite3.connect(os.environ["CATKNOWS_QUOTA_DB"])
+        con.execute("UPDATE free_requests SET n = 25 WHERE skool_id = 'u-free'")
+        con.commit()
+        con.close()
+        r = await call("_probe_write", {"text": "d", "reads_skool": True, "confirm": True})
+        assert not r.is_error and _status(r) == "written", r
+        assert used() == 25 and WRITES[-1] == "d", "the draft paid for its confirm"
+        r = await call("_probe_write", {"text": "d", "reads_skool": True, "confirm": True})
+        assert r.is_error and quota.PLANS_URL in r.content[0].text and WRITES.count("d") == 1, \
+            "the draft is used up: a second confirm is a new draft, and that one needs a request"
+        # At the limit a draft that reads Skool is refused, one without Skool still drafts.
+        r = await call("_probe_write", {"text": "e", "reads_skool": True})
+        assert r.is_error and quota.PLANS_URL in r.content[0].text
+        r = await call("_probe_write", {"text": "e"})
+        assert not r.is_error and _status(r).startswith("DRAFT")
+        r = await call("_probe_read", {})
+        assert r.is_error and quota.PLANS_URL in r.content[0].text and used() == 25
+
+        # A refund near the limit: the notice line shows the count after it.
+        con = sqlite3.connect(os.environ["CATKNOWS_QUOTA_DB"])
+        con.execute("UPDATE free_requests SET n = 21 WHERE skool_id = 'u-free'")
+        con.commit()
+        con.close()
+        await call("_probe_write", {"text": "f", "outcome": "refuse"})
+        r = await call("_probe_write", {"text": "f", "outcome": "refuse", "confirm": True})
+        assert _status(r).startswith("REFUSED"), r
+        assert used() == 21, used()
+        notes = [c.text for c in r.content if "free requests" in getattr(c, "text", "")]
+        assert notes and "4 of 25 free requests left" in notes[0], notes
+
+        # Drafts are per user: another account's confirm of the same arguments writes nothing.
+        await call("_probe_write", {"text": "g"})
+        mcp_server._subject = lambda: "acc-pay"
+        n = len(WRITES)
+        r = await call("_probe_write", {"text": "g", "confirm": True})
+        assert _status(r).startswith("DRAFT") and len(WRITES) == n, "someone else's draft"
+        # A payer: never counted, drafts and confirms as before.
+        r = await call("_probe_write", {"text": "g", "confirm": True})
+        assert _status(r) == "written" and quota.peek("u-pay").used == 0
+
+    # The counter itself: refund counts down in the month it was taken, never below 0.
+    _db("refund.sqlite")
+    u = quota.consume("u-r", DEC)
+    assert quota.refund("u-r", u).used == 0 and quota.peek("u-r", DEC).used == 0
+    assert quota.refund("u-r", u).used == 0, "never below 0"
+    assert quota.refund("u-r", quota.Use(False, 25, u.resets, month=u.month)) is None, "a refused use has nothing to give back"
+    u = quota.consume("u-r", datetime(2026, 12, 31, 23, 59, tzinfo=timezone.utc))
+    quota.consume("u-r", datetime(2027, 1, 1, 0, 1, tzinfo=timezone.utc))
+    quota.refund("u-r", u)
+    assert quota.peek("u-r", DEC).used == 0 and quota.peek("u-r", datetime(2027, 1, 2, tzinfo=timezone.utc)).used == 1
+    mem = quota.Use(True, 3, u.resets, degraded=True, month="2026-12")
+    quota._mem[("u-m", "2026-12")] = 3
+    assert quota.refund("u-m", mem).used == 2 and quota._mem[("u-m", "2026-12")] == 2
     os.environ.pop("CATKNOWS_KASSE_AB", None)
 
 
@@ -503,17 +655,22 @@ def cleanup():
     con.close()
 
 
+def _connect():
+    """What a connect/status call does (login_to_skool locally): never a free request."""
+    mcp_server._get_client(free_request=False)
+
+
 def connect_and_lists():
-    """login_to_skool never counts; untrusted lists; reconnect with another Skool account."""
+    """Connecting never counts; untrusted lists; reconnect with another Skool account."""
     _db("connect.sqlite")
     os.environ["CATKNOWS_KASSE_AB"] = "1"
     for _ in range(30):
-        assert _call_as("acc-free", mcp_server.login_to_skool) == "", "connecting never stops at the limit"
-    assert quota.peek("u-free").used == 0, "login_to_skool spends no free request"
+        assert _call_as("acc-free", _connect) == "", "connecting never stops at the limit"
+    assert quota.peek("u-free").used == 0, "connecting spends no free request"
     for _ in range(25):
         _call_as("acc-free")
     assert quota.PLANS_URL in _call_as("acc-free")
-    assert _call_as("acc-free", mcp_server.login_to_skool) == "", "reconnecting works after the limit"
+    assert _call_as("acc-free", _connect) == "", "reconnecting works after the limit"
 
     # Untrusted or old list: a free account not refused before is neither counted nor refused
     # (the existing fail-open rule); one refused under the last good list is counted.
@@ -593,10 +750,11 @@ if __name__ == "__main__":
     gate()
     connect_and_lists()
     asyncio.run(_wire())
+    asyncio.run(_fair())
     dashboard_view()
     hosted_self_check()
     without_apps()
     tmp.cleanup()
     print("free requests OK (payers never counted, 25 then refusal with plans link, month reset, shared Skool id, "
-          "threads + processes, WAL switch race, broken file (also mid-month), cleanup, login free, untrusted list, reconnect, notice from 20, "
-          "one call = one request, parallel wire calls, purchase, card, dashboard, hosted self-check, no Apps)")
+          "threads + processes, WAL switch race, broken file (also mid-month), cleanup, connecting free, untrusted list, reconnect, notice from 20, "
+          "one call = one request, failures and Skool-free drafts free, Skool-reading drafts count and pay their confirm, parallel wire calls, purchase, card, dashboard, hosted self-check, no Apps)")

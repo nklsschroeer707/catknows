@@ -4,7 +4,7 @@ title: "Skool leaderboard API for your AI: get_leaderboard"
 description: "get_leaderboard reads a Skool community's points board for all time, 30 days or 7 days: top 10, your own rank, level names and what each level unlocks."
 h1: "get_leaderboard, who's on top of the points board"
 label: get_leaderboard
-updated: 2026-12-20
+updated: 2026-12-22
 schema: article
 faq:
   - q: "Can I get the full ranking, not just the top 10?"
@@ -66,7 +66,7 @@ Plus your own line (rank, level, points to the next level) and the level list, f
 
 ## Related tools
 
-- [`get_admin_metrics`](/tools/get-admin-metrics): Get admin metrics for a community you own (growth, engagement).
+- [`get_community_report`](/tools/get-community-report): How a community is doing, in one call: size, growth, activity, money, members coming and going, top members, recent posts, rank.
 - [`list_members`](/tools/list-members): List members of a Skool community: name, role, points, level, last-active, and more.
 - [`get_member_course_progress`](/tools/get-member-course-progress): How far one member is in each course of your community (admin only).
 

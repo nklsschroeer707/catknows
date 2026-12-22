@@ -4,7 +4,7 @@ title: "List Skool courses with AI: the get_classroom tool"
 description: "get_classroom returns the course tiles of a Skool classroom: title, description, module count, access, privacy and draft state, ready for your AI."
 h1: "get_classroom, what's in a Skool classroom"
 label: get_classroom
-updated: 2026-12-20
+updated: 2026-12-22
 schema: article
 faq:
   - q: "Can it see courses I don't have access to?"
@@ -54,13 +54,11 @@ Each row also carries the course id and a description, which your AI can summari
 | Parameter | Type | Default | What it means |
 |---|---|---|---|
 | `community_slug` | text | required | The community whose classroom you want, from skool.com/.... |
-| `raw` | true / false | `false` | Skool's whole page data instead of the short list. Very large, rarely worth it. |
 
 ## Limits and gotchas
 
 - This is the course list only. Folders, pages and lesson text are inside each course, read with `get_course_tree`.
 - Descriptions are cut at 300 characters to keep the answer small.
-- `raw` returns Skool's full page data, which can be too big for your AI to read in one go.
 - What you see depends on your account. As a member you see what the classroom shows you, including courses you can't open, marked as no access.
 
 ## Related tools

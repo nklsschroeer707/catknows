@@ -4,7 +4,7 @@ title: "Search Skool Discovery from your AI: get_discovery"
 description: "get_discovery reads one page of Skool's Discovery board or its search: rank, name, price, members and category tags. Research a niche before you build."
 h1: "get_discovery, Skool's Discovery board as data"
 label: get_discovery
-updated: 2026-12-20
+updated: 2026-12-22
 schema: article
 faq:
   - q: "Can I find my own community's rank with this?"
@@ -67,6 +67,6 @@ With a search, `rank` is the place in that search and `total_ranked` says how ma
 ## Related tools
 
 - [`get_leaderboard`](/tools/get-leaderboard): A community's leaderboard: who has the most points.
-- [`get_growth`](/tools/get-growth): Growth of a community you own, as on its admin dashboard.
+- [`get_community_report`](/tools/get-community-report): How a community is doing, in one call: size, growth, activity, money, members coming and going, top members, recent posts, rank.
 
 All tools, grouped: [the catknows tool list](/tools).
