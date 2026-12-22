@@ -2411,6 +2411,18 @@ instead of the tree — the browser follows it, so we do too. The payload is
 camelCase here and snake_case on api2 (`unitType`/`unit_type`,
 `hasAccess`/`has_access`); readers must take both.
 
+**A lesson's uploaded video.** The tree names it (`video_id` on api2,
+`videoId` on the page) but carries no playback handles. The page opened with
+`&md={moduleId}` does, for that one page: `pageProps.video`
+(`playbackId`, `playbackToken`, `duration`, like a post's `videos[]`, §1.2b)
+next to `pageProps.selectedModule`. From there the captions follow the same
+Mux route as a post's (§1.2b). Measured 2026-11-12 on 27 uploaded lesson
+videos in two communities, all 27 with captions. A page's `transcript`
+metadata is a separate free-text field the creator can fill; when it holds
+text, catknows uses it and skips the video. `client.lesson_transcript`;
+`get_course_tree(pages=...)` reads pages as plain text (§7.3) with these
+transcripts, bounded per answer.
+
 `client.course_tree(course_id, community_slug)` tries api2 first and falls
 back to the page, on 401/403 only (never after 429). That fallback is one more
 request after a 401/403: a caller that must stop on those passes no

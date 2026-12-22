@@ -27,6 +27,7 @@ import inspect
 import json
 import mimetypes
 import os
+import re
 import sys
 from contextlib import redirect_stdout
 from datetime import datetime
@@ -60,8 +61,8 @@ INSTRUCTIONS = (
     "confirm=false returns a draft, show the user its exact text, then "
     "confirm=true only after a clear yes. Posts, comments and DMs in plain "
     "words, no markdown bold or headings. One item at a time, never parallel "
-    "writes. For a whole course read get_course_tree, then the lessons one by "
-    "one. When the request fits a role, use its skill.\n"
+    "writes. To read a whole course call get_course_tree with pages=\"all\" "
+    "and follow next. When the request fits a role, use its skill.\n"
     "Skills: moderate-community (posts, replies, DMs, join requests, "
     "welcomes), community-checkup (numbers, members), build-a-course, "
     "understand-a-course (learn from a course), community-scout (compare "
@@ -283,37 +284,27 @@ def list_members(community_slug: str, limit: int = 25, raw: bool = False,
                  levels: str = "", inactive_days: int = 0) -> list[dict]:
     """List members of a Skool community: name, role, points, level, last-active, and more.
 
-    community_slug is the part after skool.com/ in the URL. Default order is
-    last-active, most recent first. raw=True returns Skool's unmodified JSON
-    (large, at most 30 per call).
+    Default order: last active first. raw=True: Skool's JSON (large, at most 30).
+    Each record has member_id (for get_member_course_progress and
+    get_member_invoices). Admins also get tier, pays, payment_failed (the last
+    charge failed), cancelling, paid_until, lifetime_value.
 
-    Each record has member_id (what get_member_course_progress and
-    get_member_invoices take). As an admin you also get the payment side:
-    tier, pays, payment_failed (the last charge did not go through),
-    cancelling, paid_until, lifetime_value. "Whose payment failed?" = the
-    records with payment_failed true.
+    At most 200 per call. The LAST entry can be a note instead of a member:
+    - {"limit_capped": true, "next_offset": N}: call again with offset=N.
+    - {"capped_by_role": true}: a regular member gets the FIRST PAGE only; a
+      higher limit does not help.
+    - {"incomplete": true}: Skool stopped serving pages; the list is truncated.
 
-    One call returns at most 200 members. Check the LAST list entry, it can be a
-    note instead of a member:
-    - {"limit_capped": true, "next_offset": N}: more exist, call again with
-      offset=N.
-    - {"capped_by_role": true}: you are a regular member here and Skool gives
-      you the FIRST PAGE only. A higher limit does not help. Moderators, admins
-      and owners get every page.
-    - {"incomplete": true}: Skool stopped serving pages. The list is truncated,
-      NOT the whole community.
-
-    Filters (work for regular members too):
-    - lifecycle: active | cancelling | churned | banned (empty = default view)
-    - sort: newest | last_active | most_points (Skool may ignore it for regular
+    Filters (regular members too):
+    - lifecycle: active | cancelling | churned | banned
+    - sort: newest | last_active | most_points (may be ignored for regular
       members)
-    - filters: comma-separated flags out of admins, online, trials, monthly,
-      annual, one_time, free. Flags combine as AND; "annual OR free" needs two
-      calls, merged by you.
-    - tiers: comma-separated tier names (e.g. standard,premium,vip), OR.
-    - course_ids: comma-separated course ids (from get_classroom), AND.
-    - levels: comma-separated levels 1-9 (e.g. 1,2), OR.
-    - inactive_days: only members inactive for N+ days (walks all pages).
+    - filters: comma-separated flags, AND: admins, online, trials, monthly,
+      annual, one_time, free ("annual OR free" = two calls).
+    - tiers: tier names, comma-separated, OR.
+    - course_ids: ids from get_classroom, comma-separated, AND.
+    - levels: 1-9, comma-separated, OR.
+    - inactive_days: only members inactive N+ days (walks all pages).
     """
     kwargs: dict = {}
     for name in _csv_arg(filters):
@@ -1020,27 +1011,152 @@ def get_classroom(community_slug: str, raw: bool = False) -> dict:
     return {"num_courses": len(courses), "courses": courses}
 
 
+# The two doors to a course disagree on spelling: the API answers snake_case,
+# the page camelCase. Same tree, so read both rather than compacting twice.
+def _f(md: dict, *names, default=None):
+    for n in names:
+        if md.get(n) not in (None, ""):
+            return md[n]
+    return default
+
+
+# Reading a course (get_course_tree with `pages`): what one answer may hold.
+# Text and transcripts count together; a page is never split, so the first
+# page of a slice always comes back, however long. The video cap bounds the
+# time one call takes: each uploaded video costs one page read plus its Mux
+# requests.
+_READ_CHARS = 60_000
+_READ_VIDEOS = 8
+
+
+def _page_slice(spec: str, pages: list[tuple[dict, str]]) -> tuple[int, int]:
+    """`pages` = "all", "7", "3-12", "3-" or a folder id -> 0-based [start, stop)."""
+    spec = spec.strip().lower()
+    if spec == "all":
+        return 0, len(pages)
+    if re.fullmatch(r"[0-9a-f]{32}", spec):
+        hits = [i for i, (_, folder_id) in enumerate(pages) if folder_id == spec]
+        if not hits:
+            raise ValueError(f"no page sits in folder {spec}; folder ids come from get_course_tree")
+        return hits[0], hits[-1] + 1
+    m = re.fullmatch(r"(\d+)(?:\s*(-)\s*(\d*))?", spec)
+    if not m or int(m.group(1)) < 1:
+        raise ValueError('pages takes "all", a page number, a range like "3-12" or a folder id')
+    first = int(m.group(1))
+    last = int(m.group(3)) if m.group(3) else (len(pages) if m.group(2) else first)
+    if first > len(pages):
+        raise ValueError(f"the course has {len(pages)} pages")
+    return first - 1, max(first, min(last, len(pages)))
+
+
+def _read_course(client, data: dict, spec: str, community_slug: str) -> dict:
+    """The reading form of a course: pages in display order, bodies as plain text."""
+    from .http import SkoolSecurityChallenge, turned_away
+
+    root = data.get("course") or {}
+    pages: list[tuple[dict, str]] = []  # (page unit, id of its folder or "")
+    folders: dict[str, str] = {}
+
+    def walk(node, folder_id=""):
+        unit = node.get("course") or {}
+        kind = _f(unit, "unit_type", "unitType")
+        if kind == "set":
+            folders[unit.get("id", "")] = (unit.get("metadata") or {}).get("title", "")
+            folder_id = unit.get("id", "")
+        elif kind == "module":
+            pages.append((unit, folder_id))
+        for ch in node.get("children") or []:
+            walk(ch, folder_id)
+
+    walk(data)
+    out = {"course": (root.get("metadata") or {}).get("title", ""),
+           "pages_total": len(pages)}
+    if not pages:
+        return {**out, "pages": []}
+    start, stop = _page_slice(spec, pages)
+    course_name = root.get("name") or ""
+    if not course_name and community_slug:
+        for c in ((client.classroom(community_slug).get("pageProps") or {})
+                  .get("allCourses") or []):
+            if c.get("id") == root.get("id"):
+                course_name = c.get("name") or ""
+    chars = videos = 0
+    rows = []
+    i = start
+    while i < stop:
+        unit, folder_id = pages[i]
+        md = unit.get("metadata") or {}
+        uploaded = _f(md, "video_id", "videoId")
+        given = md.get("transcript")
+        typed = isinstance(given, str) and given.strip()
+        fetch = bool(uploaded and not typed and community_slug and course_name)
+        if rows and fetch and videos >= _READ_VIDEOS:
+            break
+        row = {"n": i + 1, "id": unit.get("id", ""), "title": md.get("title", "")}
+        if folder_id:
+            row["folder"] = folders.get(folder_id, "")
+        if unit.get("state") == 1:
+            row["draft"] = True
+        access = _f(md, "has_access", "hasAccess")
+        if access is not None and not access:
+            row["locked"] = True
+        else:
+            row["text"] = normalize.tiptap_text(md.get("desc") or "")
+            link = _f(md, "video_link", "videoLink")
+            if link:
+                row["video"] = link
+            elif uploaded:
+                row["video"] = "skool"
+                if typed:
+                    row["transcript"] = typed
+                elif not fetch:
+                    row["transcript_missing"] = "pass community_slug to read it"
+                else:
+                    videos += 1
+                    try:
+                        rec = client.lesson_transcript(community_slug, course_name, row["id"])
+                    except Exception as e:  # noqa: BLE001 - one video must not sink the read
+                        if isinstance(e, SkoolSecurityChallenge) or turned_away(e):
+                            raise
+                        rec, row["transcript_missing"] = None, f"error: {type(e).__name__}"
+                    if rec and rec.get("has_transcript"):
+                        row["transcript"] = rec["transcript"]
+                    elif "transcript_missing" not in row:
+                        row["transcript_missing"] = "no captions (no audio track)" if rec else "no video found on the page"
+        size = len(row.get("text", "")) + len(row.get("transcript", ""))
+        if rows and chars + size > _READ_CHARS:
+            break
+        chars += size
+        rows.append(row)
+        i += 1
+    out["pages"] = rows
+    if i < stop:
+        out["next"] = f"{i + 1}-{stop}"
+    return out
+
+
 @mcp.tool()
-def get_course_tree(course_id: str, community_slug: str = "", raw: bool = False) -> dict:
+def get_course_tree(course_id: str, community_slug: str = "", raw: bool = False,
+                    pages: str = "") -> dict:
     """Read one course's full structure: folders and pages with ids, titles, order and draft state.
 
-    course_id comes from get_classroom. Page bodies live here. Child order in
-    the tree is the display order.
+    course_id comes from get_classroom. Page bodies live here as "[v2]"
+    TipTap, the form update_course_item takes back. Child order is the display
+    order.
 
-    Pass community_slug for courses in communities you have NOT joined; without
-    it such a course comes back as a 401.
+    pages="all", "1-10" or a folder id reads the texts instead: pages in order
+    as plain text, Skool-hosted lesson videos with their transcript. One answer
+    holds about 60,000 characters; `next` names the pages that follow.
+
+    Pass community_slug for courses in communities you have NOT joined (else
+    401) and for transcripts.
     """
-    data = _get_client().course_tree(course_id, community_slug)
+    client = _get_client()
+    data = client.course_tree(course_id, community_slug)
     if raw:
         return _safe_raw(data)
-
-    # The two doors disagree on spelling: the API answers snake_case, the page
-    # camelCase. Same tree, so read both rather than compacting twice.
-    def _f(md: dict, *names, default=None):
-        for n in names:
-            if md.get(n) not in (None, ""):
-                return md[n]
-        return default
+    if pages:
+        return _read_course(client, data, pages, community_slug)
 
     def _compact(node):
         unit = node.get("course") or {}
@@ -1338,7 +1454,18 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         from .formatting import plain_mentions
 
         names = plain_mentions(content)
-        return {"will_try_to_tag": [f"@{n}" for n in names]} if names else {}
+        if not names:
+            return {}
+        out: dict = {"will_try_to_tag": [f"@{n}" for n in names]}
+        # "@Anna Danke" is looked up as the full name "Anna Danke" only, so a
+        # capitalised word after a first name quietly costs the tag.
+        two = [n for n in names if " " in n]
+        if two:
+            first = two[0].split(" ", 1)[0]
+            out["tag_note"] = (
+                f"{', '.join('@' + n for n in two)}: tried only as a full name. "
+                f'If only the first name is meant, write "@{first}, ..." with a comma.')
+        return out
 
     def _draft(status: str, key: str, body: dict, *, prose: bool = True,
                not_verified: str = "") -> dict:

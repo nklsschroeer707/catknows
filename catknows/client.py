@@ -593,27 +593,56 @@ class SkoolClient:
         …) are NOT covered — they never reach Mux and each hoster has its own
         transcript path.
         """
-        out = []
-        for v in (self.post_detail(community_slug, post_name)
-                  .get("postTree") or {}).get("videos") or []:
-            rec = {"video_id": v.get("id", ""),
-                   "duration_s": round((v.get("duration") or 0) / 1000, 3),
-                   "has_transcript": False, "transcript": "", "cues": []}
-            master = self.http.get_mux(
-                f"https://stream.mux.com/{v['playbackId']}.m3u8"
-                f"?token={v['playbackToken']}")
-            track = re.search(r'TYPE=SUBTITLES[^\n]*?URI="([^"]+)"', master)
-            if track:
-                playlist = self.http.get_mux(track.group(1))
-                vtt = "".join(
-                    self.http.get_mux(seg) for seg in playlist.splitlines()
-                    if seg and not seg.startswith("#")
-                )
-                rec["cues"] = _vtt_cues(vtt)
-                rec["transcript"] = " ".join(c["text"] for c in rec["cues"])
-                rec["has_transcript"] = bool(rec["cues"])
-            out.append(rec)
-        return out
+        return [self._mux_transcript(v) for v in
+                (self.post_detail(community_slug, post_name)
+                 .get("postTree") or {}).get("videos") or []]
+
+    def _mux_transcript(self, v: dict) -> dict:
+        """One Skool-hosted video's captions, from its playback handles (see above)."""
+        rec = {"video_id": v.get("id", ""),
+               "duration_s": round((v.get("duration") or 0) / 1000, 3),
+               "has_transcript": False, "transcript": "", "cues": []}
+        master = self.http.get_mux(
+            f"https://stream.mux.com/{v['playbackId']}.m3u8"
+            f"?token={v['playbackToken']}")
+        track = re.search(r'TYPE=SUBTITLES[^\n]*?URI="([^"]+)"', master)
+        if track:
+            playlist = self.http.get_mux(track.group(1))
+            vtt = "".join(
+                self.http.get_mux(seg) for seg in playlist.splitlines()
+                if seg and not seg.startswith("#")
+            )
+            rec["cues"] = _vtt_cues(vtt)
+            rec["transcript"] = " ".join(c["text"] for c in rec["cues"])
+            rec["has_transcript"] = bool(rec["cues"])
+        return rec
+
+    def lesson_transcript(self, community_slug: str, course_name: str,
+                          module_id: str) -> dict | None:
+        """The captions of one course page's uploaded video, or None without one.
+
+        The api2 tree names a page's video (``video_id``) but carries no
+        playback handles. The classroom page does, for the page it opens:
+        ``/{slug}/classroom/{courseName}.json?md={moduleId}`` answers
+        ``pageProps.video`` (``playbackId``, ``playbackToken``, ``duration``)
+        next to ``selectedModule`` (docs/API.md §7.1). From there it is the
+        same Mux route as a post's video. Measured 2026-11-12 on 27 uploaded
+        lesson videos in two communities, all 27 with captions.
+
+        ``course_name`` is the course's short ``name`` (the tree root has it),
+        not its id. A page whose ``selectedModule`` is another one gives None
+        rather than the wrong video's captions.
+        """
+        slug = _id_segment(community_slug, "community_slug")
+        pp = self.http.get_next(
+            f"/{slug}/classroom/{quote(str(course_name), safe='')}.json"
+            f"?group={slug}&md={quote(str(module_id), safe='')}", slug,
+        ).get("pageProps") or {}
+        video = pp.get("video") or {}
+        selected = pp.get("selectedModule")
+        if not video.get("playbackId") or (selected and selected != module_id):
+            return None
+        return self._mux_transcript(video)
 
     # -- profile ---------------------------------------------------------------
 

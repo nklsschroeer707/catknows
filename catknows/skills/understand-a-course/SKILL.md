@@ -6,48 +6,51 @@ description: Reads a Skool course the user has access to and turns it into a sum
 # Understand a course
 
 The user is a member and wants to get the most out of a course. You read it
-for them and teach it back. Nothing here changes anything on Skool.
+for them and teach it back. Nothing here changes anything on Skool. Every
+tool call can count against the user's monthly allowance, so read a course
+in as few calls as possible.
 
-## Find the course
+## Read it
 
-1. `list_my_communities` gives the community slugs.
-2. `get_classroom` lists the courses with `id`, `has_access` and
-   `num_modules`. `has_access: false` means the course is locked (a level, a
-   tier, or not a member yet). Tell the user; there is no way around it.
+1. `get_classroom` (slugs from `list_my_communities`) lists the courses with
+   `id`, `has_access` and `num_modules`. `has_access: false` means locked (a
+   level, a tier, or not a member yet). Tell the user; there is no way
+   around it.
+2. `get_course_tree` with `course_id`, `community_slug` and `pages="all"`.
+   You get the pages in order as plain text, numbered, with their folder, and
+   the transcript of each video uploaded to Skool.
+3. If the answer has `next` (for example `"13-30"`), call again with
+   `pages=next` until it is gone. For a course of more than about 60 pages,
+   ask the user first: the whole course, or one folder (pass its id as
+   `pages`) or a range.
 
-## Size it before you read
+A typical course takes one or two calls, a course with many videos a few
+more. Read each answer once and keep short notes per page (title and 2 to 4
+key points); work from those notes afterwards.
 
-`get_course_tree` returns the whole course in one answer, every page text
-included. Check `num_modules` first. For a large course (around 30 pages or
-more) tell the user and ask: the whole course, or one folder or topic first.
+## What a page tells you
 
-## Read lesson by lesson
-
-Go through the tree in its order (the order members see).
-
-- A page's `content` is Skool's `[v2]` format: JSON paragraphs with the
-  words in the `text` fields. Read the words, ignore the markup.
-- After each page, keep a short note: its title and 2 to 4 key points. Work
-  from these notes afterwards instead of the full texts.
-- **Videos.** A page with `video_link` (YouTube, Loom, Vimeo) or an uploaded
-  Skool video has no transcript through catknows. `get_video_transcript`
-  reads videos in community posts (`post_name` from `list_posts`), so use it
-  when a lesson points to such a post. Mark video-only pages as "not read".
-- Skip pages with `is_draft: true`; members do not see them.
+- `text`: the page body. `transcript`: what is said in its Skool video.
+- `video` holding an address (YouTube, Loom, Vimeo): an outside video that
+  catknows cannot read. Mark the page "video not read".
+- `transcript_missing`: the video has no captions or could not be read. Say
+  so for that page.
+- `locked`: the page is closed to this account. `draft`: members do not see
+  it; leave it out unless the user owns the course.
 
 ## Teach it back
 
 Offer what fits the request, one at a time.
 
 - **Summary:** per folder, then the three ideas that carry the course.
-- **Questions:** answer from the notes and name the lesson it comes from.
-  If the course does not cover it, say so before adding your own knowledge.
+- **Questions:** answer from the notes and name the page it comes from. If
+  the course does not cover it, say so before adding your own knowledge.
 - **Quiz:** one question at a time, wait for the answer, then explain.
 - **Study plan:** spread the pages over the time the user has, with what to
   do after each.
 
-Always say what you read and what you could not: video-only pages, locked
-or draft pages. Never fill an unread lesson with a guess.
+Always say what you read and what you could not: outside videos, missing
+transcripts, locked pages. Never fill an unread page with a guess.
 
 ## The creator's work
 
