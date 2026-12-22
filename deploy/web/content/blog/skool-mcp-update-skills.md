@@ -23,7 +23,7 @@ faq:
 - Surprise: the skills don't save tokens. The shorter tool list does.
 - Hosted users have it already. Self-hosted: tell your AI "update catknows".
 
-I announced this in [catnose](https://www.skool.com/cat-knows-1423/the-best-skool-mcp-just-got-better), my Skool community, on 8 December 2026. This is the longer version with all the numbers, including the one I didn't expect.
+I announced this in [catknows](https://www.skool.com/cat-knows-1423/the-best-skool-mcp-just-got-better), my Skool community, on 8 December 2026. This is the longer version with all the numbers, including the one I didn't expect.
 
 ## Why the tool list costs you something
 
@@ -98,7 +98,7 @@ catknows kept growing after this update. Today it has 83 tools: 35 that read and
 
 Make an account on [catknows.app](/), connect your Skool, then add `https://mcp.catknows.app/mcp` to your AI. The clicks are in the [Claude guide](/skool-mcp/claude) and the [ChatGPT guide](/skool-mcp/chatgpt). Want it on your own machine? See the [free open-source guide](/skool-mcp/free-open-source). New to all of this? Start with the [Skool MCP overview](/skool-mcp). More posts are on the [blog](/blog).
 
-Which skill is missing for you? Tell me in catnose what you do in Skool again and again, and I'll try to turn it into a skill 🐾
+Which skill is missing for you? Tell me in the catknows community what you do in Skool again and again, and I'll try to turn it into a skill 🐾
 
 ## Where the numbers come from
 
@@ -112,4 +112,4 @@ Which skill is missing for you? Tell me in catnose what you do in Skool again an
 
 ## About the author
 
-I'm Niklas Schröer. I'm a founder, not a developer, and I build catknows on my own. I run [catnose](https://www.skool.com/cat-knows-1423/about), my Skool community, where I try every update first. The code is on [GitHub](https://github.com/nklsschroeer707/catknows) under the MIT licence. You find me on [Skool](https://www.skool.com/@niklas) too.
+I'm Niklas Schröer. I'm a founder, not a developer, and I build catknows on my own. I run [catknows](https://www.skool.com/cat-knows-1423/about), my Skool community, where I try every update first. The code is on [GitHub](https://github.com/nklsschroeer707/catknows) under the MIT licence. You find me on [Skool](https://www.skool.com/@niklas) too.

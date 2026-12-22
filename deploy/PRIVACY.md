@@ -7,7 +7,7 @@ yourself from the source (locally over stdio, or on your own server), none of
 this applies — no data reaches me, and you are your own controller. For the
 tool's terms of use and Skool-related caveats, see [LEGAL.md](../LEGAL.md).
 
-Last updated: 2026-11-14.
+Last updated: 2026-12-21.
 
 ---
 
@@ -158,27 +158,45 @@ has taken weeks to notice.
 
 ### 2.7 Paid access check
 
-The hosted service is paid through the catnose community on Skool. To know
+The hosted service is paid through the catknows community on Skool. To know
 whether your account may use the tools, the server compares the Skool user id
 inside your stored Skool session (§2.2) with a list of the Skool user ids that
-currently hold a paid tier (Premium or VIP) in catnose. That list holds ids,
+currently hold a paid tier (Premium or VIP) in that community. That list holds ids,
 tier and state (active or cancelling), no names and no email addresses. I read
-it from catnose's ordinary member list, as the owner of that community, when
-someone joins and otherwise about every hour, and copy it to the server. No payment data is involved: Skool
+it from the community's ordinary member list, as the owner of that community, when
+someone joins or buys and otherwise about every six hours, and copy it to the server. No payment data is involved: Skool
 processes the payment, and I neither receive nor store card or billing details.
 
 Founders (accounts created before 18 November 2026, 9am Berlin time) and gift
 recipients pass the check without being on the list. For that the server keeps
 the founders' account ids and the gift entries with their end date.
 
-If the check fails, the tools answer with a link to the community and you get
-one email. Nothing is deleted. The server notes the account id and the time of
-the refusal until you pay again or your account is deleted.
+If the check fails, your account is on the free plan (§2.8) and you get one
+email. Nothing is deleted. The server notes the account id and the time of
+that until you pay again or your account is deleted.
 
 Legal basis: art. 6(1)(b), it is how the paid service you signed up for is
 provided. The check is automated and decides only whether the paid hosted
 service is available to you (art. 22(2)(a)). If you think it got it wrong,
 write to me and I will look myself.
+
+### 2.8 Free requests
+
+Accounts without a paid tier get 25 free requests a month: one request is one
+tool call. To count them, the server keeps one line per Skool account and
+calendar month: the Skool user id from your stored session (§2.2), the month
+(for example 2026-12) and the number of requests. Nothing else: no tool name,
+no arguments, no content, no time of day. Two catknows accounts connected to
+the same Skool account share one count. Accounts with a paid tier, founders and
+gift recipients are never counted.
+
+Lines older than the current month and the two months before it are deleted
+automatically, at least once a day, so a line is kept for about three months
+at most.
+
+Legal basis: art. 6(1)(b), it is how the free plan you use is provided. When the
+25 are used, the tools answer with a link to the plans in the catknows community until the
+next month starts; nothing is deleted.
 
 ## 3. What is *not* done
 
@@ -219,8 +237,9 @@ tools.
 | Usage records (§2.5) | 30 days |
 | Write-audit log (§2.6) | 90 days |
 | Failed-login counters | Reset on success, or after 12 hours |
-| Payer list (§2.7) | Replaced with every new list, about every hour |
-| Refusal note (§2.7) | Until you pay again, or your account is deleted |
+| Payer list (§2.7) | Replaced with every new list, at least every six hours |
+| Free-plan note (§2.7) | Until you pay again, or your account is deleted |
+| Free request count (§2.8) | Current month and the two before it, then deleted |
 
 An account that is never confirmed by email is removed after 30 days.
 
@@ -236,7 +255,9 @@ Two things you can do yourself, immediately:
 - **Delete your Skool session** — call the `forget_skool_session` tool from your
   AI client. It is gone from disk when that returns.
 - **Delete your account** — email me and it is removed, along with your stored
-  session. The write-audit lines from §2.6 age out on their own 90-day clock:
+  session and the free-request line of the Skool account you connected (§2.8).
+  Disconnecting Skool alone keeps that line: it belongs to the Skool account,
+  and it ages out within three months anyway. The write-audit lines from §2.6 age out on their own 90-day clock:
   they are the record of what was written on your behalf, so they are kept for
   that window even after the account is gone, then deleted with everything else.
 

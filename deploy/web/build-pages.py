@@ -60,7 +60,7 @@ SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*")
 # its content for <lastmod>, page name for llms.txt, one line for llms.txt).
 LEGACY = [
     ("", HERE / "index.html", "catknows, the Skool MCP server",
-     "what it does, prices, live numbers from the catnose community"),
+     "what it does, prices, live numbers from the catknows community"),
     ("faq", DEPLOY / "FAQ.md", "FAQ",
      "what to ask, what it can't do, what it costs, where your password goes"),
     ("privacy", DEPLOY / "PRIVACY.md", "Privacy policy", ""),
@@ -491,9 +491,9 @@ def _lint_claims(text: str, where: str) -> None:
                            f"({text[max(0, m.start() - 30):m.end() + 20]!r}). catknows is "
                            "independent and unofficial; only 'not official', 'no official', "
                            "'not an official', 'isn't official' or 'unofficial' are allowed")
-    if re.search(r"\b85\s+(MCP\s+)?tools\b", text) and not (
-            "35" in text and re.search(r"CATKNOWS_ALLOW_WRITE|write", text, re.I)):
-        raise ContentError(f"{where}: mentions 85 tools without saying that 35 are on "
+    if re.search(r"\b87\s+(MCP\s+)?tools\b", text) and not (
+            "36" in text and re.search(r"CATKNOWS_ALLOW_WRITE|write", text, re.I)):
+        raise ContentError(f"{where}: mentions 87 tools without saying that 36 are on "
                            "without the write switch (CATKNOWS_ALLOW_WRITE)")
     if m := _MARKER.search(text):
         raise ContentError(f"{where}: contains the editor marker {m.group(0)!r} "
@@ -636,7 +636,7 @@ def check_software_facts(page_html: str, name: str) -> None:
     licence and both prices are the facts most likely to drift."""
     seen = visible_text(page_html)
     for fact, why in (("MIT", "the licence"), ("$7", "the monthly price"),
-                      ("$77", "the yearly price")):
+                      ("$77", "the yearly price"), ("25 free requests", "the free plan")):
         if fact not in seen:
             raise ContentError(f"{name}: JSON-LD states {why} ({fact}), the page never shows it")
 
@@ -805,7 +805,7 @@ def sitemap(pages: list[Page], lastmods: dict[str, str] | None = None) -> str:
 
 LLMS_INTRO = """# catknows
 
-> catknows is an open-source MCP server that connects your Skool account to AI apps such as Claude, ChatGPT, Gemini and Meta AI. You ask about your communities, members, posts, comments, DMs, Classroom and Discovery rank in plain language. Free to run on your own computer (MIT licence), or $7 a month hosted in Germany. Independent and unofficial, not affiliated with Skool.
+> catknows is an open-source MCP server that connects your Skool account to AI apps such as Claude, ChatGPT, Gemini and Meta AI. You ask about your communities, members, posts, comments, DMs, Classroom and Discovery rank in plain language. Free to run on your own computer (MIT licence), or hosted in Germany with 25 free requests a month and unlimited for $7 a month. Independent and unofficial, not affiliated with Skool.
 
 Author: Niklas Schröer. Source code: https://github.com/nklsschroeer707/catknows
 """
@@ -824,7 +824,7 @@ def llms_txt(pages: list[Page]) -> str:
         out.append(f"- [{name}]({site_meta.url_for(path)})")
     out += ["", "## Optional",
             f"- [GitHub repository]({site_meta.REPO_URL}): code, issues, install steps",
-            f"- [catnose community on Skool]({site_meta.COMMUNITY_URL}): where users share what they build with it",
+            f"- [catknows community on Skool]({site_meta.COMMUNITY_URL}): where users share what they build with it",
             "- MCP endpoint for hosted accounts: https://mcp.catknows.app/mcp (sign-in required)",
             ""]
     return "\n".join(out)

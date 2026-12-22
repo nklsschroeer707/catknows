@@ -23,8 +23,11 @@ encrypted sessions later is the migration you don't want.
 > The token check is `email_verified`, in `may_use_service()` in
 > `catknows/auth_oauth.py`, which every request passes through. Since
 > 2026-11-14 a second check sits in front of every Skool tool: a paid tier in
-> the catnose community on Skool (`catknows/billing.py`, see "Paid access
+> the catknows community on Skool (`catknows/billing.py`, see "Paid access
 > through Skool" below). It is a dry run until `CATKNOWS_KASSE_AB` is set.
+> Since 2026-12-21 an account that check would refuse first gets 25 free
+> requests a month per Skool account (`catknows/quota.py`, see "Free requests"
+> below).
 >
 > The old `catknows_service=true` attribute gated this until 2026-08-14 and no
 > longer does: a per-account approval nobody performs is not a gate, it is a
@@ -105,7 +108,8 @@ apt update && apt install -y python3-venv git
 sudo -u catknows git clone https://github.com/nklsschroeer707/catknows.git /opt/catknows
 cd /opt/catknows
 sudo -u catknows python3 -m venv .venv
-sudo -u catknows .venv/bin/pip install -e ".[mcp]"
+# [hosted]: mcp>=2.2 (MCP Apps for the free-requests card), pyjwt, cryptography, wsproto
+sudo -u catknows .venv/bin/pip install -e ".[hosted]"
 
 # Chromium + its system libraries. --with-deps needs root; the browser lands
 # in PLAYWRIGHT_BROWSERS_PATH so the service user can read it.
@@ -416,7 +420,7 @@ check reachability first when mail "just doesn't send".
 
 ## Paid access through Skool
 
-catknows hosted is billed through the catnose community on Skool (decided
+catknows hosted is billed through the catknows community on Skool (decided
 2026-11-13): Premium or VIP unlocks it, Skool is the merchant of record, this
 box holds no payment data. `catknows/billing.py` has the whole story; the
 operational part:
@@ -427,7 +431,7 @@ operational part:
   is on the payer list. Not connected = no tools anyway; the check applies the
   moment they connect. The Skool account is read from the stored session's
   `auth_token` (a JWT with `user_id`) — this box never asks Skool who pays.
-* **Where the list comes from:** the operator's automation reads catnose's
+* **Where the list comes from:** the operator's automation reads the community's
   ordinary members page with `tiers=premium,vip` every 6 h and pushes it over
   SSH with a key that can only run the receiver. The receiver runs as root
   (it reads Keycloak through docker), so nothing it runs, reads as code or
@@ -464,15 +468,122 @@ operational part:
 * **The switch:** `CATKNOWS_KASSE_AB=1` in `/etc/catknows/env`, then
   `systemctl restart catknows-mcp`. Missing = dry run: nobody is refused, no
   mail, the numbers say who *would* be.
-* **When armed:** an account that is neither founder, exception nor payer gets
-  the community link as the answer of every Skool tool, and one mail through
-  the realm's SMTP account (see "Outbound SMTP is blocked"). Nothing is
-  deleted; login, dashboard and stored session stay. Paying again lets them
-  back in with the next list. `blocked.json` lists who is refused and when.
+* **When armed:** an account that is neither founder, exception nor payer is
+  on the free plan (next section) and gets one mail through the realm's SMTP
+  account (see "Outbound SMTP is blocked"). Once its free requests are used,
+  every Skool tool answers with the plans link. Nothing is deleted; login,
+  dashboard and stored session stay. Paying again makes it unlimited with the
+  next list. `blocked.json` lists who is on the free plan and since when.
 * **Safety:** a list older than 36 h, marked incomplete, or suddenly empty
   refuses no one new (the sender marks the last two; this box checks the age).
   Who was refused under the last good list stays refused. A state file that
   does not parse fails *open* — refusing a paying user is the worse failure.
+
+## Free requests
+
+Since 2026-12-21 every account the paid check would refuse gets 25 free tool
+calls per calendar month (UTC), counted per connected Skool account
+(`catknows/quota.py` has the reasons). Payers, founders and gift exceptions
+never reach the counter. The dry run counts nobody.
+
+* **Where:** one SQLite file, `CATKNOWS_QUOTA_DB`, default
+  `/var/lib/catknows/free-requests.sqlite`. The MCP server creates it (mode
+  0600, WAL) on the first free request; the dashboard only reads it. Both run
+  as `catknows`, and `/var/lib/catknows` is already their `ReadWritePaths`, so
+  there is nothing to create, no migration, no new unit.
+* **What:** `skool_id, month, n`. Rows older than the current month and the two
+  before it are deleted on every count, at most once a day from any hosted
+  tool call and at start (PRIVACY.md §2.8). By hand:
+  `sudo -u catknows /opt/catknows/.venv/bin/python -m catknows.quota purge`.
+* **Deleting an account** (by email, PRIVACY.md §6): first, while the session is
+  still stored, `sudo -u catknows env $(grep -E '^CATKNOWS_SESSION_(DIR|KEY)=' /etc/catknows/env | xargs)
+  /opt/catknows/.venv/bin/python -m catknows.quota forget-account <keycloak id>`,
+  then delete the account in Keycloak. Unconfirmed accounts that the prune
+  timer deletes never have a row: tool calls need a confirmed email.
+* **Backups:** the file holds Skool ids. If `/var/lib/catknows` is backed up,
+  keep those copies no longer than three months, or leave
+  `free-requests.sqlite*` out (losing it only resets this month's counts).
+* **Look at it:** `sudo -u catknows sqlite3 /var/lib/catknows/free-requests.sqlite
+  'select month, count(*), sum(n), sum(n >= 25) from free_requests group by month'`
+  (accounts, requests, accounts at the limit per month).
+* **Broken file:** the server logs `free request counter failed, counting in
+  memory` and keeps counting in memory, still 25 per account and month, until
+  the file works again or the process restarts. Payers are never affected.
+  Move the broken file aside; the next request creates a new one (everyone's
+  count for the month starts again at 0).
+* **Card:** with mcp>=2.2 (the `[hosted]` extra) the server registers
+  `show_upgrade` with an MCP Apps card (`catknows/upgrade_app.py`); from the
+  20th free request on, results carry one line "x of 25 free requests left".
+  On 1.x the counting and the refusal text work, card and line are missing.
+* **Connecting is free:** `login_to_skool`, `forget_skool_session`,
+  `show_upgrade` and the dashboard never spend a request. Before counting or
+  refusing, the server rereads which Skool account is connected, so an upgrade
+  with a newly connected Skool account counts from the next call, not after
+  the 4 h client rebuild.
+* **After an upgrade:** free again as soon as the next payer list arrives. A
+  purchase is seen live by the operator's automation and the list is pushed
+  within minutes; otherwise the list comes every 6 h.
+
+## Announcement mail
+
+PRIVACY.md §8 promises an email to registered users before a material change.
+`deploy/announce.py` sends one text to every account of the catknows realm with a
+confirmed email that is enabled and not a service account, each address once.
+Standard library only; it runs as root with the system `python3 -I` from the
+root checkout, like the billing receiver, and reuses `catknows/billing.py` for
+Keycloak (`docker exec ... psql`) and for the SMTP account, sender and Reply-To
+Keycloak already uses. Nothing secret is read from elsewhere or printed.
+
+The text lives in `deploy/announcements/<name>.txt`: first line `Subject: ...`,
+then the body, sent exactly as written.
+
+```bash
+cd /usr/local/src/catknows && git pull -q            # root checkout, brings the text too
+T=deploy/announcements/free-plan-2026-12.txt
+python3 -I deploy/announce.py --text $T                    # dry run: counts, domains, the text
+python3 -I deploy/announce.py --text $T --test-to you@example.com   # one mail, to you only
+nohup python3 -I deploy/announce.py --text $T --send --yes > /root/announce-send.log 2>&1 &   # everyone
+```
+
+**Without the change pushed yet** (way B): copy the three files into a
+root-only directory with the same layout, the script finds `billing.py` as
+`../catknows/billing.py` next to its own `deploy/`:
+
+```bash
+# from the laptop, out of the checkout
+ssh <server> 'mkdir -m 700 /tmp/ann'
+scp deploy/announce.py deploy/announcements/free-plan-2026-12.txt catknows/billing.py <server>:/tmp/ann/
+# on the server, as root
+install -d -m 700 -o root -g root /root/announce /root/announce/deploy \
+  /root/announce/deploy/announcements /root/announce/catknows
+install -m 644 -o root -g root /tmp/ann/announce.py /root/announce/deploy/announce.py
+install -m 644 -o root -g root /tmp/ann/free-plan-2026-12.txt /root/announce/deploy/announcements/
+install -m 644 -o root -g root /tmp/ann/billing.py /root/announce/catknows/billing.py
+rm -rf /tmp/ann
+cd /root/announce && sha256sum deploy/announce.py catknows/billing.py deploy/announcements/*   # compare with the laptop
+```
+
+Then the same commands from `/root/announce`. The progress file is the same
+(`/var/lib/catknows/announce-free-plan-2026-12.sent`), whichever way. Keep it:
+deleting it means a repeated run mails everyone again.
+
+* **`--send` needs `--yes`.** Without it, it prints how many are still open,
+  the subject and the progress file, and stops. `--pause` is at least 1 s.
+* **Run `--send` under `nohup`** (or tmux): a dropped SSH connection would end
+  it mid-run. Watch it with `tail -f /root/announce-send.log` (no addresses in
+  it) and `wc -l /var/lib/catknows/announce-free-plan-2026-12.sent` (sent plus
+  refused). Done when the log's last line starts with `sent`.
+* **Dry run is the default.** It prints the number of recipients, how many the
+  progress file already has, the domains with at least 3 accounts (the rest as
+  "other") and the text. Never an address.
+* **Resumable.** Each sent address is written as the sha256 of its lower-case
+  form to `/var/lib/catknows/announce-<name>.sent` (0600, root; a symlink or a
+  file owned by someone else is refused). A second run skips those. An address
+  the mail server refuses (no such mailbox) is written as `<hash> refused`,
+  not retried and not counted as an error. Three other SMTP errors in a row
+  stop the run; run the same command again to resume.
+* **Output:** progress every 25, errors as their type, last line
+  `sent N, skipped N (sent before), refused N, errors N`.
 
 ## Testing from the box itself
 
@@ -524,13 +635,18 @@ browser exploit and that session.
 
 ```bash
 sudo -u catknows git -C /opt/catknows pull
-sudo -u catknows /opt/catknows/.venv/bin/pip install -e ".[mcp]"
-systemctl restart catknows-mcp
+sudo -u catknows /opt/catknows/.venv/bin/pip install -e ".[hosted]"
+sudo -u catknows /opt/catknows/.venv/bin/python -c "import mcp.server.apps"   # 2.x present?
+systemctl restart catknows-mcp catknows-dashboard
+# billing.py or sessions.py changed? The root receiver runs its own copy:
+cd /usr/local/src/catknows && git pull -q && sh deploy/billing/install.sh
 ```
 
-The dashboard is a second unit and does not pick up changes from that restart:
-`systemctl restart catknows-dashboard` too when `dashboard.py` or
-`remote_login.py` moved.
+Restart both units every time. The dashboard is a second process and does not
+pick up changes from the MCP restart; it imports `sessions`, `billing` and
+`quota` (free requests), not only `dashboard.py` and `remote_login.py`.
+Website files (`deploy/web/`) are served by the dashboard from `/opt/catknows`,
+so the pull plus that restart publishes them.
 
 ## Usage records and their retention
 

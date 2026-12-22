@@ -10,7 +10,8 @@ Then run build-pages.py as usual; it turns the Markdown into HTML.
 Two sources, one page each:
 
 * catknows/mcp_server.py, read with `ast` (no import, no network, no Skool
-  login): every function under `@mcp.tool()`, its parameters with type and
+  login): every function under `@mcp.tool()` (plus the hosted-only
+  `@apps.tool(...)` functions of catknows/upgrade_app.py), its parameters with type and
   default, whether it sits inside `if os.environ.get("CATKNOWS_ALLOW_WRITE")`
   (a write tool) or behind `sessions.enabled()` (hosted only / local only),
   and the first sentence of its docstring.
@@ -44,6 +45,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 SERVER = REPO / "catknows" / "mcp_server.py"
+# Hosted-only tools registered through the MCP Apps extension (`@apps.tool(...)`),
+# not through `@mcp.tool()`: show_upgrade.
+APPS = REPO / "catknows" / "upgrade_app.py"
 NOTES = HERE / "tool-notes"
 CONTENT = HERE / "content"
 OVERVIEW_OUT = CONTENT / "tools.md"
@@ -65,14 +69,14 @@ SHINGLE = 5
 # The overview's sections. Every tool of the code must be in exactly one.
 GROUPS: list[tuple[str, str, list[str]]] = [
     ("Account and setup", "setup", [
-        "login_to_skool", "forget_skool_session", "update_catknows", "list_my_communities",
+        "login_to_skool", "forget_skool_session", "show_upgrade", "update_catknows", "list_my_communities",
         "pull_to_vault", "update_my_profile"]),
     ("Members", "members", [
         "list_members", "search_members", "get_member_profile", "get_follows",
         "get_member_course_progress", "get_member_invoices", "set_member_tier",
         "remove_members"]),
     ("Join requests", "join-requests", [
-        "list_join_requests", "review_join_request"]),
+        "list_join_requests", "review_join_request", "get_join_questions", "set_join_questions"]),
     ("Posts and comments", "posts", [
         "list_posts", "search_community", "get_post", "get_post_comments", "get_post_likes",
         "get_file_download_url", "create_post", "create_comment", "edit_post", "edit_comment",
@@ -198,7 +202,43 @@ def read_tools(server: Path = SERVER) -> list[Tool]:
     walk(tree.body, [])
     if not tools:
         raise ToolError(f"{server}: no @mcp.tool() functions found")
+    if server == SERVER and APPS.exists():
+        tools += read_apps_tools(APPS)
     return tools
+
+
+def read_apps_tools(path: Path) -> list[Tool]:
+    """`@apps.tool(name=..., description=CONST)` functions: hosted only, read only."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    consts = {}
+    for n in tree.body:
+        if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
+            try:
+                consts[n.targets[0].id] = ast.literal_eval(n.value)
+            except ValueError:
+                pass
+    out = []
+    for n in ast.walk(tree):
+        if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for d in n.decorator_list:
+            if not (isinstance(d, ast.Call) and ast.unparse(d.func) == "apps.tool"):
+                continue
+            kw = {k.arg: k.value for k in d.keywords}
+            name = ast.literal_eval(kw["name"]) if "name" in kw else n.name
+            desc = kw.get("description")
+            doc = (consts.get(desc.id) if isinstance(desc, ast.Name) else
+                   ast.literal_eval(desc) if desc is not None else ast.get_docstring(n))
+            a = n.args
+            defaults = [None] * (len(a.args) - len(a.defaults)) + list(a.defaults)
+            out.append(Tool(
+                name=name, write=False, only="hosted",
+                params=[Param(x.arg, ast.unparse(x.annotation) if x.annotation else "",
+                              ast.unparse(dv) if dv is not None else None)
+                        for x, dv in zip(a.args, defaults)],
+                returns=ast.unparse(n.returns) if n.returns else "",
+                summary=web_sentence(doc or name)))
+    return out
 
 
 def counts(tools: list[Tool]) -> dict[str, int]:
@@ -206,6 +246,12 @@ def counts(tools: list[Tool]) -> dict[str, int]:
     local = [t for t in tools if t.only != "hosted"]
     return {"all": len(local), "read": sum(not t.write for t in local),
             "write": sum(t.write for t in local)}
+
+
+def hosted_counts(tools: list[Tool]) -> dict[str, int]:
+    """What the hosted server registers: with the write switch (always on there) and without."""
+    hosted = [t for t in tools if t.only != "local"]
+    return {"all": len(hosted), "read": sum(not t.write for t in hosted)}
 
 
 def check_groups(tools: list[Tool]) -> None:
@@ -443,12 +489,14 @@ def overview_markdown(tools: list[Tool], notes: dict[str, Note], updated: str) -
         "",
     ]
     if hosted_only or local_only:
+        h = hosted_counts(tools)
+        only_here = lambda names: " ".join(  # noqa: E731
+            f"`{n}`: {by_name[n].summary}" for n in names)
         out += [
-            "The hosted server and your own install differ in one tool each: "
-            + ", ".join(f"`{n}`" for n in local_only) + " writes files to your disk, so it "
-            "exists only on your own computer; "
-            + ", ".join(f"`{n}`" for n in hosted_only) + " deletes your stored Skool session, "
-            "so it exists only on the hosted server. The count above is the same for both.",
+            "The hosted server and your own install differ a little. Only on your own "
+            f"computer: {only_here(local_only)} Only on the hosted server: "
+            f"{only_here(hosted_only)} So the hosted server has {h['all']} tools, "
+            f"{h['read']} of them without the write switch.",
             "",
         ]
     out += [f"Tools with a link have their own page with examples. "

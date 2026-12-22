@@ -1,10 +1,10 @@
 ---
 slug: skool-mcp
 title: "Skool MCP: does Skool have one? Setup, tools, price"
-description: "What a Skool MCP is, whether Skool has one, and how to connect Skool to Claude or ChatGPT. Open source, free to self-host or $7 a month hosted."
+description: "What a Skool MCP is, whether Skool has one, and how to connect Skool to Claude or ChatGPT. Open source, free to self-host, 25 free requests hosted."
 h1: "Skool MCP: connect your Skool community to your AI"
 label: Skool MCP
-updated: 2026-12-20
+updated: 2026-12-21
 schema: article
 faq:
   - q: "Does Skool have an MCP server?"
@@ -14,7 +14,7 @@ faq:
   - q: "Can I use a Skool MCP with ChatGPT?"
     a: "Yes, if your plan lets you add a custom MCP server. Go to chatgpt.com/plugins, click the plus button, pick Add custom MCP server and paste https://mcp.catknows.app/mcp. As of December 2026, OpenAI lists this for Business and Enterprise/Edu, in the browser only."
   - q: "Is there a free Skool MCP?"
-    a: "catknows is free when you run it on your own computer, and that part stays free forever. The hosted version on my server costs $7 a month or $77 a year."
+    a: "catknows is free when you run it on your own computer, and that part stays free forever. The hosted version on my server gives every Skool account 25 free requests a month, and unlimited costs $7 a month or $77 a year."
   - q: "Where is the Skool MCP on GitHub?"
     a: "The code is at github.com/nklsschroeer707/catknows under the MIT licence. The hosted service runs the same code."
   - q: "Is Skool a CRM?"
@@ -25,9 +25,9 @@ faq:
     a: "No. catknows is independent and unofficial, not affiliated with Skool. It only sees what your own Skool login sees."
 ---
 
-Skool has no official MCP server and no public API, so every Skool MCP server is built outside Skool. catknows is one, and I built it. You connect your own Skool login once, then ask Claude, ChatGPT or any AI that speaks MCP about your members, posts, comments and DMs. Free on your own computer, $7 a month on my server in Germany. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), gelesen 20.12.2026; Antwort Titelfrage nach Gegenprüfung Punkt 8 -->
+Skool has no official MCP server and no public API, so every Skool MCP server is built outside Skool. catknows is one, and I built it. You connect your own Skool login once, then ask Claude, ChatGPT or any AI that speaks MCP about your members, posts, comments and DMs. Free on your own computer. On my server in Germany you get 25 free requests a month, and unlimited is $7 a month. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), gelesen 20.12.2026; Antwort Titelfrage nach Gegenprüfung Punkt 8 -->
 
-Some paid Skool tools charge $99 a month or more. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md, Zeile Nr. 4 ($99 Standard, $299 Premium), 20.12.2026; bewusst ohne Gleichsetzung der Daten (Gegenprüfung Punkt 2) --> Hosted catknows is $7 a month. Self-hosted is free.
+Some paid Skool tools charge $99 a month or more. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md, Zeile Nr. 4 ($99 Standard, $299 Premium), 20.12.2026; bewusst ohne Gleichsetzung der Daten (Gegenprüfung Punkt 2) --> Hosted catknows starts free and is $7 a month for unlimited. Self-hosted is free.
 
 ## What is a Skool MCP?
 
@@ -83,7 +83,7 @@ There are two ways. Same code, it just runs in a different place.
 
 | | On my server (hosted) | On your computer (self-hosted) |
 |---|---|---|
-| Price | $7 a month or $77 a year | Free forever |
+| Price | 25 free requests a month, unlimited for $7 a month or $77 a year | Free forever |
 | You install | Nothing | Python 3.10 or newer, in a terminal |
 | Your phone | Works in the Claude app after setup on a computer | Your computer must be on |
 | Writing (posts, DMs, courses) | On, every write is draft first | Off until you switch it on |
@@ -113,7 +113,7 @@ In ChatGPT: go to [chatgpt.com/plugins](https://chatgpt.com/plugins), click the 
 
 Do it once on a computer. After that, catknows is also there in the Claude phone app. Other AI apps that speak MCP can use the same address. <!-- Gegenprüfung Punkt 12: Gemini/Meta AI ohne Beleg für echten Gebrauch, darum nicht genannt -->
 
-You pay for hosted with Premium in [catnose](https://www.skool.com/cat-knows-1423/about), my Skool community. Use the same Skool account you connected to catknows. Skool takes the payment, so I never see your card.
+Every Skool account gets 25 free requests a month on hosted, no community membership needed. For unlimited, you pay with Premium in [catknows](https://www.skool.com/cat-knows-1423/about), my Skool community. Use the same Skool account you connected to catknows. Skool takes the payment, so I never see your card.
 
 ### Self-hosted: free, with pip
 
@@ -164,11 +164,11 @@ Updating is `pip install -U skool-mcp-server`, or just tell your AI "update catk
 
 ## Which tools does the Skool MCP have?
 
-Run it yourself and catknows has 85 tools. Out of the box only the 35 reading tools are on. The 50 writing tools show up when you switch writing on, and until then your AI can't even see them. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 73cc62e, remove_members), list_tools gezählt 21.12.2026: 35 ohne, 85 mit Schreib-Schalter -->
+Run it yourself and catknows has 87 tools. Out of the box only the 36 reading tools are on. The 51 writing tools show up when you switch writing on, and until then your AI can't even see them. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (Zweig release-025 78ff021, remove_members + join questions), list_tools gezählt 22.12.2026: 36 ohne, 87 mit Schreib-Schalter -->
 
 | Area | Read (always on) | Write (with the switch) |
 |---|---|---|
-| Members | [`list_members`](/tools/list-members), [`search_members`](/tools/search-members), `get_member_profile`, [`get_member_course_progress`](/tools/get-member-course-progress), [`get_member_invoices`](/tools/get-member-invoices), [`list_join_requests`](/tools/list-join-requests), `get_follows` | [`review_join_request`](/tools/review-join-request), `set_member_tier`, `remove_members` |
+| Members | [`list_members`](/tools/list-members), [`search_members`](/tools/search-members), `get_member_profile`, [`get_member_course_progress`](/tools/get-member-course-progress), [`get_member_invoices`](/tools/get-member-invoices), [`list_join_requests`](/tools/list-join-requests), `get_join_questions`, `get_follows` | [`review_join_request`](/tools/review-join-request), `set_join_questions`, `set_member_tier`, `remove_members` |
 | Posts and comments | [`list_posts`](/tools/list-posts), `get_post`, [`get_post_comments`](/tools/get-post-comments), `get_post_likes`, `search_community`, `get_file_download_url`, [`get_video_transcript`](/tools/get-video-transcript) | [`create_post`](/tools/create-post), `edit_post`, `delete_post`, `create_comment`, `edit_comment`, `delete_comment`, `vote_post`, `pin_post`, `pin_comment`, `set_post_comments`, `follow_post` |
 | DMs and chat | [`list_chat_channels`](/tools/list-chat-channels), [`read_dms`](/tools/read-dms) | [`send_dm`](/tools/send-dm), [`start_dm`](/tools/start-dm), `mark_chat_read`, `mark_chat_unread`, `mark_all_chats_read` |
 | Classroom | [`get_classroom`](/tools/get-classroom), [`get_course_tree`](/tools/get-course-tree) | `create_course`, `create_course_item`, `update_course_item`, `duplicate_course_item`, `move_course_item`, `delete_course_item`, `publish_course`, `set_course_drip`, `move_course_to_folder`, `create_course_share_key`, `import_course` |
@@ -178,7 +178,7 @@ Run it yourself and catknows has 85 tools. Out of the box only the 35 reading to
 | Notifications | `get_notifications`, `get_notification_settings` | `mark_notification_read`, `mark_all_notifications_read`, `set_notification_setting` |
 | You and catknows | `login_to_skool`, `list_my_communities`, `update_catknows` (self-hosted), [`pull_to_vault`](/tools/pull-to-vault) (self-hosted) | `update_my_profile` |
 
-The hosted version has no vault export, because my server isn't allowed to write to your disk. It has a tool that makes it forget your Skool login instead, so it's 85 there too. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 73cc62e, remove_members), list_tools gezählt 21.12.2026: 35 ohne, 85 mit Schreib-Schalter --> Every tool with what it does is on the [tools page](/tools).
+The hosted version has no vault export, because my server isn't allowed to write to your disk. It has two tools of its own instead: one makes it forget your Skool login, one shows the upgrade card. <!-- Quelle: catknows/mcp_server.py (seo-website nach Merge tier-benefits, 20.12.2026): forget_skool_session nur bei sessions.enabled(), pull_to_vault nur ohne; show_upgrade nur hosted (upgrade_app.py, 21.12.2026), Zahl je Version auf /tools aus build-tools.py; früher gemessen hosted list_tools 83 vor set_tier_benefits (l-claude-chatgpt-verzeichnis.md) --> Every tool with what it does, and the count for each version, is on the [tools page](/tools).
 
 ### How writing stays safe
 
@@ -191,8 +191,9 @@ Test writing in a private community first. These posts and DMs go out as you.
 | Way | Price |
 |---|---|
 | On your own computer | $0, forever |
-| On my server (hosted) | $7 a month or $77 a year, paid as Premium in catnose |
-| VIP in catnose | $67 a month, with nothing extra on purpose |
+| On my server, free plan | $0 for 25 requests a month |
+| On my server, unlimited | $7 a month or $77 a year, paid as Premium in the catknows community |
+| VIP in the catknows community | $67 a month, with nothing extra on purpose |
 
 <!-- Quelle: deploy/web/faq.html Abschnitt „What does it cost?“ (origin/hosted-mcp c007683), 20.12.2026 -->
 
@@ -221,9 +222,9 @@ These numbers come from my own server and my own community:
 - 89 confirmed accounts on the hosted version, 63 of them with Skool connected, on 19 December 2026. <!-- Quelle: daten/vault/skool-mirror/trends/hosted-catknows.jsonl, Zeile 2026-12-19, Feld stand -->
 - 16,147 tool calls on my server in 30 days, from 20 November to 19 December 2026. <!-- Quelle: hosted-catknows.jsonl, Summe tool_aufrufe 20.11. bis 19.12.2026, nachgerechnet 20.12.2026 -->
 - By app in the same 30 days: Claude Cowork 5,788, Claude Code 3,594, ChatGPT 2,894, Codex 1,598, plus smaller clients and my own testing. <!-- Quelle: hosted-catknows.jsonl, Summe clients 20.11. bis 19.12.2026 (openai-mcp/1.0.0 = ChatGPT, openai-mcp (Codex) = Codex), nachgerechnet 20.12.2026; Rest 2.273 = PersonalAgent, ClaudeArtifacts, Claude-User, ClaudeAI, inkl. Eigentests (Gegenprüfung Punkt 7) -->
-- [catnose](https://www.skool.com/cat-knows-1423/about), where people share what they build with catknows, had 159 members on 20 December 2026. <!-- Quelle: daten/vault/skool-mirror/trends/catnose-community.jsonl, 2026-12-20 08:01 UTC -->
+- [The catknows community on Skool](https://www.skool.com/cat-knows-1423/about), where people share what they build with it, had 159 members on 20 December 2026. <!-- Quelle: daten/vault/skool-mirror/trends/catnose-community.jsonl, 2026-12-20 08:01 UTC -->
 
-In catnose, the owner of a Skool community with 2,600+ members wrote on 17 August 2026: "Got catknows connected to Claude in a couple of minutes. … The part I appreciate most is that it's draft-first: it shows me the exact post before anything goes live." <!-- Quelle: deploy/web/index.html, Zitatblock Abschnitt proof (öffentlich auf catknows.app, ohne Namen), 20.12.2026 -->
+In the catknows community, the owner of a Skool community with 2,600+ members wrote on 17 August 2026: "Got catknows connected to Claude in a couple of minutes. … The part I appreciate most is that it's draft-first: it shows me the exact post before anything goes live." <!-- Quelle: deploy/web/index.html, Zitatblock Abschnitt proof (öffentlich auf catknows.app, ohne Namen), 20.12.2026 -->
 
 ## What a Skool MCP can't do
 
@@ -241,8 +242,8 @@ On the [blog](/blog) I write up what I build with catknows, with the numbers. St
 
 ## About the author
 
-I'm Niklas Schröer. I build catknows on my own and run [catnose](https://www.skool.com/cat-knows-1423/about), my Skool community, where I use catknows every day. If you try it, tell me in catnose what you asked your AI first, I'm curious :) You find me on [GitHub](https://github.com/nklsschroeer707) and on [Skool](https://www.skool.com/@niklas).
+I'm Niklas Schröer. I build catknows on my own and run its Skool community [catknows](https://www.skool.com/cat-knows-1423/about), where I use it every day. If you try it, tell me there what you asked your AI first, I'm curious :) You find me on [GitHub](https://github.com/nklsschroeer707) and on [Skool](https://www.skool.com/@niklas).
 
 [Create my account](/auth/login?register=1)
 
-[Join catnose on Skool](https://www.skool.com/cat-knows-1423/about)
+[Join catknows on Skool](https://www.skool.com/cat-knows-1423/about)

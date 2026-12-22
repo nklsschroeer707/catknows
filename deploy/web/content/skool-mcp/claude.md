@@ -4,7 +4,7 @@ title: "Skool MCP for Claude: connect Skool by hand"
 description: "Add Skool to Claude by hand: a custom connector in the Claude app, a config entry in Claude Desktop, or one command in Claude Code. Plus fixes."
 h1: "Skool MCP for Claude: three ways to plug Skool in"
 label: Claude
-updated: 2026-12-20
+updated: 2026-12-21
 schema: howto
 faq:
   - q: "Is there a Skool MCP for Claude?"
@@ -71,7 +71,7 @@ On Windows the command ends in `.venv\Scripts\skool-mcp-server.exe`, with double
 4. Quit Claude Desktop completely and open it again. Closing the window isn't enough. <!-- Quelle: modelcontextprotocol.io connect-local-servers, Schritt 4, gelesen 20.12.2026 -->
 5. Ask your first question. A browser window opens once for the Skool login, then it stays quiet. <!-- Quelle: README.md, Abschnitt MCP („On the first tool call a browser window opens once“) -->
 
-Want Claude to post and DM for you too? Add `"env": { "CATKNOWS_ALLOW_WRITE": "1" }` under `command`. Without it Claude sees the 35 reading tools, with it all 85. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 73cc62e, remove_members), list_tools gezählt 21.12.2026: 35 ohne, 85 mit Schreib-Schalter --> Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) -->
+Want Claude to post and DM for you too? Add `"env": { "CATKNOWS_ALLOW_WRITE": "1" }` under `command`. Without it Claude sees the 36 reading tools, with it all 87. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (Zweig release-025 78ff021, remove_members + join questions), list_tools gezählt 22.12.2026: 36 ohne, 87 mit Schreib-Schalter --> Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) -->
 
 ## Way 3: Claude Code, one command
 
@@ -97,9 +97,9 @@ Everything after `--` is the command that starts the server. <!-- Quelle: code.c
 
 In the support case I saw, Claude couldn't reach the connector and fell back to the browser. Check Settings, Connectors: if catknows says connect or reconnect, click it and log in again. Then make sure it's switched on in the "+" menu of that chat. <!-- Quelle: wiki/arbeit/catknows/catknows-hosted/support-seiten-update-und-anmeldung-2026-11-23.md, Nachtrag 13.12., Support-Fall 04.12.2026 -->
 
-### "Your tools are paused"
+### "You've used all 25 free catknows requests for this month"
 
-Your hosted account has no Premium yet. Hosted costs $7 a month, paid as Premium in [catnose](https://www.skool.com/cat-knows-1423/about) with the same Skool account you connected. Then it works again within the hour. <!-- Quelle: deploy/web/index.html Hinweis „Your tools are paused“ + faq.html „What does it cost?“, origin/hosted-mcp c007683 -->
+Hosted gives every Skool account 25 free requests a month, and they come back on the 1st. For unlimited, get Premium in [the catknows community](https://www.skool.com/cat-knows-1423/plans) with the same Skool account you connected: $7 a month or $77 a year. Then it works again within the hour. <!-- Quelle: deploy/web/index.html Hinweis „Your tools are paused“ + faq.html „What does it cost?“, origin/hosted-mcp c007683 -->
 
 ### Claude Desktop shows no catknows
 

@@ -156,7 +156,7 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
   <article class="card">
 <h2 id="the-short-version">The short version</h2>
 <ul><li>Some Skool tools charge $99 a month to send your follow-up DMs. I rebuilt most of that with one prompt and catknows, my open-source Skool MCP server.</li><li>You paste the prompt into Claude or ChatGPT, say "run my desk" once a day, read the list and say yes. Nothing goes out without your yes.</li><li>Safety rules are baked in: 5 messages a day in week one, then 10, only in daytime, minutes apart.</li><li>It can't do failed payments yet, and it never runs on its own.</li></ul>
-<p>I first posted this in <a href="https://www.skool.com/cat-knows-1423/i-rebuilt-a-99-skool-tool-with-one-prompt">catnose</a>, my Skool community, on 15 December 2026. It got 21 likes and 26 comments in five days. This is the longer version: what it does, the rules that keep your account safe, and where it falls short.</p>
+<p>I first posted this in <a href="https://www.skool.com/cat-knows-1423/i-rebuilt-a-99-skool-tool-with-one-prompt">catknows</a>, my Skool community, on 15 December 2026. It got 21 likes and 26 comments in five days. This is the longer version: what it does, the rules that keep your account safe, and where it falls short.</p>
 <h2 id="the-math">The math</h2>
 <p>$99 a month is $1,188 a year. Hosted catknows is $7 a month, so you keep $1,104 of that. Run catknows on your own computer and you keep all of it, because self-hosted is free forever.</p>
 <p>For a wider view: as of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month.</p>
@@ -176,7 +176,7 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p>Nothing goes out while you sleep. You say one sentence a day and you see every text before it leaves. I built it like that on purpose, because an account that sends like a robot is exactly the kind of thing I'd expect Skool to block.</p>
 <p>The risk is real, too. catknows uses Skool's private endpoints. Skool's terms may forbid automated access, and using catknows could put your account at risk. The details are in <a href="https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md">LEGAL.md</a>. Test it in a small or private community first. These DMs go out as you.</p>
 <h2 id="what-happened-on-my-own-community">What happened on my own community</h2>
-<p>Before I published anything I ran the desk on catnose.</p>
+<p>Before I published anything I ran the desk in the catknows community.</p>
 <p>In a test, one run wanted to send 27 messages on a day with a limit of 5. That's exactly the robot behaviour I don't want. So I changed the prompt: the list now stops at the daily limit and the rest waits. The next test spread it out, 6 rows on day one and 5 on day two. Follow-ups dropped from 18 to 5, because the prompt now skips chats that are too young or already finished.</p>
 <p>The keyword part found 12 hits in 99 comments under one post, from 11 people.</p>
 <p>Then a real run, read only. It found 2 chats worth a follow-up. I sent neither. One of them asked a person about a post they had already deleted, and the prompt only sees the chat, not the feed. A message like that would have been embarrassing. That's the reason you read the list before you say yes.</p>
@@ -185,13 +185,13 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <h2 id="what-members-did-with-it">What members did with it</h2>
 <p>One member let their AI compare the prompt with an app they had built for themselves. The app already did most of it, but the AI found three things missing and started building those in. Another one wanted the member tags most. A third said their next step is their own dashboard for planned posts. That's the part I like most: people take the prompt apart and build their own thing.</p>
 <h2 id="get-the-prompt">Get the prompt</h2>
-<p>The full prompt and the lesson are in the course "Keep your money 😼" in the <a href="https://www.skool.com/cat-knows-1423/classroom/b293fbcc">catnose classroom</a>. It's open for Premium members.</p>
+<p>The full prompt and the lesson are in the course "Keep your money 😼" in the <a href="https://www.skool.com/cat-knows-1423/classroom/b293fbcc">catknows classroom</a>. It's open for Premium members.</p>
 <p>New to catknows? Start with the <a href="/skool-mcp">Skool MCP overview</a>. If you'd rather run everything on your own machine, the <a href="/skool-mcp/free-open-source">free open-source guide</a> walks you through it. More posts like this one are on the <a href="/blog">blog</a>.</p>
-<p>Run it once and tell me in catnose what your first desk report said. I want to see the numbers 👀</p>
+<p>Run it once and tell me in the catknows community what your first desk report said. I want to see the numbers 👀</p>
 <h2 id="where-the-numbers-come-from">Where the numbers come from</h2>
-<ul><li>$99 a month: the price on the paid tool's own Skool About page when I looked on 12 December 2026. I'm leaving the name out on purpose.</li><li>$15 to $299 a month: the public price pages of hosted Skool tools with MCP access, checked in December 2026.</li><li>$7 a month: the hosted price in my <a href="/faq">FAQ</a>. Free forever for self-hosted is my own promise, made in December 2026.</li><li>21 likes and 26 comments: the catnose post, counted on 20 December 2026.</li><li>27 messages, 6 and 5 rows, 18 to 5 follow-ups, 12 keyword hits and the real run: my own test runs of the prompt on catnose on 12 December 2026. The real run only read, it sent nothing.</li><li>The safety rules and the 20 newest chats: written into the prompt itself.</li><li>Not run live yet: sending, tags and planned posts. I only tested those in dry runs.</li><li>The member reactions: comments under the catnose post, summed up without names.</li></ul>
+<ul><li>$99 a month: the price on the paid tool's own Skool About page when I looked on 12 December 2026. I'm leaving the name out on purpose.</li><li>$15 to $299 a month: the public price pages of hosted Skool tools with MCP access, checked in December 2026.</li><li>$7 a month: the hosted price in my <a href="/faq">FAQ</a>. Free forever for self-hosted is my own promise, made in December 2026.</li><li>21 likes and 26 comments: the community post, counted on 20 December 2026.</li><li>27 messages, 6 and 5 rows, 18 to 5 follow-ups, 12 keyword hits and the real run: my own test runs of the prompt in the catknows community on 12 December 2026. The real run only read, it sent nothing.</li><li>The safety rules and the 20 newest chats: written into the prompt itself.</li><li>Not run live yet: sending, tags and planned posts. I only tested those in dry runs.</li><li>The member reactions: comments under the community post, summed up without names.</li></ul>
 <h2 id="about-the-author">About the author</h2>
-<p>I'm Niklas Schröer. I'm a founder, not a developer, and I build catknows on my own. I run <a href="https://www.skool.com/cat-knows-1423/about">catnose</a>, my Skool community, where I test everything on my own members first. The code is on <a href="https://github.com/nklsschroeer707/catknows">GitHub</a> under the MIT licence. You find me on <a href="https://github.com/nklsschroeer707">GitHub</a> and on <a href="https://www.skool.com/@niklas">Skool</a>.</p>
+<p>I'm Niklas Schröer. I'm a founder, not a developer, and I build catknows on my own. I run <a href="https://www.skool.com/cat-knows-1423/about">catknows</a>, my Skool community, where I test everything on my own members first. The code is on <a href="https://github.com/nklsschroeer707/catknows">GitHub</a> under the MIT licence. You find me on <a href="https://github.com/nklsschroeer707">GitHub</a> and on <a href="https://www.skool.com/@niklas">Skool</a>.</p>
   </article>
   <section class="card" aria-labelledby="questions">
 <h2 id="questions">Questions</h2>
@@ -200,7 +200,7 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <h3 id="what-does-the-prompt-not-do">What does the prompt not do?</h3>
 <p>It doesn't handle failed payments yet, it doesn't send the very first DM to a new member, and it never runs while you sleep. You start it once a day.</p>
 <h3 id="where-do-i-get-the-prompt">Where do I get the prompt?</h3>
-<p>It's in the course Keep your money in my Skool community catnose, open for Premium members.</p>
+<p>It's in the course Keep your money in my Skool community catknows, open for Premium members.</p>
   </section>
   <div class="more">
     <a class="back" href="/">&larr; catknows.app</a>

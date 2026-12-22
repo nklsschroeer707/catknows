@@ -26,6 +26,16 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   own community on 2026-12-21.
   36 tools without the write switch, 87 with it.
 
+### Hosted (catknows.app)
+- **Hosted starts free.** Every Skool account gets 25 free requests a month on
+  catknows.app, no community membership needed. One request is one tool call,
+  and they come back on the 1st of each month. Premium in the catknows community ($7 a month
+  or $77 a year) makes it unlimited, as before. From the 20th free request on
+  your AI also tells you how many are left. When they are used up, your AI
+  gives you the link to the plans in the community, and apps that support it show a
+  card with a button. Nothing is ever deleted. Your catknows page shows how
+  many you have used this month.
+
 ### Changed
 - **One name: catknows.** The Skool community is called catknows too, so the
   README, the docs and the brand rules now say catknows everywhere a user

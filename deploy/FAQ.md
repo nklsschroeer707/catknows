@@ -74,25 +74,38 @@ whatever happens to the rest.
 
 ### Hosted
 
-$7 a month or $77 a year. You pay inside
-[catnose](https://www.skool.com/cat-knows-1423/about), my community on Skool: Premium
-(or VIP) unlocks hosted. Skool takes the payment, so there is no checkout on
-catknows.app and I never see your card.
+Free to start: every Skool account gets 25 free requests a month. One request
+is one thing your AI does with catknows, like reading your members or sending a
+DM. They come back on the 1st of each month (UTC). You don't need to be in
+the community for that, just a catknows account and your Skool connected.
+
+Unlimited is $7 a month or $77 a year. You pay inside
+[catknows](https://www.skool.com/cat-knows-1423/about), my community on Skool: Premium
+(or VIP) unlocks hosted without a limit. Skool takes the payment, so there is no
+checkout on catknows.app and I never see your card.
 
 Use the same Skool account there that you connected to catknows. That is how
-the server knows it is you: when you join catnose with Premium it checks within
-minutes, otherwise once an hour.
+the server knows it is you: when you join or upgrade in the community it checks within
+minutes, otherwise within six hours.
+
+### What happens after 25 requests?
+
+Your AI tells you the free requests for this month are used and gives you the
+link to the [plans in the catknows community](https://www.skool.com/cat-knows-1423/plans). Nothing
+gets deleted. Next month you have 25 again, or you upgrade and it works again
+within the hour. Your catknows page shows how many you have used.
 
 ### I signed up early
 
 If you made your catknows account before 18 November 2026, 9am Berlin time,
-hosted stays free for you. No upgrade needed.
+hosted stays free and unlimited for you. No upgrade needed.
 
 ### What if I cancel?
 
-Hosted keeps working until your paid period ends. After that the tools pause
-and you get one email. Your account, your login and your connected Skool
-session stay, nothing gets deleted. Upgrade again and it works again within the hour.
+Hosted keeps working until your paid period ends. After that you are on the
+free plan with 25 requests a month, and you get one email. Your account, your
+login and your connected Skool session stay, nothing gets deleted. Upgrade again
+and it is unlimited again within the hour.
 
 ### What is VIP then?
 

@@ -28,7 +28,11 @@ mcp = ["mcp>=1.2"]
 # defines the API, uvicorn has to speak the wire protocol, and without one of
 # wsproto/websockets it answers every upgrade with a 404. The failure looks like
 # a routing bug, not a missing package.
-hosted = ["mcp>=1.2", "pyjwt>=2.8", "cryptography>=42", "wsproto>=1.2"]
+#
+# mcp>=2.2: the hosted server's free-requests card and "x left" line use the
+# SDK's MCP Apps extension (mcp.server.apps), which 1.x does not have
+# (catknows/upgrade_app.py, quota.py). Measured on 2.2.0, 2026-12-21.
+hosted = ["mcp>=2.2", "pyjwt>=2.8", "cryptography>=42", "wsproto>=1.2"]
 
 [project.urls]
 Homepage = "https://catknows.app"

@@ -8,7 +8,7 @@ updated: 2026-12-20
 schema: none
 ---
 
-I build catknows, an open-source Skool MCP server that connects your Skool community to Claude, ChatGPT and other AI apps. Most of what I learn first lands as a post in my Skool community [catnose](https://www.skool.com/cat-knows-1423/about). The ones that help beyond the community end up here, rewritten, with the numbers checked and a note on where each number comes from.
+I build catknows, an open-source Skool MCP server that connects your Skool community to Claude, ChatGPT and other AI apps. Most of what I learn first lands as a post in my Skool community [catknows](https://www.skool.com/cat-knows-1423/about). The ones that help beyond the community end up here, rewritten, with the numbers checked and a note on where each number comes from.
 
 New here? The [Skool MCP overview](/skool-mcp) explains what it is and how to set it up.
 

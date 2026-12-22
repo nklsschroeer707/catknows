@@ -4,7 +4,7 @@ title: "Skool API: does Skool have one, and how to get a key"
 description: "Skool has no public API. Here is what exists, how to get the Zapier API key, and how to reach your Skool data from Claude, ChatGPT or Python instead."
 h1: "Does Skool have an API?"
 label: Skool API
-updated: 2026-12-20
+updated: 2026-12-21
 schema: article
 faq:
   - q: "Does Skool have an API?"
@@ -58,7 +58,7 @@ No. catknows uses your normal Skool login. On the hosted version you type your p
 
 ## What catknows does instead
 
-catknows has 85 tools: 35 only read and are on by default, 50 write and appear only when you switch writing on. The hosted version swaps the vault export for a tool that makes it forget your Skool login. The full list is on the [Skool MCP page](/skool-mcp#which-tools-does-the-skool-mcp-have). <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 73cc62e, remove_members), list_tools gezählt 21.12.2026: 35 ohne, 85 mit Schreib-Schalter -->
+catknows has 87 tools: 36 only read and are on by default, 51 write and appear only when you switch writing on. The hosted version swaps the vault export for two tools of its own: one makes it forget your Skool login, one shows the upgrade card. The full list is on the [Skool MCP page](/skool-mcp#which-tools-does-the-skool-mcp-have). <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (Zweig release-025 78ff021, remove_members + join questions), list_tools gezählt 22.12.2026: 36 ohne, 87 mit Schreib-Schalter -->
 
 You can use it four ways:
 
@@ -98,7 +98,7 @@ Skool keeps your members, their join answers, their course progress and their in
 
 ### n8n and Zapier
 
-Skool's own Zapier plugin covers the four jobs above. For everything else, catknows speaks MCP and comes as a Python library. If your automation tool can call an MCP server or run Python, it may work with catknows; I haven't tried. If you build a recipe, show it in [catnose](https://www.skool.com/cat-knows-1423/about) and I'll add it here.
+Skool's own Zapier plugin covers the four jobs above. For everything else, catknows speaks MCP and comes as a Python library. If your automation tool can call an MCP server or run Python, it may work with catknows; I haven't tried. If you build a recipe, show it in [the catknows community](https://www.skool.com/cat-knows-1423/about) and I'll add it here.
 
 ## Is it allowed?
 
@@ -106,12 +106,12 @@ catknows is independent and unofficial, not affiliated with Skool. It drives you
 
 ## Price
 
-Self-hosted is free forever. Hosted costs $7 a month or $77 a year, paid as Premium in catnose. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), 20.12.2026 --> As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md Zeilen Nr. 3, 4, 8 ($15 bis $299/Monat), 20.12.2026; Gegenprüfung Punkt 1 --> More on prices and accounts is in the [FAQ](/faq).
+Self-hosted is free forever. Hosted gives every Skool account 25 free requests a month, and unlimited costs $7 a month or $77 a year, paid as Premium in the catknows community. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), 20.12.2026 --> As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md Zeilen Nr. 3, 4, 8 ($15 bis $299/Monat), 20.12.2026; Gegenprüfung Punkt 1 --> More on prices and accounts is in the [FAQ](/faq).
 
 ## About the author
 
-I'm Niklas Schröer. I build catknows on my own and run [catnose](https://www.skool.com/cat-knows-1423/about), my Skool community, where I use catknows every day. If you build something with the library, show me in catnose, I love seeing that :) You find me on [GitHub](https://github.com/nklsschroeer707), on [Skool](https://www.skool.com/@niklas) and on [catknows.app](/).
+I'm Niklas Schröer. I build catknows on my own and run its Skool community [catknows](https://www.skool.com/cat-knows-1423/about), where I use it every day. If you build something with the library, show me there, I love seeing that :) You find me on [GitHub](https://github.com/nklsschroeer707), on [Skool](https://www.skool.com/@niklas) and on [catknows.app](/).
 
 [Create my account](/auth/login?register=1)
 
-[Join catnose on Skool](https://www.skool.com/cat-knows-1423/about)
+[Join catknows on Skool](https://www.skool.com/cat-knows-1423/about)

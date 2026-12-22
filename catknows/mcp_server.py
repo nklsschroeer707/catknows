@@ -38,7 +38,23 @@ try:  # MCP SDK 2.x
 except ImportError:  # MCP SDK 1.x called the same thing FastMCP
     from mcp.server.fastmcp import FastMCP as MCPServer
 
-from . import audit, billing, normalize, sessions, vault
+from . import audit, billing, normalize, quota, sessions, upgrade_app, vault
+
+try:  # MCP SDK 2.x
+    from mcp.server.mcpserver.exceptions import ToolError as _ToolError
+except ImportError:  # 1.x
+    from mcp.server.fastmcp.exceptions import ToolError as _ToolError
+
+
+class ToolRefusal(_ToolError, RuntimeError):
+    """A refusal written for the person, passed to the client word for word.
+
+    SDK 2.x hands any other exception from a tool to the client only as
+    "Error executing tool X" (measured with mcp 2.2.0 on 2026-12-21): the
+    free-requests text and its plans link would never arrive. A ToolError
+    keeps its message. Still a RuntimeError, so callers catching that see no
+    change.
+    """
 
 
 def _auth_kwargs() -> dict[str, Any]:
@@ -70,12 +86,22 @@ def _auth_kwargs() -> dict[str, Any]:
 
 
 def _extensions() -> dict:
-    """The skills catknows hands to the client (see skills_ext), where the SDK can."""
+    """The skills catknows hands to the client (see skills_ext), where the SDK can.
+
+    On the hosted server (per-user sessions on) also the upgrade card and the
+    "free requests left" line (upgrade_app, quota.py).
+    """
     try:
         from . import skills_ext
-        return {"extensions": [skills_ext.extension()]}
+        found = [skills_ext.extension()]
     except ImportError:  # SDK without the extension interface: tools only
         return {}
+    if sessions.enabled():
+        from . import upgrade_app
+
+        if (apps := upgrade_app.extension(lambda: _upgrade_status())) is not None:
+            found.append(apps)
+    return {"extensions": found}
 
 
 mcp = MCPServer("catknows", **_auth_kwargs(), **_extensions())
@@ -112,8 +138,16 @@ def _with_audit_context(fn):
         bound.apply_defaults()
         fields = {dest: bound.arguments.get(src, "")
                   for src, dest in _AUDIT_ARGS.items()}
-        with audit.context(fn.__name__, **fields):
-            return fn(*args, **kwargs)
+        # One free request per tool call, however often the tool asks for a
+        # client (quota.py). The hosted interceptor already opened this call's
+        # dict; anywhere else (stdio, tests) the call opens its own.
+        token = upgrade_app.CALL.set({}) if upgrade_app.CALL.get() is None else None
+        try:
+            with audit.context(fn.__name__, **fields):
+                return fn(*args, **kwargs)
+        finally:
+            if token is not None:
+                upgrade_app.CALL.reset(token)
 
     return wrapper
 
@@ -201,8 +235,21 @@ def _subject() -> str:
     return (token.subject or "") if token else ""
 
 
-def _get_client():
+_NO_SESSION = (
+    "No Skool session stored for you yet. Open "
+    "https://catknows.app/connect and log in to Skool there. A "
+    "browser runs on the server and is streamed to you, so your "
+    "password goes to Skool and the session cookie never passes "
+    "through this chat."
+)
+
+
+def _get_client(free_request: bool = True):
     """Return a logged-in SkoolClient for the *calling user*.
+
+    ``free_request=False`` is for connect/status tools (login_to_skool): they
+    neither spend a free request nor stop at the limit, so reconnecting after
+    an upgrade always works.
 
     With per-user sessions on (CATKNOWS_SESSION_DIR), every request is served
     from the session stored under its own OAuth subject — never a shared one.
@@ -240,13 +287,7 @@ def _get_client():
                 # access to the box. There is deliberately no tool that takes a
                 # cookie — it is a year-long bearer token for the whole account
                 # and must not go through a chat.
-                raise RuntimeError(
-                    "No Skool session stored for you yet. Open "
-                    "https://catknows.app/connect and log in to Skool there — a "
-                    "browser runs on the server and is streamed to you, so your "
-                    "password goes to Skool and the session cookie never passes "
-                    "through this chat."
-                )
+                raise ToolRefusal(_NO_SESSION)
             fresh = _refresh_session_cookie(subject)
             if fresh:
                 sessions.save(subject, fresh)
@@ -257,8 +298,13 @@ def _get_client():
         # Paid check on every call, not only when the client is built: a churn
         # must reach a long-lived process. A refused account keeps everything —
         # login, dashboard, stored session; only the tools say why they stop.
-        if reason := billing.refusal(subject, _skool_ids.get(subject, "")):
-            raise RuntimeError(reason)
+        # Since 2026-12-21 an account the check refuses first spends its free
+        # requests (quota.py); payers never get here.
+        quota.purge_if_due()
+        if free_request and billing.refusal(subject, _skool_ids.get(subject, "")):
+            _recheck_connected_account(subject)
+            if billing.refusal(subject, _skool_ids.get(subject, "")):
+                _spend_free_request(_skool_ids.get(subject, ""))
         return _clients[subject]
 
     if _client is None:
@@ -288,6 +334,85 @@ def _get_client():
                     session = login(profile_dir=_profile_dir(), headless=False)
         _client = SkoolClient(session)
     return _client
+
+
+def _recheck_connected_account(subject: str) -> None:
+    """Before counting or refusing: which Skool account is connected *now*?
+
+    The client and its Skool id are cached for up to _REFRESH_AGE_S (4 h). The
+    dashboard is another process, so someone who upgraded with a different
+    Skool account and reconnected would be counted against, or refused for,
+    the old account until the rebuild. Reading the stored session again costs
+    one small file read and decrypt, and only happens on the free path. Once
+    per tool call.
+    """
+    call = upgrade_app.CALL.get()
+    if call is not None:
+        if call.get("rechecked"):
+            return
+        call["rechecked"] = True
+    import time as _time
+
+    cookie = sessions.load(subject)
+    if not cookie:
+        _clients.pop(subject, None)
+        _skool_ids.pop(subject, None)
+        raise ToolRefusal(_NO_SESSION)
+    sid = billing.skool_user_id(cookie)
+    if sid != _skool_ids.get(subject):
+        _clients[subject] = _client_from_cookie(cookie)
+        _client_built[subject] = _time.monotonic()
+        _skool_ids[subject] = sid
+
+
+def _spend_free_request(skool_id: str) -> None:
+    """Count this tool call against the Skool account's free requests, or raise the refusal.
+
+    Counted once per tool call (upgrade_app.CALL), not per _get_client(). An
+    unreadable Skool id cannot be counted, so it is refused as before.
+    """
+    call = upgrade_app.CALL.get()
+    if call is not None and "free" in call:
+        use = call["free"]
+    else:
+        use = quota.consume(skool_id) if skool_id else None
+        if call is not None:
+            call["free"] = use
+    if use is None:
+        raise ToolRefusal(quota.NO_ID)
+    if not use.allowed:
+        raise ToolRefusal(quota.limit_reached(use, card=_upgrade_card_on()))
+    if call is not None and use.used >= quota.NOTICE_FROM:
+        call["notice"] = quota.notice(use)
+
+
+def _upgrade_card_on() -> bool:
+    return any(t.name == "show_upgrade" for t in mcp._tool_manager.list_tools())
+
+
+def _upgrade_status() -> dict:
+    """What show_upgrade answers: this account's free requests, or that it has no limit."""
+    from datetime import timezone
+
+    subject = _subject()
+    sid = _skool_ids.get(subject, "")
+    if not sid and subject:
+        cookie = sessions.load(subject)
+        sid = billing.skool_user_id(cookie) if cookie else ""
+    now = datetime.now(timezone.utc)
+    if subject and sid and not billing.refusal(subject, sid, now):
+        return {"unlimited": True, "plans_url": quota.PLANS_URL,
+                "message": "This catknows account has no request limit. Nothing to upgrade :)"}
+    use = quota.peek(sid, now) if sid else None
+    resets = quota.resets_on(now)
+    out = {"unlimited": False, "limit": quota.FREE_LIMIT, "plans_url": quota.PLANS_URL,
+           "resets_on": resets.isoformat(), "resets_on_text": quota.say_date(resets)}
+    if use is not None:
+        out["used"] = use.used
+    left = f"{use.left} of {use.limit} free requests left this month. " if use is not None else ""
+    out["message"] = (f"{left}Free requests reset on {quota.say_date(resets)}. Premium in my Skool community "
+                      f"({quota.PRICE}) makes catknows unlimited: {quota.PLANS_URL}")
+    return out
 
 
 def _cap(limit: int, raw: bool) -> tuple[int, dict | None]:
@@ -398,7 +523,8 @@ def _safe_raw(payload):
 @mcp.tool()
 def login_to_skool() -> str:
     """Log in to Skool (opens a browser window on first use). Call this if other tools report auth errors; afterwards the session is persisted and reused silently."""
-    _get_client()
+    # Connecting is never a free request and never stops at the limit (hosted).
+    _get_client(free_request=False)
     return "Logged in. Session persisted — future calls run without the browser."
 
 
@@ -3830,6 +3956,10 @@ _DESTRUCTIVE = {
     "set_tier_benefits", "set_join_questions",
 }
 
+# Hosted-only tools that never talk to Skool: show_upgrade (upgrade_app.py)
+# only reads this account's free-request count on the box.
+_LOCAL_READ = {"show_upgrade"}
+
 # Titles shown in the client's own tool list (Claude's Actions panel, for one).
 # The protocol has no "off by default" flag — whether an action starts enabled
 # is the client's call, and destructive_hint is the only lever we have: it puts
@@ -3850,7 +3980,7 @@ def _annotate_tools() -> None:
     from mcp.types import ToolAnnotations
 
     for tool in mcp._tool_manager.list_tools():
-        read_only = tool.name in _READ_ONLY
+        read_only = tool.name in _READ_ONLY or tool.name in _LOCAL_READ
         tool.annotations = ToolAnnotations(
             title=_TITLES.get(tool.name),
             read_only_hint=read_only,
@@ -3861,7 +3991,7 @@ def _annotate_tools() -> None:
             # Reads hit a live community, so repeating one can return something
             # different; it just doesn't *change* anything.
             idempotent_hint=False,
-            open_world_hint=True,
+            open_world_hint=tool.name not in _LOCAL_READ,
         )
 
 
@@ -3902,6 +4032,8 @@ def main() -> None:
     if not _http_mode():
         mcp.run()  # stdio transport (default)
         return
+    if sessions.enabled():
+        quota.purge_if_due()  # old free-request rows go at start too, not only when someone counts
     # Streamable HTTP for remote/hosted use. Binds loopback by default: this
     # transport carries no auth yet, so a reverse proxy (Caddy) terminates TLS
     # and fronts it. CATKNOWS_HOST=0.0.0.0 has to be a deliberate choice.
@@ -3986,19 +4118,21 @@ def _self_check() -> None:
     unannotated = [n for n, a in tools.items() if a is None]
     assert not unannotated, f"tools without annotations: {unannotated}"
 
-    writers = {"login_to_skool", "update_catknows", "pull_to_vault"} | _DESTRUCTIVE
+    # forget_skool_session (hosted only) deletes the stored session: a writer.
+    writers = {"login_to_skool", "update_catknows", "pull_to_vault", "forget_skool_session"} | _DESTRUCTIVE
     for name, ann in tools.items():
-        expected = name in _READ_ONLY
+        expected = name in _READ_ONLY or name in _LOCAL_READ
         assert ann.read_only_hint is expected, f"{name}: read_only_hint={ann.read_only_hint}"
-        assert ann.open_world_hint is True, f"{name}: talks to Skool, must be open-world"
+        assert ann.open_world_hint is (name not in _LOCAL_READ), \
+            f"{name}: open_world_hint={ann.open_world_hint} (Skool tools are open-world, _LOCAL_READ is not)"
         if name in writers:
             assert not ann.read_only_hint, f"{name} writes — must not be read-only"
         assert ann.destructive_hint is (name in _DESTRUCTIVE), name
-    assert not (_READ_ONLY & writers), "a tool cannot be both read-only and a writer"
+    assert not ((_READ_ONLY | _LOCAL_READ) & writers), "a tool cannot be both read-only and a writer"
     # A new tool in NEITHER set is annotated a writer by default. That fails
     # closed, but silently: a read tool then asks for confirmation forever and
     # nobody notices. Name it here on purpose, either way.
-    unclassified = set(tools) - _READ_ONLY - writers
+    unclassified = set(tools) - _READ_ONLY - _LOCAL_READ - writers
     assert not unclassified, (
         f"tools in neither _READ_ONLY nor _DESTRUCTIVE: {sorted(unclassified)} — "
         "add each one (see AGENTS.md)"
@@ -4025,15 +4159,23 @@ def _self_check() -> None:
         with tempfile.TemporaryDirectory() as tmp:
             pdf = Path(tmp) / "report.pdf"
             pdf.write_bytes(b"%PDF-1.4 fake")
-            (prev,) = _attachment_preview(str(pdf))
-            assert prev["file"] == "report.pdf" and prev["type"] == "application/pdf", prev
-            assert prev["size_bytes"] == 13, prev
-            assert _attachment_preview("") == [], "no attachments -> empty preview"
-            try:
-                _attachment_preview(str(Path(tmp) / "nope.pdf"))
-                raise AssertionError("missing attachment must raise at preview time")
-            except ValueError:
-                pass
+            if sessions.enabled():
+                # The hosted server takes no path attachments at all (_local_paths).
+                try:
+                    _attachment_preview(str(pdf))
+                    raise AssertionError("hosted must refuse path attachments")
+                except ValueError as e:
+                    assert "not available on the hosted service" in str(e), e
+            else:
+                (prev,) = _attachment_preview(str(pdf))
+                assert prev["file"] == "report.pdf" and prev["type"] == "application/pdf", prev
+                assert prev["size_bytes"] == 13, prev
+                assert _attachment_preview("") == [], "no attachments -> empty preview"
+                try:
+                    _attachment_preview(str(Path(tmp) / "nope.pdf"))
+                    raise AssertionError("missing attachment must raise at preview time")
+                except ValueError:
+                    pass
     else:
         assert not (_DESTRUCTIVE & set(tools)), "write tools must stay gated"
 

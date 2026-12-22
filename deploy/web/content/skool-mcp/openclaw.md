@@ -11,14 +11,14 @@ faq:
   - q: "How do I add a Skool MCP server to OpenClaw?"
     a: "Install catknows with pip, then run openclaw mcp add catknows --command followed by the absolute path to skool-mcp-server in your venv. Check it with openclaw mcp doctor catknows --probe."
   - q: "Can my OpenClaw agent post on Skool?"
-    a: "Not by default. catknows starts with 35 reading tools. Writing needs the CATKNOWS_ALLOW_WRITE switch, and OpenClaw's docs don't show yet how to hand a stdio server that variable."
+    a: "Not by default. catknows starts with 36 reading tools. Writing needs the CATKNOWS_ALLOW_WRITE switch, and OpenClaw's docs don't show yet how to hand a stdio server that variable."
   - q: "Does OpenClaw work with the hosted catknows?"
     a: "OpenClaw can sign in to remote MCP servers with OAuth, but I haven't tested it with my server. The local setup is the safer bet."
 ---
 
 OpenClaw gets Skool through one `openclaw mcp add` command. OpenClaw is the open-source AI assistant you run yourself, and catknows is my open-source Skool MCP server. <!-- Quelle: github.com/openclaw/openclaw (MIT, „KI-Assistent für jedes Gerät“), wiki/arbeit/business-wissen/ki-tool-kanaele/werkzeuge-und-repos.md, Stand 14.11.2026 --> Plug one into the other and your agent can read your members, posts and DMs. Everything else about catknows is on the [Skool MCP overview](/skool-mcp).
 
-Fair warning before you start: I built this page from OpenClaw's own docs and the catknows code. I haven't run catknows inside OpenClaw myself. If something below is off, tell me in [catnose](https://www.skool.com/cat-knows-1423/about) and I fix the page.
+Fair warning before you start: I built this page from OpenClaw's own docs and the catknows code. I haven't run catknows inside OpenClaw myself. If something below is off, tell me in [the catknows community](https://www.skool.com/cat-knows-1423/about) and I fix the page.
 
 ## Before you add it
 
@@ -51,7 +51,7 @@ If your Gateway runs hot reload, the new server is live right away. Otherwise re
 
 ## Keep the agent focused
 
-An agent with 35 Skool tools can wander. OpenClaw lets you pick which tools a server hands over with `--include`. <!-- Quelle: docs.openclaw.ai/tools/mcp, Flag --include / toolFilter.include, gelesen 20.12.2026; 35: catknows/mcp_server.py gezählt 20.12.2026 --> OpenClaw's docs only show `--include` for remote servers added with `--url`. I haven't tried it with a local `--command`, so this one is untested. <!-- Gegenprüfung B5 Punkt 6 --> For a pure reporting agent it would look like this:
+An agent with 36 Skool tools can wander. OpenClaw lets you pick which tools a server hands over with `--include`. <!-- Quelle: docs.openclaw.ai/tools/mcp, Flag --include / toolFilter.include, gelesen 20.12.2026; 36: catknows/mcp_server.py gezählt 22.12.2026 --> OpenClaw's docs only show `--include` for remote servers added with `--url`. I haven't tried it with a local `--command`, so this one is untested. <!-- Gegenprüfung B5 Punkt 6 --> For a pure reporting agent it would look like this:
 
 ```bash
 openclaw mcp add catknows --command /absolute/path/to/.venv/bin/skool-mcp-server \
@@ -62,7 +62,7 @@ That should leave the listing, reading and search tools and drop things like the
 
 ## Writing: off, and staying off for now
 
-catknows only registers its 50 writing tools when the server starts with `CATKNOWS_ALLOW_WRITE=1`. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 73cc62e, remove_members), list_tools gezählt 21.12.2026: 35 ohne, 85 mit Schreib-Schalter --> OpenClaw's MCP page mentions an environment for stdio servers but shows no example of how to set it. <!-- Quelle: docs.openclaw.ai/tools/mcp + docs.openclaw.ai/gateway/config-extensions (nur command/args dokumentiert), gelesen 20.12.2026 --> I won't guess a field name on a page that posts as you. For now your OpenClaw agent reads, and you post.
+catknows only registers its 51 writing tools when the server starts with `CATKNOWS_ALLOW_WRITE=1`. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (Zweig release-025 78ff021, remove_members + join questions), list_tools gezählt 22.12.2026: 36 ohne, 87 mit Schreib-Schalter --> OpenClaw's MCP page mentions an environment for stdio servers but shows no example of how to set it. <!-- Quelle: docs.openclaw.ai/tools/mcp + docs.openclaw.ai/gateway/config-extensions (nur command/args dokumentiert), gelesen 20.12.2026 --> I won't guess a field name on a page that posts as you. For now your OpenClaw agent reads, and you post.
 
 For an agent that runs while you're not looking, read-only is the nicer default anyway. And before you ever switch writing on: Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) -->
 

@@ -1,4 +1,7 @@
-"""Self-check: a signed-in account whose tools are paused is told so on the page.
+"""Self-check: a signed-in account whose tools are refused is told so on the page.
+
+Since 2026-12-21 "paused" means: this month's 25 free requests are used up
+(quota.py). Before that the page shows the count, never a pause.
 
 Li Briki, 2026-11-23: new account, email confirmed, Skool connected, not on
 Premium or VIP. The hourly check paused the tools and sent the mail, but the
@@ -32,9 +35,10 @@ tmp = tempfile.TemporaryDirectory()
 os.environ["CATKNOWS_SESSION_DIR"] = str(Path(tmp.name, "sessions"))
 os.environ["CATKNOWS_SESSION_KEY"] = Fernet.generate_key().decode()
 os.environ["CATKNOWS_BILLING_DIR"] = str(Path(tmp.name, "billing"))
+os.environ["CATKNOWS_QUOTA_DB"] = str(Path(tmp.name, "free-requests.sqlite"))
 os.environ.pop("CATKNOWS_KASSE_AB", None)
 
-from catknows import billing, dashboard, sessions  # noqa: E402
+from catknows import billing, dashboard, quota, sessions  # noqa: E402
 
 
 def _cookie(uid):
@@ -78,8 +82,15 @@ os.environ["CATKNOWS_KASSE_AB"] = "1"
 
 # Armed, fresh list: the notice follows the tools exactly.
 free = _status("acc-free")
+assert free["paused"] is False and free["free"]["used"] == 0 and free["skool_connected"], \
+    "a new free account has its 25 requests, no pause"
+for _ in range(quota.FREE_LIMIT):
+    quota.consume("u-free")
+free = _status("acc-free")
 assert free["paused"] is True and free["signed_in"] and free["skool_connected"], free
 assert billing.refusal("acc-free", "u-free") == billing.REFUSAL, "the notice and the tools must agree"
+for _ in range(quota.FREE_LIMIT):
+    quota.consume("u-was")
 for sub in ("acc-pay", "acc-founder", "acc-gift"):
     assert _status(sub)["paused"] is False, f"{sub} must never see the notice"
 assert _status("acc-nobody")["paused"] is False, "no Skool session: nothing is paused yet"
@@ -110,7 +121,8 @@ page = (dashboard.WEB / "index.html").read_text()
 note = re.search(r'<aside class="paused" id="paused-note" hidden>(.*?)</aside>', page, re.S)
 assert note, "the landing page lost its paused notice (hidden until /auth/status says so)"
 text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", note[1]))
-for must in ("paused", "Premium or VIP", "catnose", "within the hour", "account", "login", "Skool connection"):
+for must in ("25 free requests", "Premium", "catknows", "within the hour", "account", "login", "Skool connection",
+             "$7 a month or $77 a year"):
     assert must in text, f"the notice no longer says: {must}"
 assert f'href="{billing.PLANS_URL}"' in note[1], "the button goes straight to Skool's plan picker"
 assert f'href="{billing.COMMUNITY_URL}"' in note[1], "the notice needs the link to the community"
@@ -129,11 +141,12 @@ assert f"var plans = '{billing.PLANS_URL}'" in script, "paused buttons lead to t
 # -- /connect ------------------------------------------------------------------
 html = dashboard._page_connect("a@b.c", stored=True, skool="Ada L.", cleared=True, paused=True)
 assert 'class="dot on"' not in html, "no green dot while the tools are refused"
-assert "paused" in html and billing.COMMUNITY_URL in html and "within the hour" in html
+assert "free requests for this month are used" in html and billing.COMMUNITY_URL in html
+assert "within the hour" in html
 assert billing.PLANS_URL in html, "/connect links the plan picker too"
 ok = dashboard._page_connect("a@b.c", stored=True, skool="Ada L.", cleared=True)
 assert 'class="dot on"' in ok and billing.COMMUNITY_URL not in ok, "a payer's page is unchanged"
 
 os.environ.pop("CATKNOWS_KASSE_AB", None)
 tmp.cleanup()
-print("paused notice OK (status follows the tools, safe when unsure, landing page, /connect)")
+print("paused notice OK (free count first, paused when used up, safe when unsure, landing page, /connect)")

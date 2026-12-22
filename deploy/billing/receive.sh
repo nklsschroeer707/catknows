@@ -1,6 +1,6 @@
 #!/bin/sh
 # Forced command of the restricted "kasse" SSH key: the only thing that key can do
-# is hand this box the current list of paying catnose members on stdin.
+# is hand this box the current list of paying catknows community members on stdin.
 #
 # Runs as root, so it must not run anything the service user can change: not
 # /opt/catknows (owned by catknows), not its venv. install.sh copies this script

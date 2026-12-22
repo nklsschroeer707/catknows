@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://catknows.app/</loc><lastmod>2026-12-20</lastmod></url>
-  <url><loc>https://catknows.app/faq</loc><lastmod>2026-11-18</lastmod></url>
-  <url><loc>https://catknows.app/privacy</loc><lastmod>2026-11-15</lastmod></url>
+  <url><loc>https://catknows.app/</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://catknows.app/faq</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://catknows.app/privacy</loc><lastmod>2026-12-21</lastmod></url>
   <url><loc>https://catknows.app/dpa</loc><lastmod>2026-08-11</lastmod></url>
   <url><loc>https://catknows.app/legal</loc><lastmod>2026-08-17</lastmod></url>
-  <url><loc>https://catknows.app/impressum</loc><lastmod>2026-12-20</lastmod></url>
+  <url><loc>https://catknows.app/impressum</loc><lastmod>2026-12-21</lastmod></url>
   <url><loc>https://catknows.app/blog/rebuild-99-skool-tool</loc><lastmod>2026-12-20</lastmod></url>
   <url><loc>https://catknows.app/blog/skool-mcp-update-skills</loc><lastmod>2026-12-20</lastmod></url>
   <url><loc>https://catknows.app/blog</loc><lastmod>2026-12-20</lastmod></url>
-  <url><loc>https://catknows.app/skool-api</loc><lastmod>2026-12-20</lastmod></url>
-  <url><loc>https://catknows.app/skool-mcp/chatgpt</loc><lastmod>2026-12-20</lastmod></url>
-  <url><loc>https://catknows.app/skool-mcp/claude</loc><lastmod>2026-12-20</lastmod></url>
+  <url><loc>https://catknows.app/skool-api</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://catknows.app/skool-mcp/chatgpt</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://catknows.app/skool-mcp/claude</loc><lastmod>2026-12-21</lastmod></url>
   <url><loc>https://catknows.app/skool-mcp/cursor</loc><lastmod>2026-12-20</lastmod></url>
-  <url><loc>https://catknows.app/skool-mcp/free-open-source</loc><lastmod>2026-12-20</lastmod></url>
-  <url><loc>https://catknows.app/skool-mcp</loc><lastmod>2026-12-20</lastmod></url>
+  <url><loc>https://catknows.app/skool-mcp/free-open-source</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://catknows.app/skool-mcp</loc><lastmod>2026-12-21</lastmod></url>
   <url><loc>https://catknows.app/tools/create-calendar-event</loc><lastmod>2026-12-20</lastmod></url>
   <url><loc>https://catknows.app/tools/create-post</loc><lastmod>2026-12-20</lastmod></url>
   <url><loc>https://catknows.app/tools/get-admin-metrics</loc><lastmod>2026-12-20</lastmod></url>
@@ -38,5 +38,5 @@
   <url><loc>https://catknows.app/tools/search-members</loc><lastmod>2026-12-20</lastmod></url>
   <url><loc>https://catknows.app/tools/send-dm</loc><lastmod>2026-12-20</lastmod></url>
   <url><loc>https://catknows.app/tools/start-dm</loc><lastmod>2026-12-20</lastmod></url>
-  <url><loc>https://catknows.app/tools</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://catknows.app/tools</loc><lastmod>2026-12-22</lastmod></url>
 </urlset>

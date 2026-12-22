@@ -4,7 +4,7 @@ title: "Free Skool MCP: open source, MIT, runs on your computer"
 description: "Install the free Skool MCP server with pip, test it without any AI, see what stays on your machine, and when hosted is worth $7."
 h1: "Free Skool MCP: install catknows on your own computer"
 label: Free and open source
-updated: 2026-12-20
+updated: 2026-12-21
 schema: howto
 faq:
   - q: "Is there a free Skool MCP?"
@@ -88,14 +88,14 @@ catknows is polite to Skool on purpose. It pauses 0.8 seconds between pages and 
 ## The honest limits
 
 - It's unofficial. It uses the private endpoints skool.com's own site uses, and it can break when Skool changes its site. <!-- Quelle: README.md Warnhinweis „Unofficial & unstable“ -->
-- Writing is off. You get 35 reading tools. The 50 for posts, comments, DMs and courses appear only with `CATKNOWS_ALLOW_WRITE=1` in your MCP config. Every tool is listed on the [tools page](/tools). <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 73cc62e, remove_members), list_tools gezählt 21.12.2026: 35 ohne, 85 mit Schreib-Schalter -->
+- Writing is off. You get 36 reading tools. The 51 for posts, comments, DMs and courses appear only with `CATKNOWS_ALLOW_WRITE=1` in your MCP config. Every tool is listed on the [tools page](/tools). <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (Zweig release-025 78ff021, remove_members + join questions), list_tools gezählt 22.12.2026: 36 ohne, 87 mit Schreib-Schalter -->
 - Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) -->
 - Not in the ChatGPT app. ChatGPT only connects to servers on the internet. <!-- Quelle: help.openai.com/en/articles/12584461, gelesen 20.12.2026 --> Details in the [ChatGPT guide](/skool-mcp/chatgpt).
 - Your computer has to be on. Your phone can't reach it.
 
 ## When hosted is worth it
 
-Hosted runs the same code on my server in Germany, for $7 a month or $77 a year. <!-- Quelle: deploy/web/faq.html „What does it cost?“, origin/hosted-mcp c007683 --> It's worth it if you want Skool in ChatGPT, in the Claude phone app, or without ever opening a terminal. If you're happy at your desk, stay on the free one.
+Hosted runs the same code on my server in Germany. You get 25 free requests a month to try it, and unlimited is $7 a month or $77 a year. <!-- Quelle: deploy/web/faq.html „What does it cost?“, origin/hosted-mcp c007683 --> It's worth it if you want Skool in ChatGPT, in the Claude phone app, or without ever opening a terminal. If you're happy at your desk, stay on the free one.
 
 ## When the install fails
 
@@ -127,4 +127,4 @@ Who was active in June but has gone quiet since?
 
 Swap June for any month. catknows reads last-active dates and posts, your AI does the comparing. <!-- Quelle: deploy/web/faq.html „Questions worth stealing“ --> More questions like this are in the [FAQ](/faq).
 
-Built something on top? Show it in [catnose](https://www.skool.com/cat-knows-1423/about), my Skool community. Most of catknows got built because someone there said what was broken. <!-- Quelle: catnose-Post „How to activate catknows in your AI (MUST READ)“ („Something breaks? Post it. That's how most of this got built.“), skool.sqlite b83be489… -->
+Built something on top? Show it in [catknows](https://www.skool.com/cat-knows-1423/about), my Skool community. Most of catknows got built because someone there said what was broken. <!-- Quelle: Community-Post „How to activate catknows in your AI (MUST READ)“ („Something breaks? Post it. That's how most of this got built.“), skool.sqlite b83be489… -->

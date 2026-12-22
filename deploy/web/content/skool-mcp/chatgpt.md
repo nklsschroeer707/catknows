@@ -4,13 +4,13 @@ title: "Skool MCP for ChatGPT: add Skool as a custom MCP server"
 description: "Connect Skool to ChatGPT by hand: which plans can add a custom MCP server, the exact clicks, the @ mention trick, and why the free plan gets stuck."
 h1: "Skool MCP for ChatGPT: connect Skool by hand"
 label: ChatGPT
-updated: 2026-12-20
+updated: 2026-12-21
 schema: howto
 faq:
   - q: "Can I use a Skool MCP with ChatGPT?"
     a: "Yes. Add https://mcp.catknows.app/mcp in ChatGPT as a custom MCP server, log in with your catknows account, then mention it with @ in a chat."
   - q: "Which ChatGPT plan do I need for a custom MCP server?"
-    a: "As of December 2026, OpenAI's help page lists ChatGPT Business and Enterprise/Edu, on the web. In October 2026 a catnose member wrote that the free plan didn't let them add one. If your plan shows Add custom MCP server under Plugins, you can add it."
+    a: "As of December 2026, OpenAI's help page lists ChatGPT Business and Enterprise/Edu, on the web. In October 2026 a member of my Skool community wrote that the free plan didn't let them add one. If your plan shows Add custom MCP server under Plugins, you can add it."
   - q: "Can I add the Skool connector from the ChatGPT phone app?"
     a: "No. OpenAI says custom MCP servers are web only. Set it up in a browser on your computer."
   - q: "Does the free self-hosted catknows work in ChatGPT?"
@@ -28,7 +28,7 @@ Your plan decides whether this works at all, so check before you click:
 - OpenAI's help page lists custom MCP connections for ChatGPT Business and Enterprise/Edu. <!-- Quelle: help.openai.com/en/articles/12584461 „Connecting custom MCP servers in ChatGPT“, Abschnitt Availability, gelesen 20.12.2026 („Updated: 3 days ago“) -->
 - Web only. The ChatGPT phone app can't add one. <!-- Quelle: wie oben, „No - web only.“ -->
 - On Business, only admins and owners can create apps for the whole workspace. On Enterprise and Edu, an admin hands out the permission. <!-- Quelle: wie oben, Abschnitt „Check workspace permissions“ -->
-- In October 2026 a catnose member wrote that the free ChatGPT plan didn't let them add custom connectors at all. <!-- Quelle: daten/catknows-autopilot/skool.sqlite, Kommentar 1b1b1563315d4dcf9ea4118f02a18f89 (maz-davis-8668), 13.10.2026 -->
+- In October 2026 a member of my Skool community wrote that the free ChatGPT plan didn't let them add custom connectors at all. <!-- Quelle: daten/catknows-autopilot/skool.sqlite, Kommentar 1b1b1563315d4dcf9ea4118f02a18f89 (maz-davis-8668), 13.10.2026 -->
 
 Plus and Pro aren't named on that help page, and OpenAI moves these menus a lot. <!-- Quelle: help.openai.com/en/articles/12584461 (Plus/Pro nicht erwähnt, Legacy-Abschnitt vorhanden), gelesen 20.12.2026 --> Look at the steps below. If you see "Add custom MCP server", your plan can do it.
 
@@ -64,7 +64,7 @@ That's one of the questions I steal from my own FAQ. <!-- Quelle: deploy/web/faq
 
 ChatGPT treats every tool without a read-only label as a write and asks before it runs it. <!-- Quelle: developers.openai.com/api/docs/guides/developer-mode („Tools without the readOnlyHint annotation are treated as write actions“, „Write actions by default require confirmation“), gelesen 20.12.2026 --> Every catknows tool carries that label, so ChatGPT can tell a read from a post or a DM. <!-- Quelle: l-claude-chatgpt-verzeichnis.md, Messung list_tools hosted 20.12.2026: readOnlyHint 83/83, destructiveHint 83/83; Code damals: hosted 83 = 35 + 48 (forget_skool_session statt pull_to_vault); Code nach Merge tier-benefits 20.12.2026: hosted 84 = 35 + 49, set_tier_benefits annotiert wie alle -->
 
-Hosted, catknows has 85 tools: 35 read and 50 write. Hosted has no vault export and adds one tool that makes it forget your Skool login instead. What each one does is on the [tools page](/tools). <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 73cc62e, remove_members), list_tools gezählt 21.12.2026: 35 ohne, 85 mit Schreib-Schalter -->
+Hosted, catknows has the same tools as your own install with writing on, minus the vault export. It adds two tools of its own: one makes it forget your Skool login, one shows the upgrade card. What each one does, and how many there are, is on the [tools page](/tools). <!-- Quelle: catknows/mcp_server.py (seo-website nach Merge tier-benefits, 20.12.2026): forget_skool_session nur bei sessions.enabled(), pull_to_vault nur ohne, 35 lesen + 49 schreiben -->
 
 On top of that, catknows itself is draft first. The AI shows you the exact post or DM, and only your yes sends it. Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) -->
 
@@ -80,9 +80,9 @@ Your plan or workspace doesn't allow it. On a company workspace ask your admin. 
 
 That's what I told the member above, and I was too quick. ChatGPT only talks to MCP servers on the internet, and the free version runs on your own computer. <!-- Quelle: help.openai.com/en/articles/12584461 (ChatGPT verbindet sich mit Remote-MCP-Servern; lokale nur über Secure MCP Tunnel); eigener Kommentar Niklas 13.10.2026 in skool.sqlite --> The free version is great with Claude Desktop, Claude Code or an editor. In ChatGPT you want the hosted address.
 
-### "Your tools are paused"
+### "You've used all 25 free catknows requests for this month"
 
-Hosted needs Premium in catnose, bought with the same Skool account you connected. Then it works again within the hour. <!-- Quelle: deploy/web/index.html „Your tools are paused“, origin/hosted-mcp c007683 -->
+The 25 free requests come back on the 1st of next month. For unlimited, get Premium in [the catknows community](https://www.skool.com/cat-knows-1423/plans) with the same Skool account you connected. Then it works again within the hour. <!-- Quelle: deploy/web/index.html „Your tools are paused“, origin/hosted-mcp c007683 -->
 
 ### ChatGPT answers but clearly didn't look
 
