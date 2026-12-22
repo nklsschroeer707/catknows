@@ -7,7 +7,7 @@ ways: in-process through the SDK client, and over stdio with raw JSON-RPC
 lines against a real `python -m catknows.mcp_server`, the way a host does.
 
 Also holds the size of what every conversation pays for: the instructions
-(at most 900 characters, the essentials in the first 512) and the skill
+(at most 800 characters, the essentials in the first 512) and the skill
 names and descriptions.
 
 Run: python test_server_discover.py    (no network, no pytest)
@@ -32,10 +32,11 @@ SKILL_CATALOG_BUDGET = 1_400  # name + description of all skills, in characters
 def _instructions() -> None:
     text = m.INSTRUCTIONS
     assert m.mcp.instructions == text, "the instructions must be set on the server"
-    assert len(text) <= 900, f"instructions are {len(text)} characters, budget 900"
+    assert len(text) <= 800, f"instructions are {len(text)} characters, budget 800"
     head = text[:512]
-    for must in ("Skool", "list_my_communities", "confirm=false", "confirm=true",
-                 "plain", "One item at a time", "get_course_tree", "skill"):
+    for must in ("Skool", "slug", "list_my_communities", "confirm=false", "confirm=true",
+                 "refuses", "plain", "One item at a time", "get_course_tree", 'pages="all"',
+                 "skill"):
         assert must in head, f"{must!r} belongs in the first 512 characters"
     for word in ("catknows.app", "catnose", "cat-knows"):
         assert word not in text, f"instructions are generic: no {word!r}"

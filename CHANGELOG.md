@@ -85,8 +85,9 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   to a new one before replacing it.
 - **The server introduces itself.** Clients that read server instructions
   (ChatGPT, Claude Code and others) get a short note on connect: your own
-  Skool account, drafts first, one write at a time, and which skill fits
-  which request.
+  Skool account, a community you name by its address is used directly,
+  drafts first, one write at a time, how to read a course, and which skill
+  fits which request.
 
 ## 2026-12-22 (0.2.5)
 

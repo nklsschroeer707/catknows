@@ -56,18 +56,19 @@ def _extensions() -> dict:
 # and the drafts carry the rules themselves. The first 512 characters hold the
 # essentials, in case a client cuts it; test_server_discover.py holds the bounds.
 INSTRUCTIONS = (
-    "catknows acts in the user's own Skool account: communities they own or "
-    "belong to (slugs from list_my_communities). Writes take two steps: "
-    "confirm=false returns a draft, show the user its exact text, then "
-    "confirm=true only after a clear yes. Posts, comments and DMs in plain "
-    "words, no markdown bold or headings. One item at a time, never parallel "
-    "writes. To read a whole course call get_course_tree with pages=\"all\" "
-    "and follow next. When the request fits a role, use its skill.\n"
+    "catknows acts in the user's own Skool account. Use a slug the user gives "
+    "(skool.com/<slug>) directly; list_my_communities only when it is unknown. "
+    "Writes: confirm=false returns a draft, show the user its exact text, "
+    "confirm=true after a clear yes (the server refuses it before the draft). "
+    "Posts, comments and DMs in plain words, no markdown bold or headings. One "
+    "item at a time, never parallel writes. Read a course with get_course_tree "
+    "pages=\"all\" (or a range), then follow next. Use the skill that fits "
+    "the request.\n"
     "Skills: moderate-community (posts, replies, DMs, join requests, "
     "welcomes), community-checkup (numbers, members), build-a-course, "
     "understand-a-course (learn from a course), community-scout (compare "
     "communities, topics, people). Without skill support, read "
-    "skill://<name>/SKILL.md as a resource."
+    "skill://<name>/SKILL.md."
 )
 
 mcp = MCPServer("catknows", instructions=INSTRUCTIONS, **_extensions())

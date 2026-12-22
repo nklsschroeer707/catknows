@@ -234,7 +234,7 @@ To add a skill, add a directory; its name must equal the frontmatter `name`.
   `mcp_server.py`) on `initialize` and `server/discover`. Some clients ignore
   them, so nothing may depend on them; they name the skills, so a new or
   renamed skill goes there too. `python test_server_discover.py` checks both
-  doors (in-process and raw stdio), the 900-character bound and the skill
+  doors (in-process and raw stdio), the 800-character bound and the skill
   catalog budget.
 
 ## To add a new endpoint
