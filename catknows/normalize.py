@@ -208,6 +208,7 @@ def course_progress(course: dict) -> dict:
 
 
 _EMBED_KEYS = ("src", "href", "url", "id")
+_INLINE_NODES = ("text", "hardBreak", "mention", "emoji")
 
 
 def tiptap_text(raw) -> str:
@@ -247,6 +248,15 @@ def tiptap_text(raw) -> str:
                 out.append(text)
             elif kind == "hardBreak":
                 out.append("\n")
+            elif kind == "mention":
+                attrs = n.get("attrs") or {}
+                name = attrs.get("label") or attrs.get("name") or attrs.get("id") or ""
+                out.append(f"@{name}" if name else "")
+            elif kind == "emoji":
+                attrs = n.get("attrs") or {}
+                glyph = next((attrs[k] for k in ("emoji", "native", "text")
+                              if isinstance(attrs.get(k), str) and attrs[k]), "")
+                out.append(glyph or (f":{attrs['name']}:" if attrs.get("name") else ""))
             elif n.get("content"):
                 out.append(inline(n["content"]))
             else:
@@ -260,11 +270,23 @@ def tiptap_text(raw) -> str:
 
     def blocks(nodes, prefix: str = "") -> list[str]:
         lines: list[str] = []
+        loose: list[dict] = []  # inline nodes outside a paragraph form one line
+
+        def flush():
+            text = inline(loose).strip()
+            if text:
+                lines.extend(prefix + line for line in text.split("\n"))
+            loose.clear()
+
         for n in nodes or []:
             if not isinstance(n, dict):
                 continue
             kind = n.get("type")
             content = n.get("content")
+            if kind in _INLINE_NODES:
+                loose.append(n)
+                continue
+            flush()
             if kind in ("bulletList", "orderedList"):
                 start = (n.get("attrs") or {}).get("start") or 1
                 for i, item in enumerate(content or []):
@@ -290,6 +312,7 @@ def tiptap_text(raw) -> str:
                 text = marker(n)
                 if text:
                     lines.append(prefix + text)
+        flush()
         return lines
 
     return "\n".join(blocks(doc if isinstance(doc, list) else [doc]))

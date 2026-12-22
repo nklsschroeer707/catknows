@@ -95,6 +95,16 @@ def test_tiptap_text():
     assert normalize.tiptap_text(doc) == "hi"
     embed = '[v2][{"type":"youtube","attrs":{"src":"https://youtu.be/x"}},{"type":"mystery"}]'
     assert normalize.tiptap_text(embed) == "[youtube: https://youtu.be/x]"
+    inline = "[v2]" + json.dumps([
+        _p(_t("Ask "), {"type": "mention", "attrs": {"id": "u1", "label": "Anna Berg"}},
+           _t(" "), {"type": "emoji", "attrs": {"name": "wave", "emoji": "\U0001f44b"}}),
+        _p({"type": "emoji", "attrs": {"name": "fire"}}),
+        _t("loose "), _t("text"), {"type": "hardBreak"}, _t("next line"),
+        {"type": "horizontalRule"}, _t("after"),
+    ])
+    assert normalize.tiptap_text(inline) == (
+        "Ask @Anna Berg \U0001f44b\n:fire:\nloose text\nnext line\n---\nafter"), \
+        normalize.tiptap_text(inline)
 
 
 # ---- reading form -----------------------------------------------------------
@@ -175,7 +185,7 @@ def test_slices():
     assert [r["n"] for r in _read(c, community_slug="s", pages="5-")["pages"]] == [5, 6]
     assert [r["n"] for r in _read(c, community_slug="s", pages="2")["pages"]] == [2]
     assert [r["n"] for r in _read(c, community_slug="s", pages="4-99")["pages"]] == [4, 5, 6]
-    for bad in ("0", "x", "9", "d" * 32, "1-2-3"):
+    for bad in ("0", "x", "9", "d" * 32, "1-2-3", "5-3"):
         try:
             _read(c, community_slug="s", pages=bad)
         except ValueError:
@@ -211,6 +221,22 @@ def test_one_answer_stays_bounded():
     assert [r["n"] for r in alone["pages"]] == [2, 3, 4, 5, 6], \
         "the first page still comes; a typed transcript or a link costs no request"
 
+    # Full before a video page: its transcript is not fetched only to be dropped.
+    def _long(**md):
+        return _unit("p", "module", "T", desc="[v2]" + json.dumps([_p(_t("x" * 50))]), **md)
+
+    tree = {"course": {"id": "c" * 32, "name": "n", "unit_type": "course", "metadata": {}},
+            "children": [_long(), {**_long(video_id="v")}]}
+    c = _Client()
+    c.course_tree = lambda course_id, slug="": tree
+    m._READ_CHARS = 60
+    try:
+        out = _read(c, community_slug="s", pages="all")
+    finally:
+        m._READ_CHARS = real
+    assert [r["n"] for r in out["pages"]] == [1] and out["next"] == "2-2", out
+    assert c.asked == [], "no transcript fetched for a page that does not fit"
+
 
 def test_transcript_needs_slug_and_survives_errors():
     c = _Client()
@@ -219,6 +245,17 @@ def test_transcript_needs_slug_and_survives_errors():
     assert c.asked == []
     out = _read(_Client(SkoolHTTPError("boom", status=500)), community_slug="s", pages="2")
     assert out["pages"][0]["transcript_missing"] == "error: SkoolHTTPError", out
+    # Mux, not Skool: an expired playback key (403) marks the page, the read goes on.
+    mux = _client({"selectedModule": "p2", "video": {"id": "v", "playbackId": "pb",
+                                                      "playbackToken": "tok"}})
+    mux.http.mux_error = SkoolHTTPError("HTTP 403 from Mux", status=403)
+    rec = mux.lesson_transcript("s", "the-course", "p2")
+    assert rec["has_transcript"] is False and rec["video_error"] == "HTTP 403", rec
+    c = _Client()
+    c.lesson_transcript = lambda slug, name, mid: rec
+    out = _read(c, community_slug="s", pages="1-3")
+    assert [r["n"] for r in out["pages"]] == [1, 2, 3], out
+    assert out["pages"][1]["transcript_missing"] == "video host error (HTTP 403)", out
     for stop in (SkoolHTTPError("slow down", status=429),
                  SkoolSecurityChallenge("AUTH-SEC-501", "GET", "/x")):
         try:
@@ -245,8 +282,12 @@ class _Http:
         self.urls.append(path)
         return {"pageProps": self.page}
 
+    mux_error = None
+
     def get_mux(self, url):
         self.urls.append(url)
+        if self.mux_error:
+            raise self.mux_error
         if url.startswith("https://stream.mux.com/"):
             return '#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,NAME="English CC",URI="https://m/subs.m3u8"\n'
         if url == "https://m/subs.m3u8":

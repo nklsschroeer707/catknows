@@ -1044,6 +1044,8 @@ def _page_slice(spec: str, pages: list[tuple[dict, str]]) -> tuple[int, int]:
         raise ValueError('pages takes "all", a page number, a range like "3-12" or a folder id')
     first = int(m.group(1))
     last = int(m.group(3)) if m.group(3) else (len(pages) if m.group(2) else first)
+    if last < first:
+        raise ValueError(f'pages "{spec}" runs backwards; write the lower number first')
     if first > len(pages):
         raise ValueError(f"the course has {len(pages)} pages")
     return first - 1, max(first, min(last, len(pages)))
@@ -1102,6 +1104,8 @@ def _read_course(client, data: dict, spec: str, community_slug: str) -> dict:
             row["locked"] = True
         else:
             row["text"] = normalize.tiptap_text(md.get("desc") or "")
+            if rows and chars + len(row["text"]) > _READ_CHARS:
+                break  # full already: no transcript is fetched only to be dropped
             link = _f(md, "video_link", "videoLink")
             if link:
                 row["video"] = link
@@ -1116,10 +1120,14 @@ def _read_course(client, data: dict, spec: str, community_slug: str) -> dict:
                     try:
                         rec = client.lesson_transcript(community_slug, course_name, row["id"])
                     except Exception as e:  # noqa: BLE001 - one video must not sink the read
+                        # Skool's own page answered: 401/403/429 stop the read.
+                        # Mux errors never get here (lesson_transcript marks them).
                         if isinstance(e, SkoolSecurityChallenge) or turned_away(e):
                             raise
                         rec, row["transcript_missing"] = None, f"error: {type(e).__name__}"
-                    if rec and rec.get("has_transcript"):
+                    if rec and rec.get("video_error"):
+                        row["transcript_missing"] = f"video host error ({rec['video_error']})"
+                    elif rec and rec.get("has_transcript"):
                         row["transcript"] = rec["transcript"]
                     elif "transcript_missing" not in row:
                         row["transcript_missing"] = "no captions (no audio track)" if rec else "no video found on the page"
@@ -2100,6 +2108,13 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             content=content, video_link=video_link, draft=draft)
         return {"status": "created", "item": _safe_raw(created)}
 
+    # What an edit does not touch. The draft does not contact Skool, so it
+    # names the fields rather than their values.
+    _KEPT_ON_CONFIRM = (
+        "everything not passed here: a course's settings; a page's title, text, "
+        "uploaded video, outside video link, typed transcript and attachments "
+        "(read fresh from its course on confirm)")
+
     @mcp.tool()
     def update_course_item(
         item_id: str,
@@ -2112,11 +2127,10 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     ) -> dict:
         """Rename or rewrite a course, folder or page (ids via get_course_tree).
 
-        Only the parameters you set are changed; for courses the current
-        settings are read first so nothing resets (Skool wipes `privacy` on
-        partial updates — handled here). For PAGES, title AND content must BOTH
-        be passed: Skool drops omitted page fields (read the current values
-        from get_course_tree first). content: plain text or "[v2]…" TipTap.
+        Only what you pass changes; the rest (a course's settings, a page's
+        title, text, video, transcript and attachments) is read fresh on
+        confirm and kept. A page or folder needs its course read with
+        get_course_tree first. content: plain text or "[v2]…" TipTap.
 
         Draft-first: confirm=false previews, confirm=true writes.
         """
@@ -2135,7 +2149,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             raise ValueError("Nothing to update — pass title, content or a setting.")
         if not confirm:
             return _draft("DRAFT — nothing was changed", "would_update",
-                          {"item_id": item_id, **fields},
+                          {"item_id": item_id, **fields,
+                           "kept_on_confirm": _KEPT_ON_CONFIRM},
                           prose="desc" in fields or "title" in fields)
         updated = _get_client().update_course_item(item_id, fields)
         return {"status": "updated", "item": _safe_raw(updated)}

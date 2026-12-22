@@ -21,7 +21,9 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   characters and at most 8 video transcripts; `next` says which pages
   follow, so a typical course takes one or two calls. `pages` also takes a
   range (`"1-10"`) or a folder id. Without `pages` the tree looks as before,
-  with the bodies that editing needs.
+  with the bodies that editing needs. Tagged names read as "@Name", emojis
+  stay. When the video host refuses one video (an expired playback key),
+  that page says so and the rest of the course is still read.
 - **A hint for "@Anna Danke".** A capitalised word after a name makes catknows
   look for the full name "Anna Danke". The draft now says so and suggests
   "@Anna, ..." when only the first name is meant.
@@ -31,7 +33,8 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   title, catknows reads the page again first and sends its video, typed
   transcript and attachments along, so an edit cannot quietly remove them.
   The page's course has to be read once before (`get_course_tree`, which the
-  edit needs anyway); otherwise nothing is sent and the answer says so.
+  edit needs anyway), or the page was made in the same session; otherwise
+  nothing is sent and the answer says so. The draft names what is kept.
 - **Posts, comments and DMs follow Skool's own rules by themselves.** No
   setting, for every catknows user:
   - Bare web addresses become tappable links with a short label

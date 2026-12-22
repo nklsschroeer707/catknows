@@ -131,6 +131,22 @@ def test_draft_stays_off_skool():
     finally:
         m._get_client = real
     assert d["status"].startswith("DRAFT"), d
+    kept = d["would_update"]["kept_on_confirm"]
+    for field in ("video", "transcript", "attachments"):
+        assert field in kept, f"the draft must say the page keeps its {field}: {kept}"
+
+
+def test_a_new_page_can_be_edited_at_once():
+    c = _client()
+
+    class _Post(_Http):
+        def post_api2(self, path, body):
+            self.calls.append(("POST", path))
+            return {"id": "p7", "unit_type": body["unit_type"], "metadata": body["metadata"]}
+
+    c.http.__class__ = _Post
+    c.create_course_item(COURSE, "New page", content="hi")
+    assert c._units()["p7"] == (COURSE, "module"), "a page made here needs no tree read to be edited"
 
 
 def main():

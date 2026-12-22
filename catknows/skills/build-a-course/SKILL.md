@@ -44,9 +44,9 @@ then send one call after another, never in parallel.
 
 ## Changing what is there
 
-- **Edit:** `update_course_item`. For a page, pass title AND content, both;
-  Skool drops the one you leave out. Read the current values from
-  `get_course_tree` first.
+- **Edit:** `update_course_item`. Pass only what changes; a page keeps its
+  title, text, video and attachments. Read the course with
+  `get_course_tree` first, or the edit is refused.
 - **Reorder:** `move_course_item`, `position` counts from 0. It keeps the
   folder.
 - **Into or out of a folder:** `move_course_to_folder`, pages only. Then fix

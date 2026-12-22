@@ -642,7 +642,17 @@ class SkoolClient:
         selected = pp.get("selectedModule")
         if not video.get("playbackId") or (selected and selected != module_id):
             return None
-        return self._mux_transcript(video)
+        try:
+            return self._mux_transcript(video)
+        except SkoolSecurityChallenge:
+            raise
+        except SkoolHTTPError as e:
+            # Mux, not Skool: a 403 there is an expired playback key and says
+            # nothing about the account (http.turned_away), so it marks this
+            # one video instead of stopping a whole course read.
+            return {"video_id": video.get("id", ""), "has_transcript": False,
+                    "transcript": "", "cues": [],
+                    "video_error": f"HTTP {e.status}" if e.status else "network error"}
 
     # -- profile ---------------------------------------------------------------
 
@@ -2119,14 +2129,20 @@ class SkoolClient:
             metadata["desc"] = content if content.startswith("[v2]") else tiptap(content)
             if video_link:
                 metadata["video_link"] = video_link
-        return self.http.post_api2("/courses", {
+        kind = "set" if folder else "module"
+        created = self.http.post_api2("/courses", {
             "group_id": course.get("groupId") or course.get("group_id"),
-            "unit_type": "set" if folder else "module",
+            "unit_type": kind,
             "parent_id": parent_id or course_id,
             "root_id": course_id,
             "state": 1 if draft else 2,
             "metadata": metadata,
         })
+        # A new page can be edited right away: its course is known here, no
+        # tree read has to show it first (`_keep_page_fields`).
+        if isinstance(created, dict) and created.get("id"):
+            self._units()[created["id"]] = (course_id, kind)
+        return created
 
     def update_course_item(self, unit_id: str, fields: dict) -> dict:
         """Update a unit via the flat PUT body the Skool UI sends.
@@ -3688,10 +3704,32 @@ if __name__ == "__main__":  # python -m catknows.client
     cu.http = _ClassroomHTTP(tree_ok=True)
     merged = cu.update_course_item("c1", {"title": "neu"})
     assert merged == {"title": "neu", "desc": "d", "privacy": 2, "min_tier": 1}, merged
+    # A page goes out flat: its course is read fresh and what the page has
+    # (here its video) is repeated, plain text is wrapped into [v2].
+    class _PageHTTP(_ClassroomHTTP):
+        def get_api2(self, q):
+            return {"course": {"id": "c1", "unit_type": "course", "metadata": {}},
+                    "children": [{"course": {"id": "m1", "unit_type": "module",
+                                             "metadata": {"title": "old", "video_id": "v1"}}}]}
+
+        def uncache(self, q):
+            return 0
+
     mod = SkoolClient.__new__(SkoolClient)
-    mod.http = _ClassroomHTTP(tree_ok=False)
+    mod.http = _PageHTTP(tree_ok=False)
+    mod.course_tree("c1")  # what get_course_tree does before an edit
     flat = mod.update_course_item("m1", {"title": "t", "desc": "plain"})
     assert flat["title"] == "t" and flat["desc"].startswith("[v2]"), flat
+    assert flat["video_id"] == "v1", flat
+    unknown = SkoolClient.__new__(SkoolClient)
+    unknown.http = _ClassroomHTTP(tree_ok=False)
+    try:
+        unknown.update_course_item("m9", {"title": "t"})
+    except ValueError as e:
+        assert "get_course_tree" in str(e), e
+    else:
+        raise AssertionError("a page no tree read has shown must not be sent")
+    assert unknown.http.put_bodies == []
 
     # WebVTT: two Mux segments concatenated, exactly as stitched live (Mux
     # restarts "WEBVTT" and renumbers cues from 1 per segment, so cue numbers
