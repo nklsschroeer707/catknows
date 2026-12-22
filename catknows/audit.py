@@ -64,8 +64,11 @@ _DEFAULT_PATH = Path.home() / ".catknows" / "writes.jsonl"
 # stays: the line still says that a key was sent, never which. A new secret
 # query name goes in this tuple, not into a call site.
 _SECRET_QUERY_KEYS = ("clone_code", "client_id", "token")
+# A signed S3 address (the upload's write_url) carries its credential in the
+# X-Amz-* parameters (Credential, Signature, Security-Token, ...): all of them.
 _SECRET_QUERY = re.compile(
-    r"([?&](?:" + "|".join(map(re.escape, _SECRET_QUERY_KEYS)) + r"))=[^&#\s]*")
+    r"([?&](?:" + "|".join(map(re.escape, _SECRET_QUERY_KEYS))
+    + r"|(?i:x-amz-[a-z0-9-]+)))=[^&#\s]*")
 
 # Paths whose ANSWER is a credential: the course share key comes back in the body
 # of `POST /courses/{id}/clone-code` (docs/API.md §7.8). No error text may repeat

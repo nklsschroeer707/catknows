@@ -2640,7 +2640,9 @@ class SkoolClient:
         file_obj = reg.get("file") or {}
         write_url = reg.get("write_url") or ""
         if not file_obj.get("id"):
-            raise SkoolHTTPError(f"Skool returned no file id for {name}: {str(reg)[:200]}")
+            # Not the answer itself: it carries the signed upload address.
+            keys = ", ".join(sorted(map(str, reg))[:10]) if isinstance(reg, dict) else type(reg).__name__
+            raise SkoolHTTPError(f"Skool returned no file id for {name} (answer had: {keys})")
         # Empty write_url = external file (a GIF registered by URL) — nothing to
         # upload. A local file always gets one; no URL here means the register
         # call didn't take, and posting the id would attach an empty file.
@@ -2950,7 +2952,9 @@ class SkoolClient:
             if name:
                 out["content"] = f"[@{name}](obj://user/{author}) {out['content']}"
                 out["tagged"] = [name] + out["tagged"]
-        same = _same_text_by(thread, me, top, (content, out["content"]))
+        # Only the text that goes out: the author's tag in front makes a
+        # different reply from an earlier untagged "Thanks!".
+        same = _same_text_by(thread, me, top, (out["content"],))
         if same:
             return {**out, "stop": "already_posted", "your_reply": same,
                     "why": ("You already posted this same text in this thread. "

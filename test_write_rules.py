@@ -266,6 +266,13 @@ def test_the_same_text_twice_is_refused_even_when_the_thread_reopened():
     assert out["stop"] == "already_posted" and out["your_reply"]["comment_id"] == MINE, out
     out = _client(by_id=EXISTS, tree=tree).comment_checks("s", POST, "answer two", TOP)
     assert out["stop"] == "", out
+    # An earlier untagged "Thanks!" is not the new "@Ann Lee Thanks!".
+    tree = _tree(_node(TOP, ANN, "Ann", "Lee", "2026-12-20T10:00:00Z", "question?", [
+        _node(MINE, ME, "Me", "Self", "2026-12-20T11:00:00Z", "Thanks!"),
+        _node("ann2", ANN, "Ann", "Lee", "2026-12-20T12:00:00Z", "follow-up?"),
+    ]))
+    out = _client(by_id=EXISTS, tree=tree).comment_checks("s", POST, "Thanks!", TOP)
+    assert out["stop"] == "" and out["content"].startswith("[@Ann Lee]"), out
 
 
 def test_my_id_comes_from_the_session_token_without_a_request():
