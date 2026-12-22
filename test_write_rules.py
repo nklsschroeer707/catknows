@@ -112,9 +112,53 @@ def test_full_name_settles_a_shared_first_name():
     assert out["content"] == "[@Bob Miller](obj://user/u_bob2) see this", out
 
 
-def test_first_word_fallback_keeps_the_rest_of_the_sentence():
+def test_a_capitalised_second_word_is_never_cut_to_the_first():
+    # Only one Bea in the community, but "Bea Thanks" may be a surname: no tag.
     out = _client().resolve_mentions("s", "@Bea Thanks a lot")
-    assert out["content"] == "[@Bea Berg](obj://user/u_bea) Thanks a lot", out
+    assert out["content"] == "@Bea Thanks a lot", out
+    assert out["not_tagged"] == [{"name": "Bea Thanks",
+                                  "why": "no member named 'Bea Thanks'"}], out
+    # Two Bobs exist, neither is Bob Jones: never tag Hendricks or Miller.
+    out = _client().resolve_mentions("s", "Thanks @Bob Jones, great")
+    assert out["content"] == "Thanks @Bob Jones, great" and out["tagged"] == [], out
+    # Only one Bob in the community, still not him for "@Bob Miller".
+    only_one = [u for u in MEMBERS if u["id"] != "u_bob2"]
+    out = _client(members=only_one).resolve_mentions("s", "Thanks @Bob Miller, great")
+    assert out["content"] == "Thanks @Bob Miller, great" and out["tagged"] == [], out
+
+
+def test_a_lowercase_second_word_is_just_the_sentence():
+    out = _client().resolve_mentions("s", "@Bea thanks a lot")
+    assert out["content"] == "[@Bea Berg](obj://user/u_bea) thanks a lot", out
+
+
+def test_tag_at_the_end_before_punctuation_and_before_a_link():
+    for text, want in (
+        ("Thanks a lot @Bea", "Thanks a lot [@Bea Berg](obj://user/u_bea)"),
+        ("Thanks @Bea.", "Thanks [@Bea Berg](obj://user/u_bea)."),
+        ("Thanks @Bea!", "Thanks [@Bea Berg](obj://user/u_bea)!"),
+        ("see @Bea[x](https://x.io)", "see [@Bea Berg](obj://user/u_bea)[x](https://x.io)"),
+    ):
+        out = _client().resolve_mentions("s", text)
+        assert out["content"] == want and out["tagged"] == ["Bea Berg"], (text, out)
+
+
+def test_tagged_lists_only_what_landed_in_the_text():
+    from catknows.formatting import apply_tags_used
+    text, used = apply_tags_used("@Bea, @Ann", {"Bea": ("u1", "Bea B"), "Zed": ("u9", "Zed")})
+    assert text == "[@Bea B](obj://user/u1), @Ann" and used == {"Bea"}, (text, used)
+
+
+def test_naive_times_count_as_utc():
+    tree = _tree(_node(TOP, ANN, "Ann", "Lee", "2026-12-20T10:00:00", "question?", [
+        _node(MINE, ME, "Me", "Self", "2026-12-20T11:00:00", "answer one"),
+    ]))
+    out = _client(by_id=EXISTS, tree=tree).comment_checks("s", POST, "again", TOP)
+    assert out["stop"] == "already_answered", out
+    group = {"id": "g1", "metadata": {"last_notify_all": "2026-12-22T10:00:00"}}
+    out = _client(group=group).post_checks("s", "b", labels="a" * 32,
+                                           notify_members=True, now=NOW)
+    assert out["stop"] == "email_cooldown", out
 
 
 def test_a_cut_off_search_is_not_proof_of_uniqueness():

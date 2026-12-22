@@ -25,14 +25,17 @@ import re
 _PROTECTED = re.compile(
     r"```.*?```"                    # fenced code block
     r"|`[^`\n]*`"                   # inline code span
-    r"|\[[^\]\n]*\]\([^)\s]*\)"     # [label](target): a link or a tag
+    # [label](target "title"): a link or a tag. The label may span lines and
+    # hold one level of [brackets]; the target one level of (parentheses).
+    r"|\[(?:[^\[\]]|\[[^\[\]]*\])*\]\((?:[^()\s]|\([^()\s]*\))*(?:\s+\"[^\"]*\")?\)"
     r"|<https?://[^>\s]*>",         # <autolink>
     re.S,
 )
 
 # A bare address: not glued to a word, a slash, a dot, an @ or an opening
-# bracket of a finished link (those are mail addresses, paths, link labels).
-_URL = re.compile(r"(?<![\w/@.\[])(?:https?://|www\.)[^\s<>\[\]`\"]+", re.I)
+# bracket, and never right after "](" (mail addresses, paths, link labels, the
+# target of a link the protected pattern could not read).
+_URL = re.compile(r"(?<![\w/@.\[])(?<!\]\()(?:https?://|www\.)[^\s<>\[\]`\"]+", re.I)
 _TRAILING = ".,;:!?'*"
 
 # "@Name" or "@First Last" (a second word only when it starts with a capital).
@@ -54,8 +57,22 @@ def _outside_protected(text: str, fn) -> str:
 
 
 def _trim(url: str) -> tuple[str, str]:
-    """Split trailing punctuation and an unbalanced ``)`` off an address."""
-    tail = ""
+    """Split trailing punctuation and an unbalanced ``)`` off an address.
+
+    The address ends at the first ``)`` that closes nothing opened inside it,
+    so "(https://x.com/a)b" keeps ")b" outside.
+    """
+    depth = 0
+    for i, ch in enumerate(url):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            if depth == 0:
+                url, tail = url[:i], url[i:]
+                break
+            depth -= 1
+    else:
+        tail = ""
     while url:
         last = url[-1]
         if last in _TRAILING or (last == ")" and url.count(")") > url.count("(")):
@@ -97,8 +114,9 @@ def plain_mentions(text: str) -> list[str]:
     """The plain "@Name" / "@First Last" candidates in ``text``, each once, in order.
 
     Tags (``[@Name](obj://…)``), addresses, link targets and code don't count.
-    A two-word candidate is only a guess at a full name: the lookup tries it
-    first and falls back to the first word.
+    A two-word candidate ("@Bob Miller") is matched as a full name only: the
+    second word starts with a capital, so it may be a surname, and tagging
+    another Bob would be worse than tagging nobody.
     """
     found: list[str] = []
 
@@ -124,8 +142,14 @@ def apply_tags(text: str, tags: dict[str, tuple[str, str]]) -> str:
     first word) to ``(user_id, display name)``. At each "@" the longest
     candidate that matches as whole words wins; unresolved ones stay as text.
     """
+    return apply_tags_used(text, tags)[0]
+
+
+def apply_tags_used(text: str, tags: dict[str, tuple[str, str]]) -> tuple[str, set]:
+    """:func:`apply_tags`, plus the set of candidates actually swapped in."""
+    used: set = set()
     if not tags or not text:
-        return text or ""
+        return text or "", used
     keys = sorted(tags, key=len, reverse=True)
 
     def swap_in(piece: str) -> str:
@@ -142,11 +166,12 @@ def apply_tags(text: str, tags: dict[str, tuple[str, str]]) -> str:
                 for key in keys:
                     end = j + 1 + len(key)
                     nxt = piece[end:end + 1]
-                    if piece[j + 1:end] == key and not (nxt.isalnum() or nxt in "_-"):
+                    if piece[j + 1:end] == key and not (nxt and (nxt.isalnum() or nxt in "_-")):
                         hit = key
                         break
             if hit:
                 uid, name = tags[hit]
+                used.add(hit)
                 out.append(f"[@{name}](obj://user/{uid})")
                 i = j + 1 + len(hit)
             else:
@@ -163,4 +188,4 @@ def apply_tags(text: str, tags: dict[str, tuple[str, str]]) -> str:
         out.append(swap_in(part[pos:]))
         return "".join(out)
 
-    return _outside_protected(text, swap)
+    return _outside_protected(text, swap), used

@@ -1024,8 +1024,11 @@ and code stay as they are); the confirmed text is linked the same way. Plain
 `@Name`s are listed in the draft (`will_try_to_tag`) and resolved on confirm
 against the community's member search (§1.8,
 `SkoolClient.resolve_mentions`): a two-word name must match one member's full
-name, one word one member's first name or handle, and only when the search
-returned every hit. Anything else stays text and the result lists it under
+name and is never cut down to its first word (a wrong tag is worse than none);
+one word must match one member's first name or handle, and only when
+`totalMembers` is not larger than the hits returned. Whether `totalMembers` is
+the hit count or the community size is not measured; if it is the size,
+one-word names are never tagged. Anything else stays text and the result lists it under
 `not_tagged` with the reason. The `create_post` draft refuses a post without a
 category; `labels` takes the id or the name (resolved on confirm,
 `resolve_category`; an unknown name is answered with the list).

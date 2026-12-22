@@ -2665,7 +2665,7 @@ class SkoolClient:
         plain text and is listed under ``not_tagged`` with the reason. Returns
         ``{content, tagged, not_tagged}``; no request when there is no "@Name".
         """
-        from .formatting import apply_tags, plain_mentions
+        from .formatting import apply_tags_used, plain_mentions
 
         tags: dict = {}
         tagged: list[str] = []
@@ -2679,39 +2679,61 @@ class SkoolClient:
             if not user:
                 not_tagged.append({"name": cand, "why": why})
                 continue
-            name = _display_name(user)
-            tags[key] = (user["id"], name)
-            tagged.append(name)
-        return {"content": apply_tags(text, tags), "tagged": tagged, "not_tagged": not_tagged}
+            tags[key] = (user["id"], _display_name(user))
+        content, used = apply_tags_used(text, tags)
+        for key, (_, name) in tags.items():
+            if key in used:
+                tagged.append(name)
+            else:
+                not_tagged.append({"name": key, "why": "the tag could not be placed in the text"})
+        return {"content": content, "tagged": tagged, "not_tagged": not_tagged}
 
     def _mention_target(self, community_slug: str, cand: str) -> tuple[str, dict, str]:
-        """(matched text, user, "") for one plain @name, or ("", {}, why)."""
+        """(matched text, user, "") for one plain @name, or ("", {}, why).
+
+        A two-word name ("@Bob Miller") counts only as a full name. It is never
+        cut down to its first word: the second word starts with a capital and
+        may be a surname, and tagging the wrong Bob is worse than tagging none.
+        The first word is searched too, in case the search doesn't take two
+        words, but only a full-name match is taken from it.
+
+        One word is taken only when the search returned every hit, judged by
+        ``totalMembers`` <= the hits on the page. Whether ``totalMembers`` is the
+        hit count or the community size is not measured (§1.8); if it is the
+        size, one-word names are simply never tagged, which is the safe side.
+        """
         first = cand.split(" ")[0]
-        why = "no member of this community has that name"
-        for query in ([cand, first] if " " in cand else [cand]):
-            page = self.search(community_slug, query, kind="members")
-            users = [m.get("user") or {} for m in page.get("members") or []]
-            users = [u for u in users if u.get("id")]
-            total = page.get("totalMembers")
-            complete = isinstance(total, int) and not isinstance(total, bool) \
-                and total <= len(users)
-            if " " in cand:
-                full = [u for u in users if _plain(_display_name(u)) == _plain(cand)]
+        if " " in cand:
+            for query in (cand, first):
+                full = [u for u in self._member_hits(community_slug, query)[0]
+                        if _plain(_display_name(u)) == _plain(cand)]
                 if len(full) == 1:
                     return cand, full[0], ""
                 if len(full) > 1:
                     return "", {}, f"several members are called {cand}"
-            want = _plain(first)
-            fits = [u for u in users if want and want in (
-                _plain(u.get("firstName", "") or u.get("first_name", "")),
-                _plain(u.get("name", "")), _plain(_display_name(u)))]
-            if len(fits) > 1:
-                why = f"several members fit '{first}'; write the full name"
-            elif len(fits) == 1 and complete:
-                return first, fits[0], ""
-            elif len(fits) == 1:
-                why = "the member search returned more than one page; not sure who is meant"
-        return "", {}, why
+            return "", {}, f"no member named '{cand}'"
+        users, complete = self._member_hits(community_slug, cand)
+        want = _plain(cand)
+        fits = [u for u in users if want and want in (
+            _plain(u.get("firstName", "") or u.get("first_name", "")),
+            _plain(u.get("name", "")), _plain(_display_name(u)))]
+        if len(fits) > 1:
+            return "", {}, f"several members fit '{cand}'; write the full name"
+        if len(fits) == 1 and complete:
+            return cand, fits[0], ""
+        if len(fits) == 1:
+            return "", {}, "the member search may have more hits than it returned; not sure who is meant"
+        return "", {}, f"no member named '{cand}'"
+
+    def _member_hits(self, community_slug: str, query: str) -> tuple[list[dict], bool]:
+        """(users of the member search for ``query``, whether that is every hit)."""
+        page = self.search(community_slug, query, kind="members")
+        users = [m.get("user") or {} for m in page.get("members") or []]
+        users = [u for u in users if u.get("id")]
+        total = page.get("totalMembers")
+        complete = isinstance(total, int) and not isinstance(total, bool) \
+            and total <= len(users)
+        return users, complete
 
     def _gone(self, post_id: str) -> dict | None:
         """``GET /posts/{id}``, or None when Skool answers 404 (deleted, §5.9)."""
@@ -3358,10 +3380,15 @@ def _when(raw):
 
     if isinstance(raw, str) and raw.isdigit():
         raw = int(raw)
+    from datetime import timezone
+
     try:
-        return _ns_or_iso_to_dt(raw)
+        when = _ns_or_iso_to_dt(raw)
     except (TypeError, ValueError, OverflowError, OSError):
         return None
+    if when is not None and when.tzinfo is None:  # Skool's times are UTC
+        when = when.replace(tzinfo=timezone.utc)
+    return when
 
 
 def _notify_all(group: dict):

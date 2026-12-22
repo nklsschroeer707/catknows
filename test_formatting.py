@@ -57,6 +57,26 @@ def test_finished_links_mentions_and_code_stay():
         assert link_bare_urls(text) == text, text
 
 
+def test_existing_links_are_never_broken():
+    for text in (
+        '[a](https://x.com "t")',
+        "[a [b] c](https://x.com)",
+        "[two\nlines](https://x.com)",
+        "[w](https://en.wikipedia.org/wiki/Foo_(bar))",
+        "[a](https://x.com) then [@Bea B](obj://user/u1)",
+    ):
+        assert link_bare_urls(text) == text, text
+        assert plain_mentions(text) == [], text
+    # a target the protected pattern can't read is still never re-linked
+    assert link_bare_urls("[a](https://x.com 'odd')") == "[a](https://x.com 'odd')"
+
+
+def test_url_in_parentheses_ends_at_its_closing_bracket():
+    assert link_bare_urls("(https://x.com/a)b") == "([x.com/a](https://x.com/a))b"
+    out = link_bare_urls("(https://x.com/a)b")
+    assert link_bare_urls(out) == out, out
+
+
 def test_linking_is_idempotent():
     once = link_bare_urls("a https://x.io/ b www.y.io, c [z](https://z.io)")
     assert link_bare_urls(once) == once, once
@@ -92,6 +112,11 @@ def test_apply_tags_swaps_the_longest_form():
     out = apply_tags(text, {"Bob Hendricks": ("u1", "Bob Hendricks"),
                             "ann": ("u2", "Ann Lee")})
     assert out == "[@Bob Hendricks](obj://user/u1) and [@Ann Lee](obj://user/u2), thanks", out
+
+
+def test_apply_tags_at_the_very_end():
+    assert apply_tags("thanks @Bob", {"Bob": ("u1", "Bob B")}) == \
+        "thanks [@Bob B](obj://user/u1)"
 
 
 def test_apply_tags_first_word_only_keeps_the_rest():
