@@ -103,6 +103,15 @@ over `SkoolClient`; don't duplicate client logic in it.
   a humanizer skill with it as the writing sample. A configured file that
   can't be read says STOP in the draft instead of falling back silently.
   Unset = no change. `test_voice_guide.py`.
+- **Text rules and confirm checks run in code, for every user.** Posts,
+  comments, edits and DMs get bare addresses linked in the draft
+  (`catknows/formatting.py`, pure). On confirm only, because they read Skool
+  (a draft costs a hosted user nothing): `SkoolClient.post_checks` (category
+  name -> id, the 72 h email limit, plain @names -> tags) and
+  `comment_checks` (deleted post/comment, `already_answered`, the replied-to
+  author's tag, @names). A check that stops returns its status and writes
+  nothing. docs/API.md §5.1, §5.8; `test_formatting.py`,
+  `test_write_rules.py`, `test_draft_rules.py`.
 - Every new tool must be listed in `_READ_ONLY` or `_DESTRUCTIVE` — a tool in
   neither fails the self-check, on purpose.
 - **Every write is logged, and you don't have to do anything for that.**

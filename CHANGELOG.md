@@ -10,6 +10,34 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
+## Unreleased
+
+### Changed
+- **Posts, comments and DMs follow Skool's own rules by themselves.** No
+  setting, for every catknows user:
+  - Bare web addresses become tappable links with a short label
+    (`[example.com/page](https://example.com/page)`), already in the draft,
+    so you approve the text that goes out. Finished links, tags and code stay
+    as they are.
+  - A plain "@Name" notifies nobody on Skool. On confirm, catknows looks the
+    name up among the community's members and turns it into a real tag when
+    exactly one member fits. The draft lists the names it will try; the
+    result says who was tagged and which names stayed text, and why.
+  - A reply to a comment tags that comment's author, so they get notified,
+    unless it's you or they are tagged already.
+  - A post needs a category (Skool refuses it otherwise). The draft now says
+    so up front, and `labels` takes the category's name as well as its id.
+  - No comment under a post that was deleted, no reply to a deleted comment.
+  - No double reply: if you already answered in that thread after the other
+    person's last comment, nothing is sent and you see your earlier reply.
+  - The email to all members goes out at most once every 72 hours. Inside
+    that window nothing is posted and the answer says when the email is
+    allowed again, so you can post without it or wait.
+  - Drafts ask for plain words, no bold, no headings and exactly one ask at
+    the end.
+  A draft makes no more calls to Skool than before; the lookups run on
+  confirm.
+
 ## 2026-12-22 (0.2.5)
 
 ### Added

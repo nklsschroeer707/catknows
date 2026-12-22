@@ -974,7 +974,14 @@ one admin broadcast per 72 hours ("Admins can only send a post via email once
 every 72 hours"). A successful send stamps the group's `lastNotifyAll` (ns
 timestamp) with the post's `createdAt` — that field is the proof the broadcast
 fired; members can individually opt out of admin broadcast emails, so one empty
-inbox proves nothing. Verified live 2026-08-13.
+inbox proves nothing. Verified live 2026-08-13. On api2 the group object
+(`GET /groups/{slug}`) spells it `metadata.last_notify_all`; the Next.js page
+data `lastNotifyAll`. Skool's own form greys the email switch out for 71 hours
+after it (page code, 2026-11-12); the server holds the hard limit. The
+`create_post` tool reads the field on confirm and, inside 72 hours, sends
+nothing and answers `email_cooldown` with `email_allowed_again_at`: the user
+then posts without the email or waits, as in Skool's form. Without the field
+(not an admin) the post goes out as asked.
 
 Body:
 
@@ -988,17 +995,40 @@ Body:
     "action": 0,                    // 0 = normal post
     "video_ids": "",               // comma-joined uploaded-video ids (§5.4)
     "attachments": "id1,id2",      // comma-joined file ids (§5.2 / §5.3) — omit if none
-    "labels": "{labelId}",         // category id — omit if none
+    "labels": "{labelId}",         // category id — REQUIRED
     "video_links": "https://youtu.be/...",  // YouTube/Loom/Vimeo — omit if none
     "poll": "{pollId}"             // poll id from §5.5 — omit if none
   }
 }
 ```
 
-Only `title` and `content` are required; every other `metadata` field is
-optional — send it only when you have a value. On success you get the created
-post object back (with its `id`). `content` carries the body as plain text;
-@mentions and hyperlinks are just inline text/markup in that string.
+`title`, `content` and `labels` are required: without a category Skool
+answers **422 "You must select a category"** (measured 2026-10-11). Every other
+`metadata` field is optional — send it only when you have a value. On success
+you get the created post object back (with its `id`). `content` carries the
+body as plain text; @mentions and hyperlinks are inline markup in that string:
+
+- **A link** is `[label](https://…)`, the same form in posts, comments and DMs
+  (measured 2026-12-19: 91 posts and 128 DMs of one account stored that way; a
+  link in a post and in a DM tapped open on a phone). Skool turns a bare
+  address in a post into `[address](address)` itself, so the whole long URL
+  shows; a bare domain without a scheme in a DM stayed plain text.
+- **A mention** is `[@Display Name](obj://user/{userId})`. A plain `@Name` is
+  only text: nobody is tagged and nobody is notified.
+
+The `create_post`, `create_comment`, `edit_post`, `edit_comment` and `send_dm`
+tools apply both in code (`catknows/formatting.py`). In the draft, bare
+`http(s)://` and `www.` addresses become `[address without scheme](url)`
+(trailing `.,;:!?'` and an unbalanced `)` stay outside; finished links, tags
+and code stay as they are); the confirmed text is linked the same way. Plain
+`@Name`s are listed in the draft (`will_try_to_tag`) and resolved on confirm
+against the community's member search (§1.8,
+`SkoolClient.resolve_mentions`): a two-word name must match one member's full
+name, one word one member's first name or handle, and only when the search
+returned every hit. Anything else stays text and the result lists it under
+`not_tagged` with the reason. The `create_post` draft refuses a post without a
+category; `labels` takes the id or the name (resolved on confirm,
+`resolve_category`; an unknown name is answered with the list).
 
 ### 5.2 Attach a GIF (external, no upload)
 
@@ -1189,6 +1219,10 @@ as `metadata.attachments: "id1,id2"` on the channel's `last_message`. The POST
 response itself does *not* echo the attachments — read the channel to confirm
 one landed, not the reply. Verified live (see §5.3).
 
+`content` takes links as `[label](https://…)`, as posts do (§5.1); the
+`send_dm` tool links bare addresses in the draft and on confirm. It tags
+nobody: a DM has no community to look a name up in.
+
 Implemented as `SkoolClient.send_dm(attachments=[...])` / the `send_dm` MCP
 tool, which takes local file *paths* and uploads them on `confirm=true`. A DM
 has no community slug: the owning group comes from the channel's `group_id`.
@@ -1234,6 +1268,24 @@ and the MCP tool does not take it, so the lookup stays on there.
 `content` supports Skool's markdown-ish syntax; an @-mention is
 `[@Display Name](obj://user/{userId})`. Response is the created comment
 object. (`?follow=true` subscribes you to the thread.)
+
+**Checks on confirm** (`SkoolClient.comment_checks`, run by the
+`create_comment` tool before it writes; the draft makes no extra call):
+
+- **Deleted post or comment:** `GET /posts/{id}` answering 404 (§5.9) stops
+  with `post_deleted` or `comment_deleted`. A 404 can also mean the account
+  can't see it; either way nothing is written.
+- **Already answered:** for a reply, the thread (the top-level comment and its
+  replies, from the comment tree) is read. If the sending account (`/self`)
+  replied there after the other person's last comment, it stops with
+  `already_answered` and shows that reply (`your_reply`). A reply of the
+  sender's that tags only somebody else doesn't count. There is no override:
+  edit the earlier reply instead.
+- **Tag the author:** a reply to a top-level comment starts with a tag of that
+  comment's author, unless it is the sender or the text tags them already
+  (Skool's own reply button does the same; a plain reply notifies nobody). A
+  reply to a reply already gets its tag from `reply_target()`.
+- Plain `@Name`s are resolved as in §5.1.
 
 Implemented as `SkoolClient.create_comment()` / the `create_comment` MCP tool
 (draft-first, behind `CATKNOWS_ALLOW_WRITE=1`). Note the asymmetry that makes
