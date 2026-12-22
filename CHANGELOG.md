@@ -10,6 +10,127 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
+## Unreleased
+
+### Added
+- **"How is my community doing?" in one call.** `get_community_report`
+  brings the About numbers, growth (visitors, signups, conversion, new
+  monthly revenue, members per month), activity (members and active members
+  now and 30 days ago), the newest and the cancelling members, the rank, the
+  30-day top 5 and the last 30 posts with the ones nobody answered yet. The
+  owner numbers say "not available" for other accounts, and a part that
+  fails leaves the rest standing. It replaces `get_growth` and
+  `get_admin_metrics` (their extra charts are in `charts`); a checkup now
+  takes one call instead of seven or eight.
+- **Fewer calls for common jobs.** `list_posts(unanswered=true)` lists the
+  posts nobody has commented on yet. `get_course_tree` takes a course's
+  title as well as its id, so reading a course the user names is one call.
+  `get_community_about` takes up to 5 communities at once (comma-separated)
+  for comparisons; one that fails does not stop the others.
+- **Read a whole course cheaply.** `get_course_tree(pages="all")` returns the
+  pages in order as plain text instead of Skool's editor JSON (a sample
+  lesson: 1,700 characters down to 391), numbered and with their folder.
+  Videos uploaded to a lesson come with their transcript; outside videos
+  (YouTube, Loom, Vimeo) are marked, not read. One answer holds about 60,000
+  characters and at most 8 video transcripts; `next` says which pages
+  follow, so a typical course takes one or two calls. `pages` also takes a
+  range (`"1-10"`) or a folder id. Without `pages` the tree looks as before,
+  with the bodies that editing needs. Tagged names read as "@Name", emojis
+  stay. When the video host refuses one video (an expired playback key),
+  that page says so and the rest of the course is still read.
+- **A hint for "@Anna Danke".** A capitalised word after a name makes catknows
+  look for the full name "Anna Danke". The draft now says so and suggests
+  "@Anna, ..." when only the first name is meant.
+
+### Changed
+- **Smaller answers.** Post lists leave out Skool's internal fields and cut
+  bodies over 1,000 characters (`truncated`, the full text is in
+  `get_post`). The chat list shows per chat who, the start of the last
+  message, whether it is unread and whether the other side read yours,
+  instead of Skool's whole chat object. A confirmed write answers with the
+  status, the id, the title and (for a post) its address, not the whole
+  object Skool sends back.
+- **Fifteen rarely used tools are now four.** Tool names change, so an AI
+  that remembered the old names finds the new ones in the list:
+  - `mark_read` replaces `mark_chat_read`, `mark_all_chats_read`,
+    `mark_chat_unread`, `mark_notification_read` and
+    `mark_all_notifications_read` (`kind` chat or notification, an `id` for
+    one or none for all, `unread` for one).
+  - `edit_sidebar_link` replaces `create_sidebar_link`,
+    `update_sidebar_link` and `delete_sidebar_link` (`action` add, update,
+    delete).
+  - `edit_about_media` replaces `add_about_media`, `move_about_media` and
+    `remove_about_media` (`action` add, move, remove).
+  - `edit_category` replaces `create_category`, `rename_category`,
+    `move_category` and `delete_category` (`action` create, rename, move,
+    delete).
+  Each keeps its draft, its checks and its warnings. The `last` option of
+  the old chat mark (its effect was never verified) is not offered any more.
+  35 tools without the write switch, 75 with it (was 36 and 87).
+- **Editing a lesson keeps its video.** When you change a page's text or
+  title, catknows reads the page again first and sends its video, typed
+  transcript and attachments along, so an edit cannot quietly remove them.
+  The page's course has to be read once before (`get_course_tree`, which the
+  edit needs anyway), or the page was made in the same session; otherwise
+  nothing is sent and the answer says so. The draft names what is kept.
+- **Posts, comments and DMs follow Skool's own rules by themselves.** No
+  setting, for every catknows user:
+  - Bare web addresses become tappable links with a short label
+    (`[example.com/page](https://example.com/page)`), already in the draft,
+    so you approve the text that goes out. Finished links, tags and code stay
+    as they are.
+  - A plain "@Name" notifies nobody on Skool. On confirm, catknows looks the
+    name up among the community's members and turns it into a real tag when
+    exactly one member fits. The draft lists the names it will try; the
+    result says who was tagged and which names stayed text, and why.
+  - A reply to a comment tags that comment's author, so they get notified,
+    unless it's you or they are tagged already.
+  - A post needs a category (Skool refuses it otherwise). The draft now says
+    so up front, and `labels` takes the category's name as well as its id.
+  - No comment under a post that was deleted, no reply to a deleted comment.
+  - No double reply: if you already answered in that thread after the other
+    person's last comment, nothing is sent and you see your earlier reply.
+  - The email to all members goes out at most once every 72 hours. Inside
+    that window nothing is posted and the answer says when the email is
+    allowed again, so you can post without it or wait.
+  - Drafts ask for plain words, no bold, no headings and exactly one ask at
+    the end.
+  A draft makes no more calls to Skool than before; the lookups run on
+  confirm.
+- **Five skills, one per role.** For people who run a community:
+  `moderate-community` (posts, replies and DMs with you approving each text,
+  join requests, members waiting for an answer, welcomes, pinning and
+  cleanup; replaces `post-safely`, `message-safely` and
+  `review-join-requests`), `community-checkup` (numbers and members; now
+  includes `know-your-members`) and `build-a-course`. New, for every Skool
+  member, no own community needed: `understand-a-course` (read a course you
+  have access to, then a summary, answers, a quiz or a study plan) and
+  `community-scout` (compare communities, see what members keep asking, find
+  people worth knowing; it only reads). Your AI picks the right one by
+  itself. Because the skill files changed, a client that asked you to approve
+  a skill asks once more.
+- **Drafts first, enforced by the server.** A write with `confirm=true`
+  only goes out if the same draft was shown first (same tool, same
+  arguments, within 30 minutes); otherwise you get the draft back and
+  nothing is written. A confirmed write cannot be repeated by accident: the
+  next one needs a new draft. Scripts that import catknows in Python are
+  not affected.
+- **A quarter less to load.** Your AI reads the whole tool list on every
+  request. It shrank from 65,379 to 49,296 characters: the descriptions no
+  longer repeat the draft rule, the raw switch is gone, fifteen rare tools
+  became four, and the longest descriptions lost what their answers say
+  anyway. The note on prose drafts is shorter too.
+- **No raw Skool payloads over MCP.** The `raw` switch is gone from the
+  12 tools that had it (it stays for Python scripts). The compact answers
+  carry what a task needs; `get_community_about` now also returns the
+  About page's text as `about_text`, so you can show the current text next
+  to a new one before replacing it.
+- **The server introduces itself.** Clients that read server instructions
+  (ChatGPT, Claude Code and others) get a short note on connect: your own
+  Skool account, a community you name by its address is used directly,
+  drafts first, one write at a time, how to read a course, and which skill
+  fits which request.
+
 ## 2026-12-22 (0.2.5)
 
 ### Added

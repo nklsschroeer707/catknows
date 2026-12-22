@@ -157,11 +157,18 @@ def test_update_course_item_sends_no_put_after_a_stop_status_or_network_error():
         assert http.calls == [("GET", "/courses/u1")], (status, http.calls)
 
 
-def test_update_course_item_non_root_still_updates_flat():
-    """A folder or page answers the tree read with 400: that is "not a root unit"."""
+def test_update_course_item_non_root_is_no_stop():
+    """A folder or page answers the tree read with 400: that is "not a root unit",
+    no stop. Its course is unknown here (no tree read yet), so nothing is sent
+    and the answer says what to read first (test_page_edit_keeps_media.py)."""
     http = RecordingHTTP(_err(400))
-    _client(http).update_course_item("u1", {"title": "t"})
-    assert http.calls == [("GET", "/courses/u1"), ("PUT", "/courses/u1")], http.calls
+    try:
+        _client(http).update_course_item("u1", {"title": "t"})
+    except ValueError as e:
+        assert "get_course_tree" in str(e), e
+    else:
+        raise AssertionError("an unknown page must not be sent blind")
+    assert http.calls == [("GET", "/courses/u1")], http.calls
 
 
 # -- 3. send_dm tool -----------------------------------------------------------

@@ -551,10 +551,13 @@ def _drafts(c):
 
 def test_the_tools_exist_and_are_flagged():
     import catknows.mcp_server as m
+    served = {t.name for t in m.mcp._tool_manager.list_tools()}
     for name in TOOLS:
         assert hasattr(m, name), f"{name} is not registered with CATKNOWS_ALLOW_WRITE=1"
-        assert name in m._DESTRUCTIVE, f"{name} must be flagged destructive"
-        assert name not in m._READ_ONLY, f"{name} writes"
+        tool = "edit_category" if name.endswith("_category") else name  # actions of edit_category
+        assert tool in served, f"{tool} is not served"
+        assert tool in m._DESTRUCTIVE, f"{tool} must be flagged destructive"
+        assert tool not in m._READ_ONLY, f"{tool} writes"
     assert m._AUDIT_ARGS["category_id"] == "category_id", m._AUDIT_ARGS
 
 

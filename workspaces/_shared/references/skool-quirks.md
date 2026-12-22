@@ -40,11 +40,10 @@
   `get_discovery_rank` returns the true overall rank (can be 20000+) plus
   the category rank; Skool's Entdecken settings UI shows the *category*
   rank, so don't mix the two. Foreign communities: board only (401).
-- **Two tools for the admin dashboard:** `get_admin_metrics` covers member
-  growth, active members and the activity series. `get_growth` has the rest
-  of the dashboard: visitors, signups, conversion rate, new MRR, signup
-  sources, signups per day, members per month, and on request retention and
-  MRR charts. Both owner/admin only. Skool offers only "last 30 days" — for
+- **One tool for the admin dashboard:** `get_community_report` carries
+  member growth, active members, visitors, signups, conversion rate, new
+  MRR and members per month; signup sources, signups per day, retention and
+  MRR charts on request (`charts`). Owner/admin only. Skool offers only "last 30 days" — for
   a longer view read `trends/growth.jsonl` in the vault, if the snapshot runs.
 - **Be polite:** the client already paces paginated pulls (~0.8 s/page). Big
   pulls (all members + all comments) take minutes — that's normal, don't
@@ -54,12 +53,11 @@
   `list_members` output.
 - **@-mentions in post/comment content** are
   `[@Display Name](obj://user/{userId})` — plain `@name` text does NOT
-  notify anyone. A userId is in `get_member_profile(..., raw=true)`; your
+  notify anyone. A userId is `skool_id` in `get_member_profile`; your
   own is in `workspaces/_config/me.md` once you've set it up.
 - **Post categories ("labels")** are ids, not names, where a tool takes one
-  (`create_post`'s `labels`, `rename_category`). Every `list_posts` row carries
-  its `category_id` and its `category` name, so read the id there — no
-  `raw=true` needed. To filter, pass the name: `list_posts(category="feedback")`.
+  (`create_post`'s `labels`, `edit_category`). Every `list_posts` row carries
+  its `category_id` and its `category` name, so read the id there. To filter, pass the name: `list_posts(category="feedback")`.
 - **Post attachments (PDFs etc.):** the post list only carries attachment
   *ids* in `metadata.attachments`. `get_post` returns the links as
   `files[].url` (from the post-detail page,

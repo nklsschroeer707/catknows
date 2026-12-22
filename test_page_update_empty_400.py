@@ -2,7 +2,7 @@
 
 ``GET /courses/{id}`` for a folder or page answers **400 with an empty body**
 (docs/API.md §7): that is how ``update_course_item`` tells "not a root unit"
-and sends the flat PUT. The request layer used to read every empty body as
+and takes the page path. The request layer used to read every empty body as
 "still building", retried it and raised with status 0 — the mark of a network
 error, after which no PUT goes out. Every page update failed that way
 (reported 2026-11-23). An empty 4xx is an answer, not a deferral: it is raised
@@ -50,15 +50,20 @@ def test_empty_400_is_raised_once_with_its_status():
     assert len(http.gets) == 1, http.gets  # an answer, not a deferral: no retry
 
 
-def test_page_update_sends_the_flat_put():
+def test_page_update_reads_the_400_as_not_a_course():
+    """The empty 400 is "not a root unit", not a network error. The page's
+    course is unknown here, so no PUT goes out and the answer says to read the
+    course first (the sending side: test_page_edit_keeps_media.py)."""
     http = _http(400, "")
     c = SkoolClient.__new__(SkoolClient)
     c.http = http
-    c.update_course_item("m1", {"title": "t", "desc": "plain"})
-    assert len(http.puts) == 1, http.puts
-    path, fields = http.puts[0]
-    assert path == "/courses/m1" and fields["title"] == "t", http.puts
-    assert fields["desc"].startswith("[v2]"), fields
+    try:
+        c.update_course_item("m1", {"title": "t", "desc": "plain"})
+    except ValueError as e:
+        assert "get_course_tree" in str(e), e
+    else:
+        raise AssertionError("an unknown page must not be sent blind")
+    assert http.puts == [] and len(http.gets) == 1, (http.puts, http.gets)
 
 
 def test_empty_200_and_202_are_still_retried_and_stay_status_0():

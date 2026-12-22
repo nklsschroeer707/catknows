@@ -725,8 +725,8 @@ offers no other range.
 A cached step 1 would replay a used token, so none of it may be cached.
 Engagement and retention percentages on the dashboard tiles are not in these
 payloads. Implemented as `SkoolClient.growth_overview()` /
-`analytics_chart()` (`_analytics()` does the dance), the `get_growth` MCP
-tool, and `snapshot --growth SLUG` → `<vault>/trends/growth.jsonl`.
+`analytics_chart()` (`_analytics()` does the dance), the `growth` section of
+the `get_community_report` MCP tool, and `snapshot --growth SLUG` → `<vault>/trends/growth.jsonl`.
 
 ### 1.10 Leaderboards — Next.js shape
 
@@ -974,7 +974,14 @@ one admin broadcast per 72 hours ("Admins can only send a post via email once
 every 72 hours"). A successful send stamps the group's `lastNotifyAll` (ns
 timestamp) with the post's `createdAt` — that field is the proof the broadcast
 fired; members can individually opt out of admin broadcast emails, so one empty
-inbox proves nothing. Verified live 2026-08-13.
+inbox proves nothing. Verified live 2026-08-13. On api2 the group object
+(`GET /groups/{slug}`) spells it `metadata.last_notify_all`; the Next.js page
+data `lastNotifyAll`. Skool's own form greys the email switch out for 71 hours
+after it (page code, 2026-11-12); the server holds the hard limit. The
+`create_post` tool reads the field on confirm and, inside 72 hours, sends
+nothing and answers `email_cooldown` with `email_allowed_again_at`: the user
+then posts without the email or waits, as in Skool's form. Without the field
+(not an admin) the post goes out as asked.
 
 Body:
 
@@ -988,17 +995,43 @@ Body:
     "action": 0,                    // 0 = normal post
     "video_ids": "",               // comma-joined uploaded-video ids (§5.4)
     "attachments": "id1,id2",      // comma-joined file ids (§5.2 / §5.3) — omit if none
-    "labels": "{labelId}",         // category id — omit if none
+    "labels": "{labelId}",         // category id — REQUIRED
     "video_links": "https://youtu.be/...",  // YouTube/Loom/Vimeo — omit if none
     "poll": "{pollId}"             // poll id from §5.5 — omit if none
   }
 }
 ```
 
-Only `title` and `content` are required; every other `metadata` field is
-optional — send it only when you have a value. On success you get the created
-post object back (with its `id`). `content` carries the body as plain text;
-@mentions and hyperlinks are just inline text/markup in that string.
+`title`, `content` and `labels` are required: without a category Skool
+answers **422 "You must select a category"** (measured 2026-10-11). Every other
+`metadata` field is optional — send it only when you have a value. On success
+you get the created post object back (with its `id`). `content` carries the
+body as plain text; @mentions and hyperlinks are inline markup in that string:
+
+- **A link** is `[label](https://…)`, the same form in posts, comments and DMs
+  (measured 2026-12-19: 91 posts and 128 DMs of one account stored that way; a
+  link in a post and in a DM tapped open on a phone). Skool turns a bare
+  address in a post into `[address](address)` itself, so the whole long URL
+  shows; a bare domain without a scheme in a DM stayed plain text.
+- **A mention** is `[@Display Name](obj://user/{userId})`. A plain `@Name` is
+  only text: nobody is tagged and nobody is notified.
+
+The `create_post`, `create_comment`, `edit_post`, `edit_comment` and `send_dm`
+tools apply both in code (`catknows/formatting.py`). In the draft, bare
+`http(s)://` and `www.` addresses become `[address without scheme](url)`
+(trailing `.,;:!?'` and an unbalanced `)` stay outside; finished links, tags
+and code stay as they are); the confirmed text is linked the same way. Plain
+`@Name`s are listed in the draft (`will_try_to_tag`) and resolved on confirm
+against the community's member search (§1.8,
+`SkoolClient.resolve_mentions`): a two-word name must match one member's full
+name and is never cut down to its first word (a wrong tag is worse than none);
+one word must match one member's first name or handle, and only when
+`totalMembers` is not larger than the hits returned. Whether `totalMembers` is
+the hit count or the community size is not measured; if it is the size,
+one-word names are never tagged. Anything else stays text and the result lists it under
+`not_tagged` with the reason. The `create_post` draft refuses a post without a
+category; `labels` takes the id or the name (resolved on confirm,
+`resolve_category`; an unknown name is answered with the list).
 
 ### 5.2 Attach a GIF (external, no upload)
 
@@ -1189,6 +1222,10 @@ as `metadata.attachments: "id1,id2"` on the channel's `last_message`. The POST
 response itself does *not* echo the attachments — read the channel to confirm
 one landed, not the reply. Verified live (see §5.3).
 
+`content` takes links as `[label](https://…)`, as posts do (§5.1); the
+`send_dm` tool links bare addresses in the draft and on confirm. It tags
+nobody: a DM has no community to look a name up in.
+
 Implemented as `SkoolClient.send_dm(attachments=[...])` / the `send_dm` MCP
 tool, which takes local file *paths* and uploads them on `confirm=true`. A DM
 has no community slug: the owning group comes from the channel's `group_id`.
@@ -1234,6 +1271,24 @@ and the MCP tool does not take it, so the lookup stays on there.
 `content` supports Skool's markdown-ish syntax; an @-mention is
 `[@Display Name](obj://user/{userId})`. Response is the created comment
 object. (`?follow=true` subscribes you to the thread.)
+
+**Checks on confirm** (`SkoolClient.comment_checks`, run by the
+`create_comment` tool before it writes; the draft makes no extra call):
+
+- **Deleted post or comment:** `GET /posts/{id}` answering 404 (§5.9) stops
+  with `post_deleted` or `comment_deleted`. A 404 can also mean the account
+  can't see it; either way nothing is written.
+- **Already answered:** for a reply, the thread (the top-level comment and its
+  replies, from the comment tree) is read. If the sending account (`/self`)
+  replied there after the other person's last comment, it stops with
+  `already_answered` and shows that reply (`your_reply`). A reply of the
+  sender's that tags only somebody else doesn't count. There is no override:
+  edit the earlier reply instead.
+- **Tag the author:** a reply to a top-level comment starts with a tag of that
+  comment's author, unless it is the sender or the text tags them already
+  (Skool's own reply button does the same; a plain reply notifies nobody). A
+  reply to a reply already gets its tag from `reply_target()`.
+- Plain `@Name`s are resolved as in §5.1.
 
 Implemented as `SkoolClient.create_comment()` / the `create_comment` MCP tool
 (draft-first, behind `CATKNOWS_ALLOW_WRITE=1`). Note the asymmetry that makes
@@ -1530,9 +1585,9 @@ post_write_role)`, `rename_category(category_id, display_name)`,
 `update_about_description(slug, description)`, `set_post_comments(post_id, *,
 enabled)`, `pin_comment(post_id, comment_id, pinned=True)` and
 `follow_post(post_id, follow=True)`; each returns Skool's answer as it is. The
-`vote_post`, `pin_post`, `create_category`, `rename_category`, `delete_category`,
-`update_about_description`, `set_post_comments`, `pin_comment` and `follow_post`
-MCP tools (behind `CATKNOWS_ALLOW_WRITE=1`) are draft-first: `confirm=false`
+`vote_post`, `pin_post`, `edit_category` (actions create, rename, delete; move
+§5.14), `update_about_description`, `set_post_comments`, `pin_comment` and
+`follow_post` MCP tools (behind `CATKNOWS_ALLOW_WRITE=1`) are draft-first: `confirm=false`
 contacts nobody and returns what would be sent, and for every action with a
 side effect nobody verified it also carries a fixed `not_verified` text. A
 security question (§3) is never swallowed and never retried. The audit line
@@ -1627,8 +1682,9 @@ It is a read: `SkoolHTTP.post_api2_read`, which does not write an audit line, do
 not wait for the 15 s write gap and does not clear the read cache (§3 still
 applies: a security question stops it). The answer carries whatever Skool puts on
 a user object; the tool returns the `list_members` record (`normalize.member`
-fields, **no `email`, no other contact data**) or, with `raw=true`, the records
-through `normalize.scrub` and `normalize.strip_contact`. It is the third member
+fields, **no `email`, no other contact data**) or, with `raw=true` (Python only,
+not offered over MCP), the records through `normalize.scrub` and
+`normalize.strip_contact`. It is the third member
 search next to the community search (§1.8, which also finds bios and returns the
 membership id) and `members.json` (§1.1, which ignores a `q`).
 
@@ -1656,11 +1712,11 @@ Implemented as `SkoolClient.mark_chat_read(channel_id, last=None)`,
 `mark_all_chats_read()`, `search_members(slug, query)` and
 `file_download_url(file_id, expire=None)`. The first two return Skool's answer as
 it is; `search_members` returns the answer object, `file_download_url` the link.
-The `mark_chat_read` and `mark_all_chats_read` MCP tools (behind
-`CATKNOWS_ALLOW_WRITE=1`) are draft-first and flagged destructive: `confirm=false`
+The MCP tool `mark_read` (kind `chat`, with or without an id; behind
+`CATKNOWS_ALLOW_WRITE=1`) is draft-first and flagged destructive: `confirm=false`
 contacts nobody and returns what would be sent plus a fixed `not_verified` text.
 The `search_members` and `get_file_download_url` tools are read tools, always on,
-flagged read-only; `search_members(slug, query, limit=7, raw=false)` returns at most
+flagged read-only; `search_members(slug, query, limit=7)` returns at most
 `limit` of Skool's 7 hits and says so in `limit_capped` when `limit` was above 7; a
 `has_more` from Skool is passed on, its cursor never is.
 The audit line of a mark names the tool and `dm_channel_id` (and the path, which
@@ -1763,12 +1819,12 @@ An uploaded file's renditions come from `GET /files?ids={fileId}` →
 the upload the smaller ones may be missing, then the original address is sent
 in their place.
 
-Tools: `start_dm`, `mark_chat_unread`, `mark_notification_read`,
-`mark_all_notifications_read`, `get_notification_settings`,
-`set_notification_setting`, `set_community_images`, `add_about_media`,
-`move_about_media`, `remove_about_media`, `update_my_profile`,
-`duplicate_course_item`, `move_category`, `get_sidebar_links`,
-`create_sidebar_link`, `update_sidebar_link`, `delete_sidebar_link`. Tests:
+Tools: `start_dm`, `mark_read` (chat unread, one or all notifications),
+`get_notification_settings`, `set_notification_setting`, `set_community_images`,
+`edit_about_media` (add, move, remove), `update_my_profile`,
+`duplicate_course_item`, `edit_category` (move), `get_sidebar_links`,
+`edit_sidebar_link` (add, update, delete). The rare marks and edits
+share these four tools; the Python functions behind them keep the old names. Tests:
 `test_write_gaps.py`.
 
 Open: a first contact and its limit; "mark all"; what a member sees of an
@@ -2356,6 +2412,18 @@ instead of the tree — the browser follows it, so we do too. The payload is
 camelCase here and snake_case on api2 (`unitType`/`unit_type`,
 `hasAccess`/`has_access`); readers must take both.
 
+**A lesson's uploaded video.** The tree names it (`video_id` on api2,
+`videoId` on the page) but carries no playback handles. The page opened with
+`&md={moduleId}` does, for that one page: `pageProps.video`
+(`playbackId`, `playbackToken`, `duration`, like a post's `videos[]`, §1.2b)
+next to `pageProps.selectedModule`. From there the captions follow the same
+Mux route as a post's (§1.2b). Measured 2026-11-12 on 27 uploaded lesson
+videos in two communities, all 27 with captions. A page's `transcript`
+metadata is a separate free-text field the creator can fill; when it holds
+text, catknows uses it and skips the video. `client.lesson_transcript`;
+`get_course_tree(pages=...)` reads pages as plain text (§7.3) with these
+transcripts, bounded per answer.
+
 `client.course_tree(course_id, community_slug)` tries api2 first and falls
 back to the page, on 401/403 only (never after 429). That fallback is one more
 request after a 401/403: a caller that must stop on those passes no
@@ -2443,6 +2511,15 @@ Two verified traps:
 2. **Type asymmetry.** `lock_free_trial`/`is_afl_comp_eligible` are ints in
    the POST metadata but must be **booleans** in the PUT body — an int
    answers `400 invalid request body`.
+
+For pages, catknows does not trust Skool to keep an omitted field: on confirm
+`update_course_item` reads the page's course tree fresh and repeats `title`,
+`desc`, `video_id`, `video_link`, `transcript` and `resources` where the page
+has them and the caller did not set them. The course id comes from an earlier
+tree read (a page id alone names no course, and `GET /courses/{pageId}` is a
+400); a page no tree read has shown is refused unsent. **Not measured live
+yet:** whether Skool really drops these fields, and whether it accepts
+`video_link` and `resources` in the PUT body.
 
 **Publish / unpublish** is its own sub-resource, not a body field (a flat
 `{"state": 2}` PUT is ignored):

@@ -27,7 +27,7 @@ def _fn(tool):
 
 def _drafts():
     return {
-        "post": _fn(m.create_post)("c", "Title", "Body"),
+        "post": _fn(m.create_post)("c", "Title", "Body", labels="General"),
         "comment": _fn(m.create_comment)("c", "p1", "Body"),
         "dm": _fn(m.send_dm)("ch1", "Body"),
         "edit_comment": None,  # needs a live read; covered by _draft below
@@ -72,7 +72,7 @@ def test_settings_only_drafts_stay_without_it():
 def test_a_missing_file_is_loud():
     os.environ["CATKNOWS_VOICE_FILE"] = "/nonexistent/voice.md"
     try:
-        d = _fn(m.create_post)("c", "Title", "Body")
+        d = _fn(m.create_post)("c", "Title", "Body", labels="General")
         assert KEY in d, "configured but missing must still show up"
         assert "could not be read" in d[KEY]["instruction"], d[KEY]
         assert "stop" in d[KEY]["instruction"].lower(), "tell the model not to go on blind"
@@ -82,7 +82,7 @@ def test_a_missing_file_is_loud():
 
 def test_without_the_setting_nothing_changes():
     os.environ.pop("CATKNOWS_VOICE_FILE", None)
-    d = _fn(m.create_post)("c", "Title", "Body")
+    d = _fn(m.create_post)("c", "Title", "Body", labels="General")
     assert KEY not in d, "other installs must not see a voice they never set"
     assert "before_you_show_this" in d
 

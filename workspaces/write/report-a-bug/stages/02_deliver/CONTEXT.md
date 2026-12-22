@@ -20,8 +20,8 @@ writing latest.md and tell the human the reports are local-only)
    "Maintainer mention" section of `workspaces/_config/me.md`:
    `[@<display name>](obj://user/<user id>)` — plain @text notifies nobody.
 3. Resolve the feedback category id (community + category name from the
-   config): pull one existing post of that category with
-   `list_posts(raw=true)` and reuse its label id; can't resolve → ask the
+   config): `create_post` takes the category's name in `labels`, and every
+   `list_posts` row carries `category_id` too; can't resolve → ask the
    human, never guess.
 4. `create_post` WITHOUT confirm → show the human the exact draft.
    Approved? → `confirm=true`.

@@ -27,6 +27,7 @@ import functools
 import inspect
 import json
 import os
+import re
 import sys
 from contextlib import redirect_stdout
 from datetime import datetime
@@ -104,7 +105,27 @@ def _extensions() -> dict:
     return {"extensions": found}
 
 
-mcp = MCPServer("catknows", **_auth_kwargs(), **_extensions())
+# Sent with initialize and server/discover. Some clients show it to the model,
+# some ignore it (claude.ai does today), so nothing may depend on it: the skills
+# and the drafts carry the rules themselves. The first 512 characters hold the
+# essentials, in case a client cuts it; test_server_discover.py holds the bounds.
+INSTRUCTIONS = (
+    "catknows acts in the user's own Skool account. Use a slug the user gives "
+    "(skool.com/<slug>) directly; list_my_communities only when it is unknown. "
+    "Writes: confirm=false returns a draft, show the user its exact text, "
+    "confirm=true after a clear yes (the server refuses it before the draft). "
+    "Posts, comments and DMs in plain words, no markdown bold or headings. One "
+    "item at a time, never parallel writes. Read a course with get_course_tree "
+    "pages=\"all\" (or a range), then follow next. Use the skill that fits "
+    "the request.\n"
+    "Skills: moderate-community (posts, replies, DMs, join requests, "
+    "welcomes), community-checkup (numbers, members), build-a-course, "
+    "understand-a-course (learn from a course), community-scout (compare "
+    "communities, topics, people). Without skill support, read "
+    "skill://<name>/SKILL.md."
+)
+
+mcp = MCPServer("catknows", instructions=INSTRUCTIONS, **_auth_kwargs(), **_extensions())
 
 # The write-audit log (board D8) is written down in http._write_api2, the one
 # place every write passes through. That layer knows the URL and the status but
@@ -152,10 +173,130 @@ def _with_audit_context(fn):
     return wrapper
 
 
+# Draft first, enforced here and not only asked for in every description: a
+# tool call that arrives over MCP with confirm=true runs only if the same tool
+# returned the draft for the same arguments (confirm and draft_id aside) in
+# this process within _DRAFT_WINDOW_S. Otherwise the call answers with that
+# draft and writes nothing. A confirm that went through uses its draft up, so
+# a repeated call cannot write twice. Python callers (scripts, bridges that
+# import these functions) call the module functions, which are not gated:
+# they are the program deciding, not a model.
+_DRAFT_WINDOW_S = float(os.environ.get("CATKNOWS_DRAFT_WINDOW_S", "1800"))
+_DRAFTS: dict[str, float] = {}  # draft key -> monotonic time it was shown
+_DRAFTS_MAX = 500
+_NOT_IN_KEY = ("confirm", "draft_id")
+_NEXT_STEP = "Show this draft to the user; call again with confirm=true once they approve."
+
+
+def _draft_owner() -> str:
+    """Whose draft it is: the verified user on a server with several (hosted), else ""."""
+    subject = globals().get("_subject")
+    try:
+        return str(subject() or "") if callable(subject) else ""
+    except Exception:  # noqa: BLE001 - no user on this call: one shared key space
+        return ""
+
+
+def _draft_key(name: str, arguments: dict) -> str:
+    shown = {k: v.strip() if isinstance(v, str) else v
+             for k, v in arguments.items() if k not in _NOT_IN_KEY}
+    return json.dumps([_draft_owner(), name, shown], sort_keys=True, default=str,
+                      ensure_ascii=False)
+
+
+_DRAFTS_LOCK = __import__("threading").Lock()  # sync tools run in worker threads
+_IN_FLIGHT: set[str] = set()  # confirms running right now
+
+
+def _is_draft(out) -> bool:
+    status = str(out.get("status", "")) if isinstance(out, dict) else ""
+    return status.startswith(("DRAFT", "NOT DELETED"))
+
+
+def _wrote_nothing(out) -> bool:
+    """A confirm that came back as a draft, a refusal or "unchanged": its draft stays."""
+    status = str(out.get("status", "")) if isinstance(out, dict) else ""
+    return _is_draft(out) or status.startswith(("REFUSED", "unchanged"))
+
+
+def _draft_gate(name: str, fn):
+    """Wrap a write tool for MCP: confirm=true needs the draft shown first."""
+    import time
+
+    signature = inspect.signature(fn)
+
+    @functools.wraps(fn)
+    def gated(*args, **kwargs):
+        bound = signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        arguments = dict(bound.arguments)
+        key = _draft_key(name, arguments)
+        now = time.monotonic()
+        confirm = bool(arguments.get("confirm"))
+        # The draft is taken under the lock BEFORE the write, so two confirms
+        # arriving together (a client retrying while the first one waits out
+        # the write gap) cannot both write.
+        with _DRAFTS_LOCK:
+            for k, t in list(_DRAFTS.items()):
+                if now - t > _DRAFT_WINDOW_S:
+                    del _DRAFTS[k]
+            running = confirm and key in _IN_FLIGHT
+            shown_at = _DRAFTS.pop(key, None) if confirm and not running else None
+            if shown_at is not None:
+                _IN_FLIGHT.add(key)
+        if running:
+            return {"status": "IN PROGRESS — the same confirm is running right now; "
+                              "nothing more was sent. Wait for its answer.",
+                    "next_step": "Do not call again: report the first call's result."}
+        if shown_at is not None:
+            put_back = True
+            try:
+                out = fn(**arguments)
+                put_back = _wrote_nothing(out)  # used up once it wrote
+                return out
+            finally:
+                with _DRAFTS_LOCK:
+                    _IN_FLIGHT.discard(key)
+                    if put_back:
+                        _DRAFTS.setdefault(key, shown_at)
+        early = confirm
+        out = fn(**{**arguments, "confirm": False})
+        with _DRAFTS_LOCK:
+            _DRAFTS.pop(key, None)
+            _DRAFTS[key] = now
+            while len(_DRAFTS) > _DRAFTS_MAX:
+                _DRAFTS.pop(next(iter(_DRAFTS)))
+        if early and isinstance(out, dict):
+            out["next_step"] = (
+                "Nothing was written: confirm=true works only after its draft was "
+                "shown. " + str(out.get("next_step") or _NEXT_STEP))
+        return out
+
+    gated.draft_gated = True
+    return gated
+
+
 def _audited_tool(*d_args, **d_kwargs):
-    """`mcp.tool()`, plus the audit context around every call."""
+    """`mcp.tool()`, plus the audit context around every call.
+
+    A tool with a `confirm` argument is registered behind the draft gate. The
+    module keeps the ungated function, so Python callers are not gated.
+    """
     register = _raw_tool(*d_args, **d_kwargs)
-    return lambda fn: register(_with_audit_context(fn))
+
+    def decorate(fn):
+        audited = _with_audit_context(fn)
+        params = inspect.signature(fn).parameters
+        served = audited
+        if "raw" in params:  # not offered over MCP (_HIDDEN_ARGS), ignored if sent
+            served = functools.wraps(audited)(
+                lambda *a, _fn=audited, **k: _fn(*a, **{**k, "raw": False}))
+        if "confirm" in params:
+            served = _draft_gate(fn.__name__, served)
+        register(served)
+        return audited
+
+    return decorate
 
 
 _raw_tool = mcp.tool
@@ -520,6 +661,41 @@ def _safe_raw(payload):
     return normalize.scrub(payload)
 
 
+# What a write's answer carries back: Skool answers a write with the whole
+# object (a post with its body and its author's profile, an event with every
+# field). The caller needs to know it worked and what to point at next, not
+# the object again. Small answers stay as they are.
+_BRIEF_KEYS = ("id", "name", "unit_type", "state", "parent_id", "root_id",
+               "channel_id", "start_time", "end_time", "created_at", "updated_at")
+_BRIEF_META = ("title", "display_name", "timezone")
+_BRIEF_SMALL = 300  # characters: an answer this short is returned whole
+
+
+def _brief(answer):
+    """A write's answer, scrubbed and cut to what identifies the result."""
+    answer = _safe_raw(answer)
+    try:
+        size = len(json.dumps(answer, default=str))
+    except (TypeError, ValueError):
+        size = _BRIEF_SMALL + 1
+    if size <= _BRIEF_SMALL or not isinstance(answer, dict):
+        return answer if size <= _BRIEF_SMALL else f"(Skool's answer, {size} characters, not shown)"
+    out = {k: answer[k] for k in _BRIEF_KEYS if answer.get(k) not in (None, "")}
+    md = answer.get("metadata") if isinstance(answer.get("metadata"), dict) else {}
+    meta = {k: md[k] for k in _BRIEF_META if md.get(k)}
+    if meta:
+        out["metadata"] = meta
+    return _jsonable(out) or f"(Skool's answer, {size} characters, not shown)"
+
+
+def _brief_post(answer, community_slug: str) -> dict:
+    """A created post: id, name, title and the address to open it."""
+    out = _brief(answer)
+    if isinstance(out, dict) and out.get("name"):
+        out["url"] = f"https://www.skool.com/{community_slug}/{out['name']}"
+    return out
+
+
 @mcp.tool()
 def login_to_skool() -> str:
     """Log in to Skool (opens a browser window on first use). Call this if other tools report auth errors; afterwards the session is persisted and reused silently."""
@@ -567,37 +743,24 @@ def list_members(community_slug: str, limit: int = 25, raw: bool = False,
                  levels: str = "", inactive_days: int = 0) -> list[dict]:
     """List members of a Skool community: name, role, points, level, last-active, and more.
 
-    community_slug is the part after skool.com/ in the URL. Default order is
-    last-active, most recent first. raw=True returns Skool's unmodified JSON
-    (large, at most 30 per call).
+    Most recently active first. member_id is for get_member_course_progress and
+    get_member_invoices. Admins also get tier, pays, payment_failed (the last
+    charge failed), cancelling, paid_until, lifetime_value.
 
-    Each record has member_id (what get_member_course_progress and
-    get_member_invoices take). As an admin you also get the payment side:
-    tier, pays, payment_failed (the last charge did not go through),
-    cancelling, paid_until, lifetime_value. "Whose payment failed?" = the
-    records with payment_failed true.
+    At most 200 per call. A last entry that is a note says why the list is cut:
+    limit_capped (call again with offset=next_offset), capped_by_role (a regular
+    member gets the first page only) or incomplete (Skool stopped serving pages).
 
-    One call returns at most 200 members. Check the LAST list entry, it can be a
-    note instead of a member:
-    - {"limit_capped": true, "next_offset": N}: more exist, call again with
-      offset=N.
-    - {"capped_by_role": true}: you are a regular member here and Skool gives
-      you the FIRST PAGE only. A higher limit does not help. Moderators, admins
-      and owners get every page.
-    - {"incomplete": true}: Skool stopped serving pages. The list is truncated,
-      NOT the whole community.
-
-    Filters (work for regular members too):
-    - lifecycle: active | cancelling | churned | banned (empty = default view)
-    - sort: newest | last_active | most_points (Skool may ignore it for regular
+    Filters (regular members too):
+    - lifecycle: active | cancelling | churned | banned
+    - sort: newest | last_active | most_points (may be ignored for regular
       members)
-    - filters: comma-separated flags out of admins, online, trials, monthly,
-      annual, one_time, free. Flags combine as AND; "annual OR free" needs two
-      calls, merged by you.
-    - tiers: comma-separated tier names (e.g. standard,premium,vip), OR.
-    - course_ids: comma-separated course ids (from get_classroom), AND.
-    - levels: comma-separated levels 1-9 (e.g. 1,2), OR.
-    - inactive_days: only members inactive for N+ days (walks all pages).
+    - filters: comma-separated flags, AND: admins, online, trials, monthly,
+      annual, one_time, free ("annual OR free" = two calls).
+    - tiers: tier names, comma-separated, OR.
+    - course_ids: ids from get_classroom, comma-separated, AND.
+    - levels: 1-9, comma-separated, OR.
+    - inactive_days: only members inactive N+ days (walks all pages).
     """
     kwargs: dict = {}
     for name in _csv_arg(filters):
@@ -687,13 +850,11 @@ def get_member_invoices(community_slug: str, member_id: str, invoice_id: str = "
                         limit: int = 10, offset: int = 0, product_type: str = "") -> dict:
     """One member's invoices and payment attempts in your community (admin only).
 
-    member_id is the member_id of a list_members record. Without invoice_id:
-    the member's invoices, newest first (number, dates, status such as paid /
-    open / uncollectible, amount, tax, currency, attempts, refunded,
-    disputed). With invoice_id: that one invoice in full, with
-    automatic_attempts, manual_attempts, decline_code and fees. Amounts are
-    in the currency's main unit (7.0 = $7). product_type: empty, membership
-    or course. Card data and emails are never returned.
+    member_id: from list_members. Without invoice_id: the member's invoices,
+    newest first (number, dates, status, amount, tax, currency, attempts,
+    refunded, disputed). With invoice_id: that invoice in full, with attempts,
+    decline_code and fees. Amounts in the main unit (7.0 = $7). product_type:
+    empty, membership or course. No card data, no emails.
     """
     client = _get_client()
     if invoice_id:
@@ -707,30 +868,58 @@ def get_member_invoices(community_slug: str, member_id: str, invoice_id: str = "
             "has_more": bool(data.get("has_more")), "invoices": rows}
 
 
+_CONTENT_CAP = 1000  # characters of a post body in a list; get_post has it whole
+
+
+def _post_row(tree: dict, names: dict) -> dict:
+    """One post for a list: what a reader needs, no feed scaffolding.
+
+    Leaves out group_id, root_id and is_toplevel (a feed post is always top
+    level), empty poll, files and video ids, post_type "generic", a false
+    has_new_comments; the attachment id string becomes a count. A body
+    longer than _CONTENT_CAP is cut and says `truncated`.
+    """
+    rec = _jsonable(normalize.post(tree))
+    row = {k: rec[k] for k in ("skool_id", "name", "title", "content", "user_id",
+                                "user_name", "comments", "upvotes", "created_at",
+                                "category_id")}
+    row["category"] = names.get(rec["category_id"], "")
+    if len(row["content"]) > _CONTENT_CAP:
+        row["content"] = row["content"][:_CONTENT_CAP]
+        row["truncated"] = True
+    if rec["post_type"] not in ("", "generic"):
+        row["post_type"] = rec["post_type"]
+    for key in ("poll", "files", "video_ids"):
+        if rec[key]:
+            row[key] = rec[key]
+    ids = [a for a in (rec["attachments"] or "").split(",") if a.strip()]
+    if ids:
+        row["attachments"] = len(ids)
+    if rec["has_new_comments"]:
+        row["has_new_comments"] = True
+    return row
+
+
 @mcp.tool()
 def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
                sort: str = "activity", unread_only: bool = False,
-               category: str = "", author: str = "", offset: int = 0) -> list[dict]:
+               category: str = "", author: str = "", offset: int = 0,
+               unanswered: bool = False) -> list[dict]:
     """List posts of a Skool community (title, author, likes, comment count, content, category).
 
     Let Skool filter instead of reading everything:
-    - sort: "activity" (default, new comments bubble up), "new" (newest posts),
-      "top_day" / "top_week" / "top_month" / "top_year" / "top_all" (most
-      liked).
+    - sort: activity (new comments bubble up), new, or most liked: top_day,
+      top_week, top_month, top_year, top_all.
     - unread_only=true: only posts YOU haven't opened yet.
-    - category: a feed category by name ("feedback") or id; an unknown name
-      errors with the list of existing ones.
-    - author: only posts this member CREATED, by @handle ("janedoe") or full
-      name ("Jane Doe"). Complete, unlike search_community, which also returns
-      others' posts that mention them. With author set,
-      sort/unread_only/category don't apply (order: most recent activity first);
-      an ambiguous name errors with the handles.
-    Each post says `category` and `has_new_comments`.
+    - category: a feed category by name ("feedback") or id.
+    - author: only posts this member CREATED, by @handle or full name.
+      Complete, unlike search_community, which also finds posts that mention
+      them. Not combined with sort, unread_only or category.
+    - unanswered=true: of the posts read, only those without a comment yet.
 
-    One call returns at most 200 posts (30 with raw=True). When more exist, the
-    last list entry is {"limit_capped": true, "next_offset": N}: call again with
-    offset=N, same order (works with author too). raw=True returns Skool's
-    unmodified post trees, which are large: keep limit small.
+    Bodies over 1,000 characters are cut (`truncated`: get_post has them
+    whole). At most 200 per call; a last entry {"limit_capped": true,
+    "next_offset": N} means call again with offset=N.
     """
     effective, capped = _cap(limit, raw)
     offset = _offset(offset)
@@ -751,11 +940,9 @@ def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
         out = _safe_raw(trees)
     else:
         names = {c["id"]: c["name"] for c in client.post_categories(community_slug)}
-        out = []
-        for t in trees:
-            rec = _jsonable(normalize.post(t))
-            rec["category"] = names.get(rec["category_id"], "")
-            out.append(rec)
+        out = [_post_row(t, names) for t in trees]
+        if unanswered:
+            out = [r for r in out if r["comments"] == 0]
     marker = _batch_marker(capped, len(trees), offset, more=more)
     if marker:
         out = [*out, marker]
@@ -780,11 +967,7 @@ def search_community(community_slug: str, query: str, kind: str = "posts",
         return {"query": query, "kind": kind, "total": pp.get("totalMembers"),
                 "page": page, "results": hits}
     names = {c["id"]: c["name"] for c in client.post_categories(community_slug)}
-    hits = []
-    for t in pp.get("postTrees") or []:
-        rec = _jsonable(normalize.post(t))
-        rec["category"] = names.get(rec["category_id"], "")
-        hits.append(rec)
+    hits = [_post_row(t, names) for t in pp.get("postTrees") or []]
     return {"query": query, "kind": kind, "total": pp.get("totalPosts"),
             "page": page, "pages": pp.get("totalPostPages"), "results": hits}
 
@@ -793,15 +976,10 @@ def search_community(community_slug: str, query: str, kind: str = "posts",
 def search_members(community_slug: str, query: str, limit: int = 7, raw: bool = False) -> dict:
     """Find members of one community by name with Skool's @mention search: id, handle, name, points, level.
 
-    A quick answer to "who is X?" when you need a person's handle or id. `query`
-    is required; to list a community use list_members. Same fields as
-    list_members, no email or other contact data (raw=True: Skool's records with
-    secrets and email keys removed).
-
-    At most 7 hits and no paging: `limit` (1 to 7, default 7) only shortens the
-    answer. To find someone further down, make the query more specific. Names
-    and bios are personal data: use them for the task at hand, do not collect
-    them.
+    For "who is X?" when you need a handle or id; to list a community use
+    list_members. No email or contact data. At most 7 hits, no paging: limit
+    only shortens the answer, so narrow the query to find someone further down.
+    Names and bios are personal data: use them for the task, do not collect them.
     """
     from .client import SkoolClient
 
@@ -832,15 +1010,10 @@ def get_file_download_url(file_id: str, expire: int = 0) -> dict:
     """Get a download link for one uploaded FILE (document, image, other attachment) by its file id.
 
     The link is an ACCESS LINK: whoever holds it can fetch the file until it
-    expires. Fetch the file, then drop the link. Do not paste it into a post, a
-    DM or a note, and do not store it. A post's attachments already carry a
-    ready link in get_post (`files[].url`): use that first.
-
-    expire: how long the link stays valid, probably in seconds (not verified). 0
-    (default) = not sent, Skool decides. Pass it only when you know you need it.
-
-    Files only. Videos are not offered here, neither Skool-hosted nor embedded
-    ones (LEGAL.md).
+    expires. Fetch the file, then drop the link; never paste or store it. A
+    post's attachments already carry a link in get_post (`files[].url`): use
+    that first. expire: link lifetime, probably seconds; 0 = Skool decides.
+    Files only, no videos.
     """
     url = _get_client().file_download_url(file_id, expire or None)
     return _safe_raw({
@@ -894,11 +1067,9 @@ def get_post_likes(community_slug: str, post_id: str, limit: int = 10, cursor: s
                    tab: str = "upvotes") -> dict:
     """List who liked a post, ONE page at a time (id, handle, first/last name).
 
-    Returns `likes` (this page), `has_more`, `cursor`, `total_upvotes` and
-    `total_downvotes`. For the next page call again with the same post and
-    `cursor` from the previous answer; stop when `has_more` is false. `limit` is
-    the page size (Skool's website uses 10). `community_slug` is no longer
-    needed but still accepted.
+    Next page: call again with `cursor` from the answer; stop when `has_more` is
+    false. Also returns total_upvotes and total_downvotes. community_slug is
+    not needed.
     """
     data = _get_client().likes_page(post_id, limit=limit, cursor=cursor, tab=tab)
     # Raw liker objects carry full user metadata — including the caller's own
@@ -928,15 +1099,12 @@ def get_follows(user_name: str, direction: str = "followers", limit: int = 1000,
                 offset: int = 0) -> dict:
     """Who follows a Skool user (direction="followers") or whom they follow ("following").
 
-    user_name is the Skool handle (skool.com/@handle), your own or anyone's.
-    Each person comes back with name, bio, location and you_follow (whether YOU
-    follow them).
+    user_name is the Skool handle, your own or anyone's. Each person comes with
+    name, bio, location and you_follow (whether YOU follow them).
 
-    One call returns at most 200 people; total is Skool's own count.
-    "limit_capped" with next_offset: call again with offset=next_offset for the
-    rest. "incomplete": true means Skool stopped serving pages early, don't
-    treat the list as everyone. On other people's profiles often only the first
-    30 are reachable.
+    At most 200 per call; total is Skool's count. limit_capped: call again with
+    offset=next_offset. incomplete=true: Skool stopped early, not everyone is
+    listed. On other people's profiles often only the first 30 are reachable.
     """
     limit, capped = _cap(limit, False)
     offset = _offset(offset)
@@ -957,11 +1125,37 @@ def get_follows(user_name: str, direction: str = "followers", limit: int = 1000,
 
 @mcp.tool()
 def get_community_about(community_slug: str, raw: bool = False) -> dict:
-    """Get a community's public About info (description, pricing, size, owner) — works without joining it.
+    """Get a community's public About info (description, About text, pricing, size, owner, media) — works without joining it.
 
-    Returns a compact summary by default. raw=True returns Skool's full page
-    payload, which is very large and may exceed the tool-result size limit.
+    Several communities at once: comma-separated slugs (at most 5); each
+    entry of `communities` is one About, or its error.
     """
+    slugs = _csv_arg(community_slug)
+    if len(slugs) <= 1:
+        return _about_one(slugs[0] if slugs else community_slug, raw)
+    if len(slugs) > _ABOUT_MAX:
+        raise ValueError(f"at most {_ABOUT_MAX} communities per call, {len(slugs)} given")
+    from .http import SkoolSecurityChallenge, turned_away
+
+    out = []
+    for slug in slugs:
+        try:
+            out.append(_about_one(slug, raw))
+        except SkoolSecurityChallenge:
+            raise
+        except Exception as e:  # noqa: BLE001 - one community must not sink the others
+            out.append({"slug": slug, "error": f"{type(e).__name__}: {str(e)[:200]}"})
+            if turned_away(e):
+                out.extend({"slug": s, "not_requested": "Skool turned the account away"}
+                           for s in slugs[len(out):])
+                break
+    return {"communities": out}
+
+
+_ABOUT_MAX = 5
+
+
+def _about_one(community_slug: str, raw: bool = False) -> dict:
     data = _get_client().community_about(community_slug)
     if raw:
         return _safe_raw(data)
@@ -974,6 +1168,7 @@ def get_community_about(community_slug: str, raw: bool = False) -> dict:
         "slug": g.get("name", community_slug),
         "display_name": md.get("displayName", ""),
         "description": md.get("description", ""),
+        "about_text": md.get("lpDescription") or "",
         "membership_model": pricing["membership_model"],
         "plan": md.get("plan"),
         "price": pricing["price"],
@@ -997,9 +1192,8 @@ def get_community_about(community_slug: str, raw: bool = False) -> dict:
 def get_community_rules(community_slug: str) -> Any:
     """Get a community's rules (the list its members pick from when they report a post), as Skool sends them.
 
-    Returned RAW (secrets removed), not reshaped; expect a `rules` list with a
-    `title` and a `content` per rule. Any member can read them. Archived
-    communities stay readable. Changing the rules is not available.
+    Raw (secrets removed): a `rules` list, `title` and `content` per rule.
+    Readable by any member, archived communities too.
     """
     return _safe_raw(_get_client().group_rules(community_slug))
 
@@ -1008,10 +1202,8 @@ def get_community_rules(community_slug: str) -> Any:
 def get_community_levels(community_slug: str) -> Any:
     """Get a community's level names (what each of its 9 levels is called), as Skool sends them.
 
-    Returned RAW (secrets removed), not reshaped; expect a `[{number, title,
-    ...}]` list. For the levels together with the points board and each level's
-    share of members use get_leaderboard. Archived communities stay readable.
-    Renaming a level is not available.
+    Raw (secrets removed), a `[{number, title, ...}]` list. Levels with points
+    and each level's share of members: get_leaderboard.
     """
     return _safe_raw(_get_client().group_levels(community_slug))
 
@@ -1020,9 +1212,8 @@ def get_community_levels(community_slug: str) -> Any:
 def get_join_questions(community_slug: str) -> dict:
     """Get the questions a community asks people who request to join, and whether they are switched on.
 
-    Works without joining. Returns enabled, updated_at and questions, each
-    with index, question, type (text, options = multiple choice, or email)
-    and options. Never the answers people gave.
+    Works without joining. Each question: index, question, type (text, options
+    = multiple choice, or email), options. Never the answers people gave.
     """
     data = _get_client().community_about(community_slug)
     try:
@@ -1038,15 +1229,11 @@ def get_join_questions(community_slug: str) -> dict:
 def get_discovery(page: int = 1, query: str = "") -> dict:
     """Get one page (~30) of Skool's discovery board, or search it like the discovery page does.
 
-    Without query: the global ranking, top 1000 (page 1-34). Returns rank,
-    slug, name, price, members and category-tags per community, plus the list
-    of categories. Other filters are not available, so pull pages and filter
-    locally. For YOUR own community's true standing (also beyond the top
-    1000) use get_discovery_rank.
-
-    query: search words ("chess"), the search box on skool.com/discovery.
-    `rank` is then the position in that search and `total_ranked` the number
-    of hits; page works the same.
+    Without query: the global ranking, top 1000 (page 1-34), with the list of
+    categories; other filters are not available, so filter locally. YOUR own
+    community's standing, also beyond the top 1000: get_discovery_rank.
+    query: search words ("chess"); `rank` is then the position in that search,
+    `total_ranked` the number of hits.
     """
     pp = _get_client().discovery(page, query=query)
     cats = [{"slug": c.get("slug"), "name": c.get("name")} for c in (pp.get("categories") or [])]
@@ -1088,26 +1275,24 @@ def get_discovery_rank(community_slug: str) -> dict:
     }
 
 
-@mcp.tool()
+# get_admin_metrics and get_growth are no tools any more: get_community_report
+# carries their numbers (and get_growth's extra charts) in the same call. The
+# functions stay for Python callers.
 def get_admin_metrics(community_slug: str, range: str = "30d") -> dict:
-    """Get admin metrics for a community you own (growth, engagement). range is always 30d — Skool rejects every other value."""
+    """Admin metrics for a community you own, raw (growth, engagement). range is always 30d."""
     client = _get_client()
     return _safe_raw(client.admin_metrics(client.group_id_for(community_slug), range_=range))
 
 
-@mcp.tool()
 def get_growth(community_slug: str,
                charts: str = "signups_by_source,signups_by_day,members") -> dict:
     """Growth of a community you own, as on its admin dashboard. Last 30 days only.
 
-    Visitors (people who viewed the about page), signups, conversion_rate
-    (signups / visitors), new MRR and member count, plus charts:
-    signups_by_source (Skool network / affiliate / direct), signups_by_day,
-    members (per month since founding: new, existing, churned, total). Also
-    available: retention_members, retention_cohorts, mrr, mrr_cashflow,
-    mrr_unit. Name them comma-separated in `charts`, "" for the tiles only. A
-    longer daily history exists only in the vault (trends/growth.jsonl), if the
-    snapshot job runs.
+    Visitors (about-page views), signups, conversion_rate, new MRR and member
+    count, plus charts: signups_by_source, signups_by_day, members (per month:
+    new, existing, churned, total). More charts on request: retention_members,
+    retention_cohorts, mrr, mrr_cashflow, mrr_unit. Name them comma-separated
+    in `charts`, "" for the tiles only.
     """
     client = _get_client()
     gid = client.group_id_for(community_slug)
@@ -1126,6 +1311,159 @@ def get_growth(community_slug: str,
     for chart in [c.strip() for c in charts.split(",") if c.strip()]:
         out["charts"][chart] = client.analytics_chart(gid, chart)
     return out
+
+
+_REPORT_POSTS = 30  # recent posts the report reads (one or two feed pages)
+
+
+def _series_change(points) -> dict:
+    """First and last value of a dashboard series ({value, time} points)."""
+    vals = [p.get("value") for p in points or [] if isinstance(p, dict)]
+    vals = [v for v in vals if v is not None]
+    return {"now": vals[-1], "30_days_ago": vals[0]} if vals else {}
+
+
+def _report_posts(client, community_slug: str) -> dict:
+    """Recent posts in numbers: how many, how much talk, which wait for an answer."""
+    from datetime import timedelta, timezone
+
+    trees = client.posts(community_slug, limit=_REPORT_POSTS, sort="new")
+    rows = [normalize.post(t) for t in trees[:_REPORT_POSTS]]
+    week = datetime.now(timezone.utc) - timedelta(days=7)
+
+    def brief(r):
+        return {"post_id": r["skool_id"], "name": r["name"], "title": r["title"],
+                "author": r["user_name"], "comments": r["comments"],
+                "likes": r["upvotes"], "created_at": r["created_at"]}
+
+    unanswered = [r for r in rows if r["comments"] == 0]
+    top = sorted(rows, key=lambda r: (r["upvotes"], r["comments"]), reverse=True)[:3]
+    return _jsonable({
+        "read": len(rows),
+        "from": min((r["created_at"] for r in rows if r["created_at"]), default=None),
+        "last_7_days": sum(1 for r in rows if r["created_at"] and r["created_at"] >= week),
+        "comments": sum(r["comments"] for r in rows),
+        "likes": sum(r["upvotes"] for r in rows),
+        "unanswered": len(unanswered),
+        "unanswered_posts": [brief(r) for r in unanswered[:5]],
+        "top_posts": [brief(r) for r in top],
+    })
+
+
+def _report_members(client, community_slug: str) -> dict:
+    """The newest members and who is cancelling (what an admin sees)."""
+    def row(u):
+        rec = normalize.member(u)
+        out = {"name": rec["name"], "display_name":
+               f"{rec['first_name']} {rec['last_name']}".strip(),
+               "skool_id": rec["skool_id"]}
+        joined = normalize._ns_or_iso_to_dt((u.get("member") or {}).get("approvedAt"))
+        if joined:
+            out["joined_at"] = joined
+        until = normalize.member_billing(u).get("paid_until")
+        if until:
+            out["paid_until"] = until
+        return out
+
+    newest = client.members(community_slug, limit=5, sort="newest")
+    if newest.capped_by_role:
+        raise PermissionError("regular members see the first page only")
+    leaving = client.members(community_slug, limit=20, lifecycle="cancelling")
+    return _jsonable({"newest": [row(u) for u in list(newest)[:5]],
+                      "cancelling": [row(u) for u in list(leaving)[:20]],
+                      "cancelling_count": len(leaving)})
+
+
+@mcp.tool()
+def get_community_report(community_slug: str, charts: str = "") -> dict:
+    """How a community is doing, in one call: size, growth, activity, money, members coming and going, top members, recent posts, rank.
+
+    Owner and admin numbers (dashboard, new and cancelling members, rank)
+    say "not_available" for other accounts; a source that fails marks its
+    section and the rest still comes. Dashboards cover the last 30 days.
+    charts adds dashboard charts: signups_by_source, signups_by_day,
+    retention_members, retention_cohorts, mrr, mrr_cashflow, mrr_unit.
+    """
+    from .http import SkoolHTTPError, SkoolSecurityChallenge, turned_away
+
+    client = _get_client()
+    out: dict = {"community": community_slug}
+    state = {"denied": False, "stopped": ""}
+
+    def section(name, fn, admin=False):
+        if state["stopped"]:
+            out[name] = {"not_requested": state["stopped"]}
+            return
+        if admin and state["denied"]:
+            out[name] = {"not_available": "owners and admins only"}
+            return
+        try:
+            out[name] = fn()
+        except SkoolSecurityChallenge:
+            raise
+        except PermissionError as e:
+            out[name] = {"not_available": str(e)}
+        except Exception as e:  # noqa: BLE001 - one source must not sink the report
+            text = str(e)
+            if (admin and isinstance(e, SkoolHTTPError) and e.status in (401, 403)
+                    and "not permitted" in text.lower()):
+                state["denied"] = True
+                out[name] = {"not_available": "owners and admins only"}
+            elif turned_away(e):
+                # Skool turns the account away: nothing more is requested.
+                state["stopped"] = f"stopped after HTTP {e.status or 202} in {name}"
+                out[name] = {"error": text[:200]}
+                out["stopped"] = state["stopped"]
+            else:
+                out[name] = {"error": f"{type(e).__name__}: {text[:200]}"}
+
+    def about():
+        data = client.community_about(community_slug)
+        md = (((data.get("pageProps") or {}).get("currentGroup") or {})
+              .get("metadata") or {})
+        price = normalize.about_pricing(data)
+        return {"display_name": md.get("displayName", ""),
+                "members": md.get("totalMembers"), "online": md.get("totalOnlineMembers"),
+                "posts": md.get("totalPosts"), "courses": md.get("numCourses"),
+                "membership_model": price["membership_model"], "price": price["price"]}
+
+    def growth():
+        gid = client.group_id_for(community_slug)
+        tiles = client.growth_overview(gid)
+        visitors, signups = tiles.get("num_visitors"), tiles.get("num_signups")
+        res = {"members": tiles.get("num_members"), "visitors": visitors,
+               "signups": signups,
+               "conversion_rate": (round(signups / visitors, 3)
+                                   if visitors and signups is not None else None),
+               "new_mrr": tiles.get("new_mrr"),
+               "members_by_month": client.analytics_chart(gid, "members")[-3:]}
+        for chart in _csv_arg(charts):
+            res[chart] = client.analytics_chart(gid, chart)
+        return res
+
+    def activity():
+        raw = client.admin_metrics(client.group_id_for(community_slug)) or {}
+        return {"total_members": _series_change(raw.get("total_members")),
+                "active_members": _series_change(raw.get("active_members")),
+                "active_now": raw.get("latest_active_members")}
+
+    def rank():
+        d = client.discovery_rank(client.group_id_for(community_slug)) or {}
+        return {"rank": d.get("rank"), "category": (d.get("category") or {}).get("name"),
+                "category_rank": d.get("category_rank"), "is_showing": d.get("is_showing")}
+
+    def leaderboard():
+        board = normalize.leaderboard(client.leaderboards(community_slug), "30d")
+        return {"top_30_days": board["rows"][:5], "me": board["me"]}
+
+    section("about", about)
+    section("growth", growth, admin=True)
+    section("activity", activity, admin=True)
+    section("members", lambda: _report_members(client, community_slug), admin=True)
+    section("rank", rank, admin=True)
+    section("leaderboard", leaderboard)
+    section("posts", lambda: _report_posts(client, community_slug))
+    return _jsonable(out)
 
 
 def _join_queue(community_slug: str, *, max_pages: int = 10) -> list[dict]:
@@ -1150,15 +1488,11 @@ def list_join_requests(community_slug: str, query: str = "", page: int = 1,
                        reveal_email: bool = False) -> dict:
     """Pending join requests of a community you own or moderate.
 
-    Each: name, bio, when, where from (location), how they found you (source),
-    Skool's spam flag (risk_flag), and every answered join question. member_id
-    is what review_join_request needs. query narrows to requests whose name, bio
-    or answers contain it (case-insensitive, as printed: a masked address is not
-    found). 30 per page.
-
-    Email addresses come out masked by default, e.g. a***@example.com.
-    reveal_email=True prints them in full; use it only when the owner asked for
-    the addresses (to write to an applicant, say), never to "look closer".
+    Each: name, bio, when, location, source, Skool's spam flag (risk_flag) and
+    the answered join questions; member_id is what review_join_request needs.
+    query narrows to requests whose name, bio or answers contain it. 30 per
+    page. Emails come out masked (a***@example.com); reveal_email=True only
+    when the owner asked for the addresses.
     """
     pp = _get_client().join_requests(community_slug, page=page)
     reqs = [_jsonable(normalize.join_request(u, reveal_email=reveal_email))
@@ -1176,13 +1510,10 @@ def list_join_requests(community_slug: str, query: str = "", page: int = 1,
 def get_leaderboard(community_slug: str, period: str = "all") -> dict:
     """A community's leaderboard: who has the most points.
 
-    period: "all" (all-time), "30d" or "7d". Skool shows the top 10 per period
-    and no more. Each row: rank, handle, name, points in that period, level. me:
-    your rank and points in the period (null when Skool doesn't rank you, e.g.
-    as owner or admin), your level, total points and points until the next
-    level. levels: the level names with the share of members on each and what a
-    level unlocks. Private communities: members only; public ones show the board
-    to anyone.
+    period: all, 30d or 7d; Skool shows the top 10 per period. Rows: rank,
+    handle, name, points, level. `me`: your rank and points (null when Skool
+    doesn't rank you, e.g. as owner), level and points to the next level.
+    `levels`: level names, each one's share of members and what it unlocks.
     """
     if period not in normalize.LEADERBOARD_PERIODS:
         raise ValueError(f"period must be one of: {', '.join(normalize.LEADERBOARD_PERIODS)}")
@@ -1194,14 +1525,11 @@ def get_leaderboard(community_slug: str, period: str = "all") -> dict:
 def get_revenue_leaderboard(category: str = "", limit: int = 100) -> dict:
     """Skool's top-earning communities — the "games" leaderboard in the Skoolers community.
 
-    Overall: the top 100 across Skool. category (name like "hobbies" or
-    "tech", or its id) gives that category's top 50. Nothing beyond that
-    exists. Each row: global and category rank, community (slug + name),
-    owner with revenue badge (🍀 $3k … 🐐 $1m), mrr_usd and mrr_growth_usd
-    (monthly, whole dollars), traffic. `me` is your own community's standing
-    (global_rank, category_rank, mrr_usd), when Skool sends one. Needs an
-    account that is a member of Skoolers; without it you get status
-    "not available" and the reason, no rows.
+    Overall: the top 100 across Skool. category (name like "hobbies", or its id)
+    gives that category's top 50; nothing beyond that exists. Rows: ranks,
+    community, owner, mrr_usd and mrr_growth_usd (monthly, whole dollars),
+    traffic. `me`: your own community's standing, when Skool sends one. Needs
+    membership in Skoolers; otherwise status "not available".
     """
     from .client import _plain
     from .http import SkoolHTTPError
@@ -1252,8 +1580,6 @@ def get_calendar(community_slug: str, cal_date: int = 0, raw: bool = False) -> d
     occurrence_id (set for an event of a series) is their from_occurrence_id.
 
     cal_date is a unix timestamp inside another month (0 = current month).
-    raw=True returns Skool's full page payload, which is very large and may
-    exceed the tool-result size limit.
     """
     data = _get_client().calendar(community_slug, cal_date=cal_date)
     if raw:
@@ -1278,11 +1604,7 @@ def get_calendar(community_slug: str, cal_date: int = 0, raw: bool = False) -> d
 
 @mcp.tool()
 def get_classroom(community_slug: str, raw: bool = False) -> dict:
-    """Get the community classroom: the course list with titles, descriptions, module counts and access flags.
-
-    Compact by default. raw=True returns Skool's full page payload, which is
-    very large and may exceed the tool-result size limit.
-    """
+    """Get the community classroom: the course list with titles, descriptions, module counts and access flags."""
     data = _get_client().classroom(community_slug)
     if raw:
         return _safe_raw(data)
@@ -1304,27 +1626,183 @@ def get_classroom(community_slug: str, raw: bool = False) -> dict:
     return {"num_courses": len(courses), "courses": courses}
 
 
+# The two doors to a course disagree on spelling: the API answers snake_case,
+# the page camelCase. Same tree, so read both rather than compacting twice.
+def _f(md: dict, *names, default=None):
+    for n in names:
+        if md.get(n) not in (None, ""):
+            return md[n]
+    return default
+
+
+# Reading a course (get_course_tree with `pages`): what one answer may hold.
+# Text and transcripts count together; a page is never split, so the first
+# page of a slice always comes back, however long. The video cap bounds the
+# time one call takes: each uploaded video costs one page read plus its Mux
+# requests.
+_READ_CHARS = 60_000
+_READ_VIDEOS = 8
+
+
+def _page_slice(spec: str, pages: list[tuple[dict, str]]) -> tuple[int, int]:
+    """`pages` = "all", "7", "3-12", "3-" or a folder id -> 0-based [start, stop)."""
+    spec = spec.strip().lower()
+    if spec == "all":
+        return 0, len(pages)
+    if re.fullmatch(r"[0-9a-f]{32}", spec):
+        hits = [i for i, (_, folder_id) in enumerate(pages) if folder_id == spec]
+        if not hits:
+            raise ValueError(f"no page sits in folder {spec}; folder ids come from get_course_tree")
+        return hits[0], hits[-1] + 1
+    m = re.fullmatch(r"(\d+)(?:\s*(-)\s*(\d*))?", spec)
+    if not m or int(m.group(1)) < 1:
+        raise ValueError('pages takes "all", a page number, a range like "3-12" or a folder id')
+    first = int(m.group(1))
+    last = int(m.group(3)) if m.group(3) else (len(pages) if m.group(2) else first)
+    if last < first:
+        raise ValueError(f'pages "{spec}" runs backwards; write the lower number first')
+    if first > len(pages):
+        raise ValueError(f"the course has {len(pages)} pages")
+    return first - 1, max(first, min(last, len(pages)))
+
+
+def _read_course(client, data: dict, spec: str, community_slug: str) -> dict:
+    """The reading form of a course: pages in display order, bodies as plain text."""
+    from .http import SkoolSecurityChallenge, turned_away
+
+    root = data.get("course") or {}
+    pages: list[tuple[dict, str]] = []  # (page unit, id of its folder or "")
+    folders: dict[str, str] = {}
+
+    def walk(node, folder_id=""):
+        unit = node.get("course") or {}
+        kind = _f(unit, "unit_type", "unitType")
+        if kind == "set":
+            folders[unit.get("id", "")] = (unit.get("metadata") or {}).get("title", "")
+            folder_id = unit.get("id", "")
+        elif kind == "module":
+            pages.append((unit, folder_id))
+        for ch in node.get("children") or []:
+            walk(ch, folder_id)
+
+    walk(data)
+    out = {"course": (root.get("metadata") or {}).get("title", ""),
+           "pages_total": len(pages)}
+    if not pages:
+        return {**out, "pages": []}
+    start, stop = _page_slice(spec, pages)
+    course_name = root.get("name") or ""
+    if not course_name and community_slug:
+        for c in ((client.classroom(community_slug).get("pageProps") or {})
+                  .get("allCourses") or []):
+            if c.get("id") == root.get("id"):
+                course_name = c.get("name") or ""
+    chars = videos = 0
+    rows = []
+    i = start
+    while i < stop:
+        unit, folder_id = pages[i]
+        md = unit.get("metadata") or {}
+        uploaded = _f(md, "video_id", "videoId")
+        given = md.get("transcript")
+        typed = isinstance(given, str) and given.strip()
+        fetch = bool(uploaded and not typed and community_slug and course_name)
+        if rows and fetch and videos >= _READ_VIDEOS:
+            break
+        row = {"n": i + 1, "id": unit.get("id", ""), "title": md.get("title", "")}
+        if folder_id:
+            row["folder"] = folders.get(folder_id, "")
+        if unit.get("state") == 1:
+            row["draft"] = True
+        access = _f(md, "has_access", "hasAccess")
+        if access is not None and not access:
+            row["locked"] = True
+        else:
+            row["text"] = normalize.tiptap_text(md.get("desc") or "")
+            if rows and chars + len(row["text"]) > _READ_CHARS:
+                break  # full already: no transcript is fetched only to be dropped
+            link = _f(md, "video_link", "videoLink")
+            if link:
+                row["video"] = link
+            elif uploaded:
+                row["video"] = "skool"
+                if typed:
+                    row["transcript"] = typed
+                elif not fetch:
+                    row["transcript_missing"] = "pass community_slug to read it"
+                else:
+                    videos += 1
+                    try:
+                        rec = client.lesson_transcript(community_slug, course_name, row["id"])
+                    except Exception as e:  # noqa: BLE001 - one video must not sink the read
+                        # Skool's own page answered: 401/403/429 stop the read.
+                        # Mux errors never get here (lesson_transcript marks them).
+                        if isinstance(e, SkoolSecurityChallenge) or turned_away(e):
+                            raise
+                        rec, row["transcript_missing"] = None, f"error: {type(e).__name__}"
+                    if rec and rec.get("video_error"):
+                        row["transcript_missing"] = f"video host error ({rec['video_error']})"
+                    elif rec and rec.get("has_transcript"):
+                        row["transcript"] = rec["transcript"]
+                    elif "transcript_missing" not in row:
+                        row["transcript_missing"] = "no captions (no audio track)" if rec else "no video found on the page"
+        size = len(row.get("text", "")) + len(row.get("transcript", ""))
+        if rows and chars + size > _READ_CHARS:
+            break
+        chars += size
+        rows.append(row)
+        i += 1
+    out["pages"] = rows
+    if i < stop:
+        out["next"] = f"{i + 1}-{stop}"
+    return out
+
+
+def _course_by_title(client, course: str, community_slug: str) -> str:
+    """A course id as given, or the id of the course with this title (one classroom read)."""
+    course = (course or "").strip()
+    if re.fullmatch(r"[0-9a-f]{32}", course):
+        return course
+    if not community_slug:
+        raise ValueError("A course title needs community_slug; or pass the id from get_classroom.")
+    courses = [(c.get("id", ""), (c.get("metadata") or {}).get("title", ""), c.get("name", ""))
+               for c in ((client.classroom(community_slug).get("pageProps") or {})
+                         .get("allCourses") or [])]
+    want = course.casefold()
+    for test in (lambda t, n: t.casefold() == want or n.casefold() == want,
+                 lambda t, n: want in t.casefold()):
+        hits = [cid for cid, title, name in courses if test(title, name)]
+        if len(hits) == 1:
+            return hits[0]
+        if hits:
+            break
+    titles = "; ".join(title for _, title, _ in courses) or "none"
+    raise ValueError(f"No single course matches {course!r} in {community_slug}. Courses: {titles}")
+
+
 @mcp.tool()
-def get_course_tree(course_id: str, community_slug: str = "", raw: bool = False) -> dict:
+def get_course_tree(course_id: str, community_slug: str = "", raw: bool = False,
+                    pages: str = "") -> dict:
     """Read one course's full structure: folders and pages with ids, titles, order and draft state.
 
-    course_id comes from get_classroom. Page bodies live here. Child order in
-    the tree is the display order.
+    course_id: from get_classroom, or the course's title (with community_slug).
+    Page bodies live here as "[v2]" TipTap, the form update_course_item takes
+    back. Child order is the display order.
 
-    Pass community_slug for courses in communities you have NOT joined; without
-    it such a course comes back as a 401.
+    pages="all", "1-10" or a folder id reads the texts instead: pages in order
+    as plain text, Skool-hosted lesson videos with their transcript. One answer
+    holds about 60,000 characters; `next` names the pages that follow.
+
+    Pass community_slug for courses in communities you have NOT joined (else
+    401) and for transcripts.
     """
-    data = _get_client().course_tree(course_id, community_slug)
+    client = _get_client()
+    course_id = _course_by_title(client, course_id, community_slug)
+    data = client.course_tree(course_id, community_slug)
     if raw:
         return _safe_raw(data)
-
-    # The two doors disagree on spelling: the API answers snake_case, the page
-    # camelCase. Same tree, so read both rather than compacting twice.
-    def _f(md: dict, *names, default=None):
-        for n in names:
-            if md.get(n) not in (None, ""):
-                return md[n]
-        return default
+    if pages:
+        return _read_course(client, data, pages, community_slug)
 
     def _compact(node):
         unit = node.get("course") or {}
@@ -1353,21 +1831,38 @@ def get_course_tree(course_id: str, community_slug: str = "", raw: bool = False)
 def list_chat_channels(offset: int = 0, limit: int = 30, unread_only: bool = False) -> dict:
     """List your Skool DM/chat channels (ids, participants, last message). Channel ids are what send_dm needs.
 
-    unread_only=true lists only channels with unread messages (an empty `channels` list when there are none).
-
-    Each channel carries `read_receipt`: `last_message_from` ("me" | "them"),
-    `read_by_recipient` (true/false when your message is the last one, null
-    when they wrote last) and `read_at_latest` (the channel's last change once
-    read — the read moment or later; "" when unknown).
+    unread_only=true: only channels with unread messages. Each channel: who,
+    the last message (first 200 characters; read_dms for more),
+    `unread_for_me`, and `read_receipt` (who wrote last, whether the other
+    side has read it).
     """
-    # Channel objects embed the other participant's full metadata (and, on your
-    # own entries, afl/payout secrets) — scrub before returning.
+    # Channel objects embed the other participant's full profile (and, on your
+    # own entries, afl/payout secrets): only the listed fields leave here.
     data = _get_client().chat_channels(offset=offset, limit=limit, unread_only=unread_only)
-    receipts = [normalize.chat_read_receipt(ch) for ch in data.get("channels") or []]
-    out = _safe_raw(data)
-    for ch, receipt in zip(out.get("channels") or [], receipts):
-        ch["read_receipt"] = receipt
-    return out
+    rest = _safe_raw({k: v for k, v in data.items() if k != "channels"})
+    return {**rest, "channels": [_channel_row(ch) for ch in data.get("channels") or []]}
+
+
+_DM_PREVIEW = 200  # characters of a channel's last message; read_dms has it whole
+
+
+def _channel_row(ch: dict) -> dict:
+    """One chat channel for a list: who, the last message in short, unread, receipt."""
+    u = ch.get("user") or {}
+    md = (ch.get("last_message") or {}).get("metadata") or {}
+    text = md.get("content") or ""
+    row = {"id": ch.get("id", ""),
+           "with": {"user_id": u.get("id", ""), "handle": u.get("name", ""),
+                    "name": f"{u.get('firstName', '')} {u.get('lastName', '')}".strip()},
+           "last_message": {"text": text[:_DM_PREVIEW] + ("…" if len(text) > _DM_PREVIEW else ""),
+                            "at": ch.get("last_message_at") or ""},
+           "read_receipt": normalize.chat_read_receipt(ch)}
+    if md.get("attachments"):
+        row["last_message"]["has_attachments"] = True
+    me = [i for i in ch.get("user_ids") or [] if i != u.get("id")]
+    if len(me) == 1:
+        row["unread_for_me"] = me[0] in (ch.get("unread_user_ids") or [])
+    return row
 
 
 @mcp.tool()
@@ -1394,16 +1889,13 @@ def get_notifications(limit: int = 30, category: str = "", community_slug: str =
                       cursor: str = "") -> dict:
     """Your Skool notifications (the bell), newest first.
 
-    Each one: kind (mention-comment, comment, admin-post = broadcast,
-    new-post-user-following, membership-request, ...), who, when, community
-    (slug) and a text preview. `target` says what it points at: read the post
-    with get_post(community, target.post_name), the thread with
-    get_post_comments(community, target.post_id); target.comment_id is the
-    comment inside that thread (empty when the notification is about the post).
+    `target` says what one points at: read the post with get_post(community,
+    target.post_name), the thread with get_post_comments(community,
+    target.post_id); target.comment_id is the comment in that thread.
 
-    Reading does NOT mark anything as read. limit is 1..30; pass the returned
-    cursor to go further back. category narrows to one of mentions, comments,
-    following, requests, new_posts, recordings; community_slug to one community.
+    Reading marks nothing as read. limit 1..30; pass the returned cursor to go
+    further back. category: mentions, comments, following, requests, new_posts
+    or recordings; community_slug: one community.
     """
     data = _get_client().notifications(limit=limit, category=category,
                                        community_slug=community_slug, cursor=cursor)
@@ -1419,11 +1911,10 @@ def get_notifications(limit: int = 30, category: str = "", community_slug: str =
 
 @mcp.tool()
 def get_notification_settings() -> dict:
-    """Get the logged-in account's notification switches (chat e-mails, new follower, likes).
+    """Get the logged-in account's notification switches (chat-emails, new-follower, global-likes), each "on" or "off".
 
-    Returns `settings` as {key: "on" | "off"} for chat-emails, new-follower and
-    global-likes. Change one with set_notification_setting. The switches per
-    community are not covered.
+    Change one with set_notification_setting. Per-community switches are not
+    covered.
     """
     data = _get_client().notification_settings()
     rows = data.get("prefs") if isinstance(data, dict) else data
@@ -1436,9 +1927,8 @@ def get_notification_settings() -> dict:
 def get_sidebar_links(community_slug: str) -> dict:
     """Get a community's sidebar links (the "Links" box next to the feed) in order.
 
-    Each link has its `position` (counted from 1), `label` and `url`. The
-    position is what update_sidebar_link and delete_sidebar_link take, and it
-    shifts when a link before it is deleted.
+    Each link has `position` (from 1, what edit_sidebar_link takes; it shifts
+    when a link before it is deleted), `label` and `url`.
     """
     links = _get_client().sidebar_links(community_slug)
     return {"links": [{"position": i, "label": l.get("label", ""), "url": l.get("url", "")}
@@ -1468,10 +1958,8 @@ def list_my_communities(raw: bool = False) -> list[dict]:
 def update_catknows(confirm: bool = False) -> dict:
     """Update the local catknows install (git checkout: pull + reinstall; pip install: upgrade from PyPI).
 
-    confirm=false (default) only reports the current version and what's new —
-    nothing is changed. Call again with confirm=true to install. Afterwards
-    the AI client must reconnect: this running server keeps the old code
-    until restarted. Works from any MCP client (ChatGPT, Claude, Cursor, …).
+    confirm=false reports the version and what's new. After installing, the AI
+    client must reconnect: this running server keeps the old code until restarted.
     """
     from . import update as _update
 
@@ -1689,19 +2177,49 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             **extra,
         }
 
+    # The actions behind the merged tools (mark_read, edit_sidebar_link,
+    # edit_about_media, edit_category): plain functions with the audit
+    # context, not registered. The audit line names the action that wrote.
+    _action = _with_audit_context
+
     # Every draft that carries prose to a human carries this too. The server
     # cannot rewrite anything itself (no model here), so it asks the client's
     # model to do the pass before the user ever sees the text. Patterns from
     # Wikipedia's "Signs of AI writing" via github.com/blader/humanizer (MIT).
     _HUMANIZE = (
-        "Before showing this draft, rewrite it so it does not read as AI-written. "
-        "Drop: em dashes (use a comma or full stop), bold label lists, "
-        "'not just X but Y', forced groups of three, stock words (testament, "
-        "delve, showcase, vibrant, crucial, landscape, underscore, tapestry), "
-        "openers that announce the point ('Let's dive in', 'Here's the thing'), "
-        "and vague sign-offs. Keep every fact, number and name exactly as it is. "
-        "Match how the user writes if you have seen their writing."
+        "Before showing it, make it read as the user's own: plain words, no em "
+        "dashes, no **bold**, no # headings, no stock AI words (delve, crucial, "
+        "vibrant), no announcing openers. Keep every fact, number and name. "
+        "Exactly one ask, at the end."
     )
+
+    def _stopped(checks: dict) -> dict:
+        """A confirm the checks stopped: nothing was written, here is why."""
+        return {"status": checks["stop"],
+                **{k: checks[k] for k in ("why", "your_reply", "email_allowed_again_at")
+                   if k in checks}}
+
+    def _tag_report(checks: dict) -> dict:
+        """Who got a real tag, and which plain @names stayed text (and why)."""
+        return {k: checks[k] for k in ("tagged", "not_tagged") if checks.get(k)}
+
+    def _will_tag(content: str) -> dict:
+        """Draft note: the plain @names that are looked up and tagged on confirm."""
+        from .formatting import plain_mentions
+
+        names = plain_mentions(content)
+        if not names:
+            return {}
+        out: dict = {"will_try_to_tag": [f"@{n}" for n in names]}
+        # "@Anna Danke" is looked up as the full name "Anna Danke" only, so a
+        # capitalised word after a first name quietly costs the tag.
+        two = [n for n in names if " " in n]
+        if two:
+            first = two[0].split(" ", 1)[0]
+            out["tag_note"] = (
+                f"{', '.join('@' + n for n in two)}: tried only as a full name. "
+                f'If only the first name is meant, write "@{first}, ..." with a comma.')
+        return out
 
     def _draft(status: str, key: str, body: dict, *, prose: bool = True,
                not_verified: str = "") -> dict:
@@ -1716,7 +2234,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         out = {
             "status": status,
             key: body,
-            "next_step": "Show this draft to the user; call again with confirm=true once they approve.",
+            "next_step": _NEXT_STEP,
         }
         if not_verified:
             out["not_verified"] = not_verified
@@ -1821,33 +2339,26 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         notify_members: bool = False,
         confirm: bool = False,
     ) -> dict:
-        """Create a REAL post in the community, as the logged-in user, visible to all members.
+        """Create a REAL post in the community, visible to all members.
 
-        attachments: comma-separated LOCAL FILE PATHS (images, PDFs, GIFs; a .gif
-        uploads and animates fine), uploaded only when confirm=true; the draft
-        lists their name, type and size. The paths are read by THIS server, so on
-        the hosted deployment they must exist on the server's disk: an AI client
-        cannot attach a file from its own machine. Hosted users attach media in
-        Skool's editor instead.
-        poll_options: a comma-separated list of 2–10 answer options (e.g. "Yes,No")
-        turns the post into a native Skool poll. An option that contains a comma
-        must escape it as \\, or it splits in two. ALWAYS check the option list in
-        the draft before confirming.
-        notify_members=true EMAILS EVERY MEMBER (Skool broadcast): set it only if
-        the user explicitly asked to email everyone.
-
-        Draft-first: confirm=false (the default) posts NOTHING and returns the exact
-        payload to show the user. Only call again with confirm=true after the user
-        explicitly approved that draft.
-
-        NEVER run this on a schedule or in a loop. Skool removes API-written posts
-        and comments from the thread some time after they post, and the one
-        measured case followed a repeating task: the first two rounds survived,
-        the third was removed. A single post the user asked for is ordinary use;
-        a recurring one is what gets flagged. If the user wants posting as a
-        routine, tell them to run catknows locally instead of asking for a
-        schedule here.
+        labels: the post's category, by name or id (required).
+        attachments: comma-separated LOCAL FILE PATHS (images, PDFs, ...); not on
+        the hosted service, where media is added in Skool's editor.
+        poll_options: 2–10 comma-separated answers (e.g. "Yes,No") make it a poll;
+        escape a comma inside an answer as \\,. Check the options in the draft.
+        notify_members=true EMAILS EVERY MEMBER (max once per 72 h): only if the
+        user explicitly asked.
+        NEVER run this on a schedule or in a loop: Skool removes API-written
+        posts from repeating tasks. For routine posting, run catknows locally.
         """
+        from .formatting import link_bare_urls
+
+        content = link_bare_urls(content)
+        if not labels.strip():
+            return {"status": "REFUSED — a post needs a category; nothing was posted",
+                    "next_step": "Ask the user which category, then call again with "
+                                 "labels=<category name or id>. A name Skool doesn't "
+                                 "know is answered with the list of categories."}
         options = _csv_arg(poll_options)
         if options and not 2 <= len(options) <= 10:
             raise ValueError(
@@ -1863,6 +2374,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             "attachments": _attachment_preview(attachments),
             "poll_options": options,
             "notify_members (emails everyone!)": notify_members,
+            **_will_tag(content),
         }
         if _post_write_locked(community_slug):
             if options or attachments or video_links:
@@ -1880,18 +2392,23 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         if not confirm:
             return _draft("DRAFT — nothing was posted", "would_post", draft)
         client = _get_client()
+        checks = client.post_checks(community_slug, content, labels=labels,
+                                    notify_members=notify_members)
+        if checks["stop"]:
+            return _stopped(checks)
         poll_id = client.create_poll(community_slug, options)["poll_id"] if options else ""
         created = client.create_post(
             community_slug,
             title,
-            content,
-            labels=labels,
+            checks["content"],
+            labels=checks["labels"],
             video_links=video_links,
             attachments=_upload_all(community_slug, attachments),
             poll=poll_id,
             notify_members=notify_members,
         )
-        return {"status": "posted", "post": _safe_raw(created)}
+        return {"status": "posted", "post": _brief_post(created, community_slug),
+                **_tag_report(checks)}
 
     @mcp.tool()
     def create_comment(
@@ -1902,30 +2419,20 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         attachments: str = "",
         confirm: bool = False,
     ) -> dict:
-        """Write a REAL comment under a post, or a reply under a comment, as the logged-in user.
+        """Write a REAL comment under a post, or a reply under a comment.
 
         post_id is always the post the thread belongs to. parent_comment_id empty =
-        comment on the post itself; set to a comment's id (from get_post_comments) =
-        reply beneath that comment. Skool threads are only two levels deep: a reply
-        to a REPLY is posted under its top-level comment with an @-mention of the
-        person first. The draft shows when that happens.
-        attachments: comma-separated LOCAL FILE PATHS, uploaded only when
-        confirm=true.
-
-        Draft-first: confirm=false (the default) writes NOTHING and returns the
-        draft to show the user. Only call again with confirm=true after the user
-        explicitly approved it.
-
-        NEVER run this on a schedule or in a loop. Skool removes API-written
-        comments from the thread some time after they post, and the one measured
-        case followed a repeating task: the first two rounds survived, the third
-        was removed. A single comment the user asked for is ordinary use; a
-        recurring one is what gets flagged. If the user wants commenting as a
-        routine, tell them to run catknows locally instead of asking for a
-        schedule here.
+        comment on the post; a comment's id (from get_post_comments) = reply to it.
+        Skool threads are two levels deep: a reply to a REPLY goes under its
+        top-level comment with an @-mention, as the draft shows.
+        attachments: comma-separated LOCAL FILE PATHS (not on the hosted service).
+        NEVER run this on a schedule or in a loop: Skool removes API-written
+        comments from repeating tasks. For routine replies, run catknows locally.
         """
         from .client import with_mention
+        from .formatting import link_bare_urls
 
+        content = link_bare_urls(content)
         # Only a reply needs Skool to look up where it may hang.
         target = (_get_client().reply_target(community_slug, post_id, parent_comment_id)
                   if parent_comment_id else {"flattened": False, "mention": ""})
@@ -1935,7 +2442,10 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             "content": with_mention(target["mention"], content),
             "replying_to_comment": parent_comment_id or "(none — top-level comment on the post)",
             "attachments": _attachment_preview(attachments),
+            **_will_tag(content),
         }
+        if parent_comment_id and not target["flattened"]:
+            draft["also_tags"] = "the author of that comment, unless it is you"
         if target["flattened"]:
             draft["threading"] = (
                 f"{parent_comment_id} is a reply, and Skool threads are two levels "
@@ -1955,12 +2465,16 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                                 "replying_to_comment": parent_comment_id or "(top-level)"})
         if not confirm:
             return _draft("DRAFT — nothing was written", "would_comment", draft)
-        created = _get_client().create_comment(
-            community_slug, post_id, content,
+        client = _get_client()
+        checks = client.comment_checks(community_slug, post_id, content, parent_comment_id)
+        if checks["stop"]:
+            return _stopped(checks)
+        created = client.create_comment(
+            community_slug, post_id, checks["content"],
             parent_comment_id=parent_comment_id,
             attachments=_upload_all(community_slug, attachments),
         )
-        return {"status": "commented", "comment": _safe_raw(created)}
+        return {"status": "commented", "comment": _brief(created), **_tag_report(checks)}
 
     def _edit_draft(post_id: str, title: str, content: str) -> dict:
         """Old -> new for one post/comment, without writing anything.
@@ -1975,46 +2489,48 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             change["title"] = {"from": meta.get("title", ""), "to": title}
         if content is not None:
             change["content"] = {"from": meta.get("content", ""), "to": content}
-        return {"post_id": post_id, "changes": change or "(nothing would change)"}
+        return {"post_id": post_id, "changes": change or "(nothing would change)",
+                **_will_tag(content or "")}
+
+    def _edit_text(content: str) -> str | None:
+        """Edited text with bare addresses linked; empty means "unchanged"."""
+        from .formatting import link_bare_urls
+
+        return link_bare_urls(content) if content else None
 
     @mcp.tool()
     def edit_post(community_slug: str, post_id: str, title: str = "",
                   content: str = "", confirm: bool = False) -> dict:
-        """Edit the title and/or body of an EXISTING post, as the logged-in user.
+        """Edit the title and/or body of an EXISTING post.
 
-        Leave title or content empty to keep the current value: empty means
-        "unchanged", not "blank it". Category and attachments are preserved too.
-
-        Draft-first: confirm=false (the default) changes NOTHING and returns the
-        current and the proposed text to show the user. Only call again with
-        confirm=true after they approved it.
+        Empty title or content keeps the current value (it does not blank it).
+        Category and attachments are kept.
         """
         new_title = title or None
-        new_content = content or None
+        new_content = _edit_text(content)
         if not confirm:
             return _draft("DRAFT — nothing was changed", "would_edit",
                           _edit_draft(post_id, new_title, new_content))
         client = _get_client()
         client.group_id_for(community_slug, for_write=True)  # archived guard
-        updated = client.update_post(post_id, title=new_title, content=new_content)
-        return {"status": "edited", "post": _safe_raw(updated)}
+        checks = client.resolve_mentions(community_slug, new_content) if new_content else {}
+        updated = client.update_post(post_id, title=new_title,
+                                     content=checks.get("content", new_content))
+        return {"status": "edited", "post": _brief(updated), **_tag_report(checks)}
 
     @mcp.tool()
     def edit_comment(community_slug: str, comment_id: str, content: str = "",
                      confirm: bool = False) -> dict:
-        """Edit the text of an EXISTING comment or reply, as the logged-in user.
-
-        comment_id comes from get_post_comments. A comment has no title, only
-        text. Same draft-first rule as edit_post: confirm=false changes nothing.
-        """
-        new_content = content or None
+        """Edit the text of an EXISTING comment or reply (comment_id from get_post_comments)."""
+        new_content = _edit_text(content)
         if not confirm:
             return _draft("DRAFT — nothing was changed", "would_edit",
                           _edit_draft(comment_id, None, new_content))
         client = _get_client()
         client.group_id_for(community_slug, for_write=True)  # archived guard
-        updated = client.update_post(comment_id, content=new_content)
-        return {"status": "edited", "comment": _safe_raw(updated)}
+        checks = client.resolve_mentions(community_slug, new_content) if new_content else {}
+        updated = client.update_post(comment_id, content=checks.get("content", new_content))
+        return {"status": "edited", "comment": _brief(updated), **_tag_report(checks)}
 
     def _delete_draft(post_id: str, kind: str) -> dict:
         """What exactly would be deleted — id alone is not reviewable."""
@@ -2031,10 +2547,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     def delete_post(community_slug: str, post_id: str, confirm: bool = False) -> dict:
         """PERMANENTLY delete a post. This cannot be undone.
 
-        confirm=false (the default) deletes nothing and returns the post's
-        title and text so the user can see WHAT would disappear before saying
-        yes. Deleting somebody else's post needs moderator rights and is
-        untested.
+        Deleting somebody else's post needs moderator rights (untested).
         """
         if not confirm:
             return {
@@ -2049,11 +2562,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     @mcp.tool()
     def delete_comment(community_slug: str, comment_id: str,
                        confirm: bool = False) -> dict:
-        """PERMANENTLY delete a comment or reply. This cannot be undone.
-
-        Same confirm-first rule as delete_post: confirm=false shows the text
-        that would disappear and deletes nothing.
-        """
+        """PERMANENTLY delete a comment or reply. This cannot be undone."""
         if not confirm:
             return {
                 "status": "NOT DELETED — confirmation required",
@@ -2069,11 +2578,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                             confirm: bool = False) -> dict:
         """Approve or decline ONE pending join request (member_id from list_join_requests).
 
-        decision is "approve" or "decline". Draft-first: confirm=false shows
-        who the request is from and changes nothing. Only call again with
-        confirm=true after the user decided on this person. Ids that are not
-        in the join queue right now are refused: the same Skool call would
-        change an existing member's role.
+        decision: approve or decline. Ids not in the join queue right now are
+        refused.
         """
         if decision not in ("approve", "decline"):
             return {"status": "REFUSED — decision must be 'approve' or 'decline'"}
@@ -2117,9 +2623,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         member_id is the member's skool_id from list_members (the member_id
         from search_community works too). No payment is taken; "standard"
         takes a gifted tier back. A member who pays is refused: change their
-        plan in Skool. Draft-first: confirm=false shows who it is and their
-        tier now, and changes nothing. Call again with confirm=true once the
-        user decided on this person. One member per call.
+        plan in Skool. One member per call.
         """
         from .client import SkoolClient
 
@@ -2171,7 +2675,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                        confirm: bool = False) -> dict:
         """Remove members (admin; not a ban). member_ids: comma-separated
         skool_ids from list_members, max 10. Never: staff, payers, you.
-        Draft-first: confirm=true only after the user approved these people.
         """
         from .http import REJECTED_STATUSES, SkoolHTTPError, SkoolSecurityChallenge
 
@@ -2257,13 +2760,11 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     ) -> dict:
         """Send a REAL direct message into an existing chat channel (ids via list_chat_channels).
 
-        attachments is a comma-separated list of LOCAL FILE PATHS (images, PDFs,
-        GIFs, ...), uploaded only when confirm=true; the draft just lists them.
-
-        Draft-first: with confirm=false (the default) NOTHING is sent — you get a
-        preview back. Only call again with confirm=true after the user explicitly
-        approved the message text.
+        attachments: comma-separated LOCAL FILE PATHS (images, PDFs, GIFs, ...).
         """
+        from .formatting import link_bare_urls
+
+        content = link_bare_urls(content)
         if not confirm:
             return _draft("DRAFT — nothing was sent", "would_send", {
                 "channel_id": channel_id,
@@ -2298,7 +2799,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 for p in _local_paths(attachments)
             ]
         sent = client.send_dm(channel_id, content, attachments=ids)
-        return {"status": "sent", "message": _safe_raw(sent)}
+        return {"status": "sent", "message": _brief(sent)}
 
     # -- classroom writes (docs/API.md §7) ------------------------------------
 
@@ -2318,9 +2819,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         description is plain text. privacy: 0 open to all members, 1 unlocks at
         gamification level min_access_level, 2 private/tier-gated (min_tier).
         draft=true (default) keeps it INVISIBLE to members until publish_course.
-
-        Draft-first: with confirm=false NOTHING is created — you get the payload
-        back to show the user. Call again with confirm=true once approved.
         """
         would = {"community": community_slug, "title": title,
                  "description": description, "privacy": privacy,
@@ -2331,7 +2829,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         created = _get_client().create_course(
             community_slug, title, desc=description, privacy=privacy,
             min_access_level=min_access_level, min_tier=min_tier, draft=draft)
-        return {"status": "created", "course": _safe_raw(created)}
+        return {"status": "created", "course": _brief(created)}
 
     @mcp.tool()
     def create_course_item(
@@ -2350,8 +2848,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         the page body — plain text works (it is converted to Skool's rich-text
         format), or pass a ready "[v2]…" TipTap string. video_link embeds a
         YouTube/Loom/Vimeo video on the page.
-
-        Draft-first: confirm=false previews, confirm=true writes.
         """
         would = {"course_id": course_id, "title": title,
                  "parent_folder": parent_id or "(course root)",
@@ -2362,7 +2858,14 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         created = _get_client().create_course_item(
             course_id, title, parent_id=parent_id, folder=folder,
             content=content, video_link=video_link, draft=draft)
-        return {"status": "created", "item": _safe_raw(created)}
+        return {"status": "created", "item": _brief(created)}
+
+    # What an edit does not touch. The draft does not contact Skool, so it
+    # names the fields rather than their values.
+    _KEPT_ON_CONFIRM = (
+        "everything not passed here: a course's settings; a page's title, text, "
+        "uploaded video, outside video link, typed transcript and attachments "
+        "(read fresh from its course on confirm)")
 
     @mcp.tool()
     def update_course_item(
@@ -2376,13 +2879,10 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     ) -> dict:
         """Rename or rewrite a course, folder or page (ids via get_course_tree).
 
-        Only the parameters you set are changed; for courses the current
-        settings are read first so nothing resets (Skool wipes `privacy` on
-        partial updates — handled here). For PAGES, title AND content must BOTH
-        be passed: Skool drops omitted page fields (read the current values
-        from get_course_tree first). content: plain text or "[v2]…" TipTap.
-
-        Draft-first: confirm=false previews, confirm=true writes.
+        Only what you pass changes; the rest (a course's settings, a page's
+        title, text, video, transcript and attachments) is read fresh on
+        confirm and kept. A page or folder needs its course read with
+        get_course_tree first. content: plain text or "[v2]…" TipTap.
         """
         fields: dict = {}
         if title:
@@ -2399,17 +2899,15 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             raise ValueError("Nothing to update — pass title, content or a setting.")
         if not confirm:
             return _draft("DRAFT — nothing was changed", "would_update",
-                          {"item_id": item_id, **fields},
+                          {"item_id": item_id, **fields,
+                           "kept_on_confirm": _KEPT_ON_CONFIRM},
                           prose="desc" in fields or "title" in fields)
         updated = _get_client().update_course_item(item_id, fields)
-        return {"status": "updated", "item": _safe_raw(updated)}
+        return {"status": "updated", "item": _brief(updated)}
 
     @mcp.tool()
     def publish_course(course_id: str, published: bool = True, confirm: bool = False) -> dict:
-        """Publish a course (visible to all members!) or pull it back to an invisible draft.
-
-        Draft-first: confirm=false previews, confirm=true switches the state.
-        """
+        """Publish a course (visible to all members!) or pull it back to an invisible draft."""
         if not confirm:
             return {"status": "DRAFT — nothing was changed",
                     "would_set": {"course_id": course_id,
@@ -2425,7 +2923,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         This does not change the parent. To move a page into a folder or out of
         one, use move_course_to_folder (read from Skool's page code, not run live
         yet); until that has been tried, recreating the page in the target folder
-        is the proven way. Draft-first: confirm=true executes.
+        is the proven way.
         """
         if not confirm:
             return {"status": "DRAFT — nothing was moved",
@@ -2443,8 +2941,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         (docs/API.md §7.6) — without it Skool answers "invalid client ID".
         Deleting a FOLDER does NOT delete its pages — they move to the course
         root. Delete the pages first if they should go too.
-
-        Draft-first: confirm=false previews, confirm=true deletes.
         """
         if not confirm:
             return {"status": "DRAFT — nothing was deleted",
@@ -2504,10 +3000,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         is a PAGE's id (from get_course_tree). enabled=true needs days from 1 to
         999; enabled=false needs none. There is no default direction: say which one
         you mean.
-
-        Draft-first: confirm=false sends nothing; the draft shows the id, not the
-        page's title or its current setting. Call again with confirm=true once the
-        user approved.
         """
         from .client import SkoolClient
 
@@ -2522,7 +3014,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 prose=False, not_verified=_NV_DRIP)
         answer = _get_client().set_course_drip(course_id, enabled, days)
         return {"status": "drip_set", "course_id": course_id, "enabled": enabled,
-                "days": days, "answer": _safe_raw(answer)}
+                "days": days, "answer": _brief(answer)}
 
     @mcp.tool()
     def move_course_to_folder(course_id: str, parent_id: str, confirm: bool = False) -> dict:
@@ -2532,9 +3024,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         get_course_tree), or the id of the course itself to take the page out of its
         folder. Only the parent changes; reorder with move_course_item afterwards.
         Pages only, never a folder into a folder.
-
-        Draft-first: confirm=false sends nothing; the draft shows the ids, not the
-        titles. Call again with confirm=true once the user approved.
         """
         from .client import SkoolClient
 
@@ -2548,7 +3037,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 prose=False, not_verified=_NV_MOVE_TO_FOLDER)
         answer = _get_client().move_course_to_folder(course_id, parent_id)
         return {"status": "moved", "course_id": course_id, "parent_id": parent_id,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     @mcp.tool()
     def create_course_share_key(course_id: str, confirm: bool = False) -> dict:
@@ -2557,9 +3046,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         Owner only. THE KEY IS A CREDENTIAL: give it only to the person the user
         names, never post, store or log it. The other side imports it with
         import_course. course_id is the course's id (get_classroom).
-
-        Draft-first: confirm=false sends nothing. Call again with confirm=true once
-        the user approved.
         """
         from .client import SkoolClient
 
@@ -2594,9 +3080,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         can take a while; only 1 course may be imported at a time. Check
         get_classroom afterwards to see whether it arrived as a draft or visible to
         members. Use a key only if its owner gave it to the user for this.
-
-        Draft-first: confirm=false sends nothing; the draft shows the key's length,
-        never the key. Call again with confirm=true once the user approved.
         """
         from .client import SkoolClient
 
@@ -2610,7 +3093,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 prose=False, not_verified=_NV_IMPORT)
         answer = _get_client().import_course(course_id, community_slug, clone_code)
         return {"status": "import_started", "community": community_slug,
-                "course_id": course_id, "answer": _safe_raw(answer)}
+                "course_id": course_id, "answer": _brief(answer)}
 
     # -- calendar events ---------------------------------------------------------
     # Read from Skool's page code; create, read, update, delete run live on 2026-12-10
@@ -2748,13 +3231,12 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         cover_image: str = "",
         confirm: bool = False,
     ) -> dict:
-        """Create a calendar event in the community, as the logged-in user.
+        """Create a calendar event in the community.
 
         title at most 30 characters, description at most 300. Empty / 0 / -1 means
-        "not sent". Skool requires title, start_time, end_time and timezone; they
-        go out exactly as you pass them (e.g. 2027-01-30T18:00:00+01:00 and
-        Europe/Berlin), nothing is converted.
-        reminder_disabled: 0 = reminder email 1 day before, 1 = no reminder.
+        "not sent". Skool requires title, start_time, end_time and timezone, sent
+        as given (e.g. 2027-01-30T18:00:00+01:00 and Europe/Berlin).
+        reminder_disabled: 0 = reminder email 1 day before, 1 = none.
         location_type: 1 Zoom, 2 Meet, 3 Address, 4 Link (location_info = the link
         or address), 5 Skool call, 6 Skool webinar (5 and 6 take NO location_info).
         privacy: JSON text, {"privacy_type": 0} all members, 1 on/above a level (+
@@ -2762,12 +3244,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         (+ "min_tier" 1-3).
         recurrence: JSON text of {"frequency": "daily" | "weekly" | "monthly" |
         "yearly", "interval", "days", "month_day", "position", "until", "count"}.
-        cover_image: path of ONE local picture (at most 20 MB, best 1460 x 752 px;
-        it is not cropped), uploaded only when confirm=true.
-
-        Draft-first: confirm=false creates nothing and returns the request body as
-        `event` (its group_id is a placeholder). Call again with confirm=true once
-        the user approved.
+        cover_image: path of ONE local picture (at most 20 MB, best 1460 x 752 px,
+        not cropped).
         """
         event = _calendar_event_object(title, description, start_time, end_time, timezone,
                                        reminder_disabled, location_type, location_info,
@@ -2784,7 +3262,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client = _get_client()
         created = client.create_calendar_event(
             community_slug, _with_cover(client, community_slug, event, cover_image))
-        return {"status": "created", "event": _safe_raw(created)}
+        return {"status": "created", "event": _brief(created)}
 
     @mcp.tool()
     def update_calendar_event(
@@ -2804,19 +3282,13 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         from_occurrence_id: str = "",
         confirm: bool = False,
     ) -> dict:
-        """Change an EXISTING calendar event, as the logged-in user.
+        """Change an EXISTING calendar event.
 
-        Same fields and limits as create_calendar_event. Pass only what should
-        change: on confirm catknows reads the event and sends it back whole with
-        your values on top, so everything else stays (Skool itself would reset
-        what an update leaves out). A field cannot be emptied this way.
-        event_id (and occurrence_id) come from get_calendar. from_occurrence_id
-        empty = the whole event; set = that occurrence and all following ones
-        (Skool then splits the series: they become a new event with a new id).
-
-        Draft-first: confirm=false changes nothing, contacts nobody and returns
-        the ids and the new values as `event`. Call again with confirm=true once
-        approved.
+        Same fields and limits as create_calendar_event. Pass only what changes:
+        the rest of the event is read on confirm and kept; a field cannot be
+        emptied. event_id and occurrence_id come from get_calendar.
+        from_occurrence_id empty = the whole event; set = that occurrence and all
+        following ones (Skool splits the series: they get a new event id).
         """
         event = _calendar_event_object(title, description, start_time, end_time, timezone,
                                        reminder_disabled, location_type, location_info,
@@ -2854,7 +3326,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         updated = client.update_calendar_event(
             event_id, SkoolClient.calendar_event_body(group_id, event),
             from_occurrence_id=from_occurrence_id)
-        return {"status": "updated", "event": _safe_raw(updated)}
+        return {"status": "updated", "event": _brief(updated)}
 
     @mcp.tool()
     def delete_calendar_event(community_slug: str, event_id: str,
@@ -2862,11 +3334,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         """PERMANENTLY delete a calendar event. This cannot be undone.
 
         from_occurrence_id empty = the whole event, every occurrence; set = that
-        occurrence and all following ones of the series.
-
-        confirm=false (the default) deletes nothing. The draft shows the id and what
-        it covers, not the event's title, so make sure the user knows which event
-        this id is.
+        occurrence and all following ones of the series. The draft shows the
+        id, not the title: make sure the user knows which event it is.
         """
         from .client import SkoolClient
         SkoolClient.calendar_event_path(event_id, from_occurrence_id)  # refuse a bad id up front
@@ -2967,14 +3436,10 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     @mcp.tool()
     def vote_post(community_slug: str, post_id: str, old: str = "", new: str = "up",
                   confirm: bool = False) -> dict:
-        """Like a post, or take your like back, as the logged-in user.
+        """Like a post, or take your like back.
 
-        Like: old="" new="up" (the default). Take it back: old="up" new="". There
-        are no other values (no downvote), and old and new must differ. post_id
-        comes from list_posts.
-
-        Draft-first: confirm=false sends nothing. Call again with confirm=true once
-        the user approved.
+        Like: old="" new="up". Take it back: old="up" new="". No other values (no
+        downvote).
         """
         _skool().check_post_vote(old, new)
         _skool().post_action_path(post_id, "vote")  # refuse a bad id up front
@@ -2989,7 +3454,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client.group_id_for(community_slug, for_write=True)  # archived guard
         answer = client.vote_post(post_id, old, new)
         return {"status": "voted" if new == "up" else "vote_taken_back", "post_id": post_id,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     @mcp.tool()
     def pin_post(community_slug: str, post_id: str, pinned: bool = True,
@@ -2997,10 +3462,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         """Pin a post to the top of the community feed (pinned=true), or unpin it (pinned=false).
 
         Group admins only. Pinning to a course page is not available here.
-
-        Draft-first: confirm=false sends nothing; the draft shows the id, not the
-        post's title, so make sure the user knows which post it is. Call again with
-        confirm=true once the user approved.
         """
         _skool().check_flag(pinned, "pinned")
         _skool().post_action_path(post_id, "pin" if pinned else "unpin")  # bad id up front
@@ -3015,9 +3476,9 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client.group_id_for(community_slug, for_write=True)  # archived guard
         answer = client.pin_post(post_id, pinned=pinned)
         return {"status": "pinned" if pinned else "unpinned", "post_id": post_id,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
-    @mcp.tool()
+    @_action
     def create_category(community_slug: str, display_name: str, default_sort: str,
                         post_write_role: int, confirm: bool = False) -> dict:
         """Create a feed category (Skool calls it a label) in the community, as the logged-in user.
@@ -3028,9 +3489,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         it, 3 = admins only. There are no defaults: choose the values with the user.
         Skool's form stops at 10 categories. The answer carries the new category's
         id.
-
-        Draft-first: confirm=false creates nothing. Call again with confirm=true
-        once the user approved the name.
         """
         _skool().check_category_name(display_name)
         _skool().check_category_options(default_sort, post_write_role)
@@ -3044,19 +3502,15 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         created = _get_client().create_category(
             community_slug, display_name, default_sort=default_sort,
             post_write_role=post_write_role)
-        return {"status": "created", "category": _safe_raw(created)}
+        return {"status": "created", "category": _brief(created)}
 
-    @mcp.tool()
+    @_action
     def rename_category(community_slug: str, category_id: str, display_name: str,
                         confirm: bool = False) -> dict:
         """Rename an EXISTING feed category (Skool calls it a label), as the logged-in user.
 
         category_id is the `category_id` of a post from list_posts. display_name: at
         most 30 characters, public. Only the name changes.
-
-        Draft-first: confirm=false changes nothing; the draft shows the id and the
-        new name, not the current name. Call again with confirm=true once the user
-        approved.
         """
         _skool().check_category_name(display_name)
         _skool().category_path(category_id)  # refuse a bad id up front
@@ -3068,9 +3522,9 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client = _get_client()
         client.group_id_for(community_slug, for_write=True)  # archived guard
         updated = client.rename_category(category_id, display_name)
-        return {"status": "renamed", "category": _safe_raw(updated)}
+        return {"status": "renamed", "category": _brief(updated)}
 
-    @mcp.tool()
+    @_action
     def delete_category(community_slug: str, category_id: str, migrate_to: str = "",
                         confirm: bool = False) -> dict:
         """PERMANENTLY delete a feed category (Skool calls it a label). This cannot be undone.
@@ -3079,10 +3533,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         create_category answered. migrate_to is the id of ANOTHER category: every
         post of the deleted one moves there first. Leave it empty only for a
         category without posts. At least 1 category must remain.
-
-        confirm=false (the default) deletes nothing. The draft shows the ids only,
-        not the category's name or its number of posts, so make sure the user knows
-        which category this id is.
         """
         _skool().category_delete_path(category_id, migrate_to)  # refuse bad ids up front
         if not confirm:
@@ -3097,23 +3547,16 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client.group_id_for(community_slug, for_write=True)  # archived guard
         answer = client.delete_category(category_id, migrate_to=migrate_to)
         return {"status": "deleted", "category_id": category_id, "migrate_to": migrate_to,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     @mcp.tool()
     def update_about_description(community_slug: str, description: str,
                                  confirm: bool = False) -> dict:
-        """REPLACE the description on the community's public About page, as the logged-in user.
+        """REPLACE the description on the community's public About page (admins).
 
-        description is the whole new text, sent exactly as given (Skool's editor
-        allows 1000 plain characters, admins only). A blank text is refused.
-
-        The draft shows the NEW text only, so read the current About text first and
-        show it to the user next to the new one. The compact get_community_about
-        does not carry it; raw=true does
-        (pageProps.currentGroup.metadata.lpDescription) but is large.
-
-        Draft-first: confirm=false changes nothing. Call again with confirm=true
-        once the user approved that exact text.
+        description is the whole new text, sent as given (Skool's editor allows
+        1000 plain characters). Show the user the current text (about_text of
+        get_community_about) next to the new one.
         """
         _skool().check_about_description(description)
         if not confirm:
@@ -3121,7 +3564,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           {"community": community_slug, "description": description},
                           not_verified=_NV_ABOUT)
         answer = _get_client().update_about_description(community_slug, description)
-        return {"status": "updated", "answer": _safe_raw(answer)}
+        return {"status": "updated", "answer": _brief(answer)}
 
     @mcp.tool()
     def set_tier_benefits(community_slug: str, tier: str, benefits: list[str],
@@ -3131,10 +3574,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         benefits is the whole new list, one line each: at most 6 lines of at
         most 88 characters (an emoji counts 2). A line ending in two newlines
         keeps the empty line after it, as get_community_about shows. Prices
-        and members stay as they are. Draft-first: confirm=false shows the lines now and the new
-        ones and changes nothing. Call again with confirm=true once the user
-        approved them; the answer says whether Skool shows them after
-        (and, for free, whether other settings of the community changed).
+        and members stay as they are. The answer says whether Skool shows
+        them after.
         """
         skool = _skool()
         if tier not in skool.BENEFIT_TIERS:
@@ -3196,17 +3637,13 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         """REPLACE the questions people answer when they request to join (admin), and/or switch them on or off.
 
         questions: the whole new list in order (omit = keep), at most 3 of
-        {question, type, options}. type: text, options (2 to 4 options, only
-        this type takes them) or email (one per community). Question max 150
-        chars, option max 100 (emoji counts 2), one line each. enabled:
-        true/false, omitted keeps it; removing every question while on needs
-        enabled=false too. Draft-first: confirm=false shows now vs. new, the
-        planned calls and a draft_id. After the user's yes: same arguments,
-        confirm=true, that draft_id; if Skool's list changed meanwhile nothing
-        is sent and a new draft comes back. Calls go 15 s apart
-        (takes_about_seconds; applicants may see in-between states), don't
-        call again meanwhile. The answer says whether Skool shows the new list
-        after.
+        {question, type, options}. type: text, options (2 to 4 options, only this
+        type takes them) or email (one per community). Question max 150 chars,
+        option max 100 (emoji counts 2), one line each. enabled omitted keeps it;
+        removing every question while on needs enabled=false too. Confirm with
+        the draft's draft_id; if Skool's list changed meanwhile, a new draft comes
+        back. Calls go 15 s apart (applicants may see in-between states):
+        don't call again meanwhile.
         """
         from .http import SkoolSecurityChallenge, _write_gap_s, turned_away
 
@@ -3304,9 +3741,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
         Skool offers this to admins and moderators. post_id comes from list_posts.
         There is no default: say which direction you mean.
-
-        Draft-first: confirm=false sends nothing; the draft shows the id, not the
-        post's title. Call again with confirm=true once the user approved.
         """
         _skool().check_flag(enabled, "enabled")
         _skool().post_action_path(post_id, "enable-comments" if enabled else "disable-comments")
@@ -3321,7 +3755,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client.group_id_for(community_slug, for_write=True)  # archived guard
         answer = client.set_post_comments(post_id, enabled=enabled)
         return {"status": "comments_enabled" if enabled else "comments_disabled",
-                "post_id": post_id, "answer": _safe_raw(answer)}
+                "post_id": post_id, "answer": _brief(answer)}
 
     @mcp.tool()
     def pin_comment(community_slug: str, post_id: str, comment_id: str, pinned: bool = True,
@@ -3331,9 +3765,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         post_id is the post the comment sits under, comment_id the comment's own id
         (both from get_post_comments / list_posts). Skool offers this to admins and
         moderators; one pinned comment per post.
-
-        Draft-first: confirm=false sends nothing; the draft shows the ids, not the
-        comment's text. Call again with confirm=true once the user approved.
         """
         _skool().check_flag(pinned, "pinned")
         _skool().comment_pin_path(post_id, comment_id, pinned=pinned)  # bad ids up front
@@ -3348,7 +3779,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client.group_id_for(community_slug, for_write=True)  # archived guard
         answer = client.pin_comment(post_id, comment_id, pinned=pinned)
         return {"status": "comment_pinned" if pinned else "comment_unpinned",
-                "post_id": post_id, "comment_id": comment_id, "answer": _safe_raw(answer)}
+                "post_id": post_id, "comment_id": comment_id, "answer": _brief(answer)}
 
     @mcp.tool()
     def follow_post(community_slug: str, post_id: str, follow: bool = True,
@@ -3356,9 +3787,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         """Follow a post (follow=true, the bell on the post) or stop following it (follow=false).
 
         post_id comes from list_posts.
-
-        Draft-first: confirm=false sends nothing. Call again with confirm=true once
-        the user approved.
         """
         _skool().check_flag(follow, "follow")
         _skool().post_action_path(post_id, "follow" if follow else "unfollow")  # bad id up front
@@ -3372,7 +3800,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         client.group_id_for(community_slug, for_write=True)  # archived guard
         answer = client.follow_post(post_id, follow=follow)
         return {"status": "followed" if follow else "unfollowed", "post_id": post_id,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     # -- chat read marks (docs/API.md §5.13) ------------------------------------
     # Both change the unread state of the account, nothing else. No slug and no
@@ -3394,7 +3822,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         "chats (list_chat_channels with unread_only, a poller) sees none afterwards."
     )
 
-    @mcp.tool()
+    @_action
     def mark_chat_read(channel_id: str, last: str = "", confirm: bool = False) -> dict:
         """Mark ONE chat (DM channel) as read for the logged-in account, so its unread counter drops.
 
@@ -3402,9 +3830,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         chat message, sent exactly as given (its effect is not verified); leave it
         empty to mark the whole chat.
 
-        This changes what looks unread. Draft-first: confirm=false sends nothing;
-        the draft shows the ids, not the chat's participants. Call again with
-        confirm=true once the user approved.
+        This changes what looks unread.
         """
         _skool().chat_read_path(channel_id, last or None)  # bad ids up front
         if not confirm:
@@ -3418,18 +3844,16 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 prose=False, not_verified=_NV_MARK_READ)
         answer = _get_client().mark_chat_read(channel_id, last or None)
         return {"status": "marked_read", "channel_id": channel_id,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
-    @mcp.tool()
+    @_action
     def mark_all_chats_read(confirm: bool = False) -> dict:
         """Mark ALL chats of the logged-in account as read at once: every chat in every community, not one.
 
         For one chat use mark_chat_read. Afterwards nothing looks unread
         (list_chat_channels with unread_only finds none).
 
-        Draft-first: confirm=false sends nothing. Call again with confirm=true once
-        the user approved, and say in plain words that it is every chat of the
-        account.
+        Tell the user plainly that it is every chat of the account.
         """
         if not confirm:
             return _draft(
@@ -3439,7 +3863,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           "communities, not just one")},
                 prose=False, not_verified=_NV_MARK_ALL_READ)
         answer = _get_client().mark_all_chats_read()
-        return {"status": "all_chats_marked_read", "answer": _safe_raw(answer)}
+        return {"status": "all_chats_marked_read", "answer": _brief(answer)}
 
 
     # -- the write gaps closed on 2026-12-19 (docs/API.md §5.14) -----------------
@@ -3481,9 +3905,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         channel_id. FIRST CONTACT IS THE RISKIEST ACTION ON SKOOL: only a few per
         day, never in bulk. If Skool's limit for new conversations is reached the
         tool says so: stop for today, do not retry.
-
-        Draft-first: confirm=false sends nothing and opens nothing. Call again with
-        confirm=true only after the user approved this message for this person.
         """
         _skool().chat_request_path(user_id, "g")  # a bad id up front
         if not isinstance(content, str) or not content.strip():
@@ -3514,18 +3935,15 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         sent = client.send_dm(channel_id, content)
         return {"status": "sent", "channel_id": channel_id,
                 "new_conversation": bool((opened or {}).get("created")),
-                "message": _safe_raw(sent)}
+                "message": _brief(sent)}
 
-    @mcp.tool()
+    @_action
     def mark_chat_unread(channel_id: str, confirm: bool = False) -> dict:
         """Mark ONE chat (DM channel) as unread for the logged-in account, to come back to it later.
 
         channel_id comes from list_chat_channels. The counterpart of
         mark_chat_read, which takes the mark away again. The other person sees
         nothing of it.
-
-        Draft-first: confirm=false sends nothing. Call again with confirm=true once
-        the user approved.
         """
         _skool().chat_read_path(channel_id)  # a bad id up front
         if not confirm:
@@ -3534,18 +3952,15 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           prose=False)
         answer = _get_client().mark_chat_unread(channel_id)
         return {"status": "marked_unread", "channel_id": channel_id,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
-    @mcp.tool()
+    @_action
     def mark_notification_read(notification_id: str, read: bool = True,
                                confirm: bool = False) -> dict:
         """Mark ONE notification as read, or as unread again with read=false.
 
         notification_id is the `id` of a get_notifications row. The notification
         must be among the newest 150 of the account.
-
-        Draft-first: confirm=false sends nothing. Call again with confirm=true once
-        the user approved.
         """
         from .client import _id_segment
 
@@ -3564,9 +3979,9 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                              "account; nothing was marked.")
         answer = client.mark_notification(notification_id, msg.get("created_at"), read=read)
         return {"status": "marked_read" if read else "marked_unread",
-                "notification_id": notification_id, "answer": _safe_raw(answer)}
+                "notification_id": notification_id, "answer": _brief(answer)}
 
-    @mcp.tool()
+    @_action
     def mark_all_notifications_read(community_slug: str = "", category: str = "",
                                     confirm: bool = False) -> dict:
         """Mark ALL notifications as read at once: of the whole account, or of one community. NOT reversible.
@@ -3575,8 +3990,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         narrows it (mentions, comments, following, requests, new_posts,
         recordings). For a single one use mark_notification_read.
 
-        Draft-first: confirm=false sends nothing. Before confirm=true tell the
-        user in plain words that this cannot be undone.
+        Tell the user plainly that this cannot be undone.
         """
         if category and category not in _skool().NOTIFICATION_CATEGORIES:
             raise ValueError("category must be one of "
@@ -3591,18 +4005,11 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 prose=False, not_verified=_NV_MARK_ALL_NOTIFICATIONS)
         answer = _get_client().mark_all_notifications_read(
             community_slug=community_slug, category=category)
-        return {"status": "all_notifications_marked_read", "answer": _safe_raw(answer)}
+        return {"status": "all_notifications_marked_read", "answer": _brief(answer)}
 
     @mcp.tool()
     def set_notification_setting(key: str, enabled: bool, confirm: bool = False) -> dict:
-        """Switch one notification setting of the logged-in account on or off.
-
-        key is chat-emails, new-follower or global-likes (current values:
-        get_notification_settings). It applies to the whole account.
-
-        Draft-first: confirm=false changes nothing. Call again with confirm=true
-        once the user approved.
-        """
+        """Switch one notification setting of the account on or off: chat-emails, new-follower or global-likes."""
         if key not in _skool().NOTIFICATION_SETTINGS:
             raise ValueError(f"key must be one of {', '.join(_skool().NOTIFICATION_SETTINGS)}")
         _skool().check_flag(enabled, "enabled")
@@ -3611,7 +4018,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           {"key": key, "value": "on" if enabled else "off"}, prose=False)
         answer = _get_client().set_notification_setting(key, enabled)
         return {"status": "set", "key": key, "value": "on" if enabled else "off",
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     def _picture_source(value: str, name: str) -> dict:
         """A picture argument as the draft shows it: an address, or a local file."""
@@ -3633,9 +4040,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         back exactly: pass the four values of `previous`. Left out, they follow
         icon and cover. Removing a picture is not built.
 
-        Draft-first: confirm=false changes nothing and shows the CURRENT four
-        addresses as `current`: keep them, they are the only way back. The real
-        call returns them again as `previous`.
+        The draft shows the addresses now as `current`: keep them, they are the
+        only way back.
         """
         if not icon and not cover:
             raise ValueError("Nothing to set: give icon, cover or both.")
@@ -3671,16 +4077,13 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             cover=addresses.get("cover", ""), cover_small=addresses["cover_small"])
         return {"status": "updated", "previous": current, "sent": sent}
 
-    @mcp.tool()
+    @_action
     def add_about_media(community_slug: str, image: str, confirm: bool = False) -> dict:
         """Add a picture to the community's public About page (appended at the end). Admins only.
 
         image is ONE local file path of a picture, uploaded on confirm. Videos
         are not built. The pictures on the page and their ids: `media` of
         get_community_about. Reorder with move_about_media.
-
-        Draft-first: confirm=false uploads and changes nothing. Call again with
-        confirm=true once the user approved the picture.
         """
         paths = _csv_arg(image)
         if len(paths) != 1:
@@ -3694,18 +4097,15 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         file_obj = client.upload_file(community_slug, paths[0])
         answer = client.add_about_image(community_slug, file_obj["id"],
                                         client.file_urls(file_obj))
-        return {"status": "added", "file_id": file_obj["id"], "answer": _safe_raw(answer)}
+        return {"status": "added", "file_id": file_obj["id"], "answer": _brief(answer)}
 
-    @mcp.tool()
+    @_action
     def move_about_media(community_slug: str, attachment_id: str, move: int = -1,
                          confirm: bool = False) -> dict:
         """Move one picture or video of the About page one place: move=-1 forward, move=1 back.
 
         attachment_id is the `attachment_id` in `media` of get_community_about.
         One place per call.
-
-        Draft-first: confirm=false changes nothing. Call again with confirm=true
-        once the user approved.
         """
         from .client import _id_segment
 
@@ -3720,9 +4120,9 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 prose=False, not_verified=_NV_ABOUT_MOVE if move > 0 else "")
         answer = _get_client().move_about_media(community_slug, attachment_id, move)
         return {"status": "moved", "attachment_id": attachment_id, "move": move,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
-    @mcp.tool()
+    @_action
     def remove_about_media(community_slug: str, attachment_id: str,
                            confirm: bool = False) -> dict:
         """Remove one picture or video from the community's About page. Admins only.
@@ -3730,9 +4130,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         attachment_id is the `attachment_id` in `media` of get_community_about;
         note its address first if the user may want it back (the file itself may
         be gone afterwards).
-
-        Draft-first: confirm=false changes nothing. Call again with confirm=true
-        once the user approved.
         """
         from .client import _id_segment
 
@@ -3743,7 +4140,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           prose=False)
         answer = _get_client().remove_about_media(community_slug, attachment_id)
         return {"status": "removed", "attachment_id": attachment_id,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     def _own_profile_fields(client) -> dict:
         """The editable fields of the own profile as they are now ("" = empty)."""
@@ -3763,14 +4160,10 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           myers_briggs: str = "", confirm: bool = False) -> dict:
         """Change the logged-in user's OWN public profile: bio, location, links. Never anyone else's.
 
-        Give only what should change; an empty argument leaves that field alone
-        (emptying a field is not built). bio has at most 150 characters; the
-        links are full addresses (https://...). Name, e-mail, password, picture
-        and payment are not changed by any catknows tool.
-
-        Draft-first: confirm=false changes nothing. Call again with confirm=true
-        once the user approved the text. The real call returns the old values as
-        `previous`, so it can be put back.
+        Only what you pass changes (emptying a field is not built). bio at most
+        150 characters; links are full https:// addresses. Name, e-mail,
+        password, picture and payment are out of reach. The result carries the
+        old values as `previous`.
         """
         given = {"bio": bio, "location": location, "link_website": website,
                  "link_instagram": instagram, "link_facebook": facebook,
@@ -3786,7 +4179,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         answer = client.update_own_profile(fields)
         return {"status": "updated", "changed": sorted(fields),
                 "previous": {k: previous.get(k, "") for k in fields},
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
     @mcp.tool()
     def duplicate_course_item(item_id: str, confirm: bool = False) -> dict:
@@ -3796,9 +4189,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         along. Move it with move_course_to_folder / move_course_item, rename and
         publish it with update_course_item. Do not pass a whole course's id: a
         course copy can only be deleted on skool.com with an e-mail confirmation.
-
-        Draft-first: confirm=false sends nothing. Call again with confirm=true once
-        the user approved.
         """
         _skool().course_action_path(item_id, "duplicate")  # a bad id up front
         if not confirm:
@@ -3809,9 +4199,9 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         answer = _get_client().duplicate_course_item(item_id)
         return {"status": "duplicated", "item_id": item_id,
                 "next_step": "get_course_tree shows the copy and its id.",
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
-    @mcp.tool()
+    @_action
     def move_category(community_slug: str, category_id: str, position: int,
                       confirm: bool = False) -> dict:
         """Move a post category to another place in the community's category list. Admins only.
@@ -3820,9 +4210,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         place, counted from 1. The other categories shift. Skool moves one place per
         request, so a move over several places takes that many requests (about 15
         seconds each).
-
-        Draft-first: confirm=false changes nothing (it reads the current place).
-        Call again with confirm=true once the user approved.
         """
         _skool().category_path(category_id)  # a bad id up front
         if isinstance(position, bool) or not isinstance(position, int) or position < 1:
@@ -3841,17 +4228,14 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           prose=False)
         answer = client.move_category(community_slug, old, position)
         return {"status": "moved", "category_id": category_id, "from_place": old,
-                "to_place": position, "answer": _safe_raw(answer)}
+                "to_place": position, "answer": _brief(answer)}
 
-    @mcp.tool()
+    @_action
     def create_sidebar_link(community_slug: str, url: str, label: str,
                             confirm: bool = False) -> dict:
         """Add a link to the community's sidebar (the "Links" box), at the end. Admins only.
 
         url is a full address (https://...), label the text members see.
-
-        Draft-first: confirm=false changes nothing. Call again with confirm=true
-        once the user approved the address and the label.
         """
         _skool().check_sidebar_link(url, label)
         if not confirm:
@@ -3859,7 +4243,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           {"community": community_slug, "url": url, "label": label},
                           prose=False)
         answer = _get_client().create_sidebar_link(community_slug, url, label)
-        return {"status": "added", "answer": _safe_raw(answer)}
+        return {"status": "added", "answer": _brief(answer)}
 
     def _link_at(community_slug: str, position: int) -> dict:
         """The sidebar link at `position` as it is now, or a refusal that names how many there are."""
@@ -3871,7 +4255,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         link = links[position - 1] or {}
         return {"label": link.get("label") or "", "url": link.get("url") or ""}
 
-    @mcp.tool()
+    @_action
     def update_sidebar_link(community_slug: str, position: int, url: str, label: str,
                             confirm: bool = False) -> dict:
         """Replace one sidebar link of a community: both its address and its label. Admins only.
@@ -3880,9 +4264,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         Read the links first: url and label are both sent, so pass the old value
         for the one that stays.
 
-        Draft-first: confirm=false changes nothing (it reads the link that is
-        there now and shows it as `current`). Call again with confirm=true once
-        the user approved. The real call returns the old link as `previous`.
+        The draft shows the link now as `current`.
         """
         _skool().check_sidebar_link(url, label)
         current = _link_at(community_slug, position)
@@ -3892,9 +4274,9 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                            "url": url, "label": label, "current": current}, prose=False)
         answer = _get_client().update_sidebar_link(community_slug, position, url, label)
         return {"status": "updated", "position": position, "previous": current,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
 
-    @mcp.tool()
+    @_action
     def delete_sidebar_link(community_slug: str, position: int,
                             confirm: bool = False) -> dict:
         """Delete one sidebar link of a community. Admins only.
@@ -3903,9 +4285,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         Read the links right before: the places shift with every delete, so
         never delete two in a row from one reading.
 
-        Draft-first: confirm=false changes nothing and returns the link's label
-        and address, so the user sees WHICH link would go. Call again with
-        confirm=true once they approved. The real call returns it as `deleted`.
+        The draft shows which link would go.
         """
         link = _link_at(community_slug, position)
         if not confirm:
@@ -3914,7 +4294,124 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                           prose=False)
         answer = _get_client().delete_sidebar_link(community_slug, position)
         return {"status": "deleted", "position": position, "deleted": link,
-                "answer": _safe_raw(answer)}
+                "answer": _brief(answer)}
+
+    # -- merged tools: one entry in the catalog for a family of rare actions -----
+    # Each dispatches to the actions above, which keep their checks, drafts and
+    # not_verified texts unchanged.
+
+    def _pick(action: str, takes: dict[str, tuple[str, ...]], **given) -> str:
+        """The action, checked; an argument the action does not use is refused."""
+        action = (action or "").strip().lower()
+        if action not in takes:
+            raise ValueError(f"action must be one of: {', '.join(takes)}.")
+        extra = [k for k, v in given.items() if v and k not in takes[action]]
+        if extra:
+            raise ValueError(f"{', '.join(extra)} does not go with action={action}; "
+                             "nothing was sent.")
+        return action
+
+    @mcp.tool()
+    def mark_read(kind: str, id: str = "", unread: bool = False, community_slug: str = "",
+                  category: str = "", confirm: bool = False) -> dict:
+        """Mark chats or notifications as read, or one of them unread again.
+
+        kind: chat or notification. id: one channel_id (list_chat_channels) or
+        notification id (get_notifications). Without id: ALL chats of the
+        account, or all notifications (community_slug and category, e.g.
+        mentions, narrow them); that cannot be undone, tell the user plainly.
+        unread=true marks the one id unread.
+        """
+        kind = _pick(kind, {"chat": (), "notification": ()})
+        scoped = community_slug or category
+        if unread and not id:
+            raise ValueError("unread=true needs one id: only a single chat or "
+                             "notification can be marked unread.")
+        if scoped and (id or kind == "chat"):
+            raise ValueError("community_slug and category only narrow ALL notifications "
+                             "(kind=notification without id).")
+        if kind == "chat":
+            if not id:
+                return mark_all_chats_read(confirm=confirm)
+            if unread:
+                return mark_chat_unread(id, confirm=confirm)
+            return mark_chat_read(id, confirm=confirm)
+        if not id:
+            return mark_all_notifications_read(community_slug, category, confirm=confirm)
+        return mark_notification_read(id, read=not unread, confirm=confirm)
+
+    @mcp.tool()
+    def edit_sidebar_link(community_slug: str, action: str, position: int = 0, url: str = "",
+                          label: str = "", confirm: bool = False) -> dict:
+        """Add, replace or delete a link in the community's sidebar (the "Links" box). Admins only.
+
+        action: add (at the end), update or delete. position: the link's place
+        in get_sidebar_links, from 1; read the links right before, places shift
+        after a delete. url (https://...) and label (the text members see):
+        update sends both, so pass the old value of the one that stays.
+        """
+        action = _pick(action, {"add": ("url", "label"),
+                                "update": ("position", "url", "label"),
+                                "delete": ("position",)},
+                       position=position, url=url, label=label)
+        if action == "add":
+            return create_sidebar_link(community_slug, url, label, confirm=confirm)
+        if action == "update":
+            return update_sidebar_link(community_slug, position, url, label, confirm=confirm)
+        return delete_sidebar_link(community_slug, position, confirm=confirm)
+
+    @mcp.tool()
+    def edit_about_media(community_slug: str, action: str, image: str = "",
+                         attachment_id: str = "", move: int = -1,
+                         confirm: bool = False) -> dict:
+        """Add, move or remove a picture or video on the community's public About page. Admins only.
+
+        action: add (image = ONE local picture file, appended at the end; videos
+        are not built), move (one place: move=-1 forward, 1 back) or remove
+        (note its address first if it may come back). attachment_id: from
+        `media` of get_community_about.
+        """
+        action = _pick(action, {"add": ("image",),
+                                "move": ("attachment_id", "move"),
+                                "remove": ("attachment_id",)},
+                       image=image, attachment_id=attachment_id, move=move != -1)
+        if action == "add":
+            return add_about_media(community_slug, image, confirm=confirm)
+        if action == "move":
+            return move_about_media(community_slug, attachment_id, move, confirm=confirm)
+        return remove_about_media(community_slug, attachment_id, confirm=confirm)
+
+    @mcp.tool()
+    def edit_category(community_slug: str, action: str, category_id: str = "",
+                      display_name: str = "", default_sort: str = "",
+                      post_write_role: int = 0, position: int = 0, migrate_to: str = "",
+                      confirm: bool = False) -> dict:
+        """Create, rename, move or delete a feed category (Skool calls it a label). Admins only.
+
+        action: create, rename, move or delete. category_id: the `category_id`
+        of a list_posts row. display_name: at most 30 characters, public.
+        create also needs default_sort (newest-cm = Default, newest, best-1w,
+        best-1m) and post_write_role (4 members and admins post, 3 admins
+        only): no defaults, choose them with the user. move: position = the new
+        place, from 1 (one request per place). delete is PERMANENT: migrate_to
+        = another category that gets its posts, empty only for one without.
+        """
+        action = _pick(action, {
+            "create": ("display_name", "default_sort", "post_write_role"),
+            "rename": ("category_id", "display_name"),
+            "move": ("category_id", "position"),
+            "delete": ("category_id", "migrate_to")},
+            category_id=category_id, display_name=display_name, default_sort=default_sort,
+            post_write_role=post_write_role, position=position, migrate_to=migrate_to)
+        if action == "create":
+            return create_category(community_slug, display_name, default_sort,
+                                   post_write_role, confirm=confirm)
+        if action == "rename":
+            return rename_category(community_slug, category_id, display_name,
+                                   confirm=confirm)
+        if action == "move":
+            return move_category(community_slug, category_id, position, confirm=confirm)
+        return delete_category(community_slug, category_id, migrate_to, confirm=confirm)
 
 
 # -- tool annotations ----------------------------------------------------------
@@ -3931,9 +4428,9 @@ _READ_ONLY = {
     "get_notification_settings", "get_sidebar_links",
     "list_members", "list_posts", "get_post_comments", "get_post_likes",
     "get_member_profile", "get_follows", "get_community_about", "get_discovery",
-    "get_discovery_rank", "get_admin_metrics", "get_calendar", "get_classroom",
+    "get_discovery_rank", "get_community_report", "get_calendar", "get_classroom",
     "get_course_tree", "list_chat_channels", "read_dms", "list_my_communities",
-    "get_post", "get_video_transcript", "get_notifications", "search_community", "get_growth", "list_join_requests", "get_revenue_leaderboard", "get_leaderboard",
+    "get_post", "get_video_transcript", "get_notifications", "search_community", "list_join_requests", "get_revenue_leaderboard", "get_leaderboard",
     "search_members", "get_file_download_url", "get_community_rules", "get_community_levels",
     "get_join_questions",
 }
@@ -3945,14 +4442,12 @@ _DESTRUCTIVE = {
     "publish_course", "move_course_item", "delete_course_item", "review_join_request",
     "set_member_tier", "remove_members",
     "create_calendar_event", "update_calendar_event", "delete_calendar_event",
-    "vote_post", "pin_post", "create_category", "rename_category", "delete_category",
+    "vote_post", "pin_post", "edit_category",
     "update_about_description", "set_post_comments", "pin_comment", "follow_post",
-    "mark_chat_read", "mark_all_chats_read",
+    "mark_read",
     "set_course_drip", "move_course_to_folder", "create_course_share_key", "import_course",
-    "start_dm", "mark_chat_unread", "mark_notification_read", "mark_all_notifications_read",
-    "set_notification_setting", "set_community_images", "add_about_media",
-    "move_about_media", "remove_about_media", "update_my_profile", "duplicate_course_item",
-    "move_category", "create_sidebar_link", "update_sidebar_link", "delete_sidebar_link",
+    "start_dm", "set_notification_setting", "set_community_images", "edit_about_media",
+    "update_my_profile", "duplicate_course_item", "edit_sidebar_link",
     "set_tier_benefits", "set_join_questions",
 }
 
@@ -4019,10 +4514,26 @@ def _without_titles(node):
     return node
 
 
+# The one word every write tool shares, said once per tool in its schema. The
+# server enforces the rest (_draft_gate), so no description repeats it.
+_CONFIRM_SAYS = "false = draft only"
+
+
+# Arguments the catalog does not offer. `raw` (Skool's payload, scrubbed)
+# stays for Python callers and tests; over MCP the compact answers are the
+# product, and a raw page can exceed the tool-result size limit.
+_HIDDEN_ARGS = ("raw",)
+
+
 def _lean_catalog() -> None:
     for tool in mcp._tool_manager.list_tools():
         tool.description = inspect.cleandoc(tool.description or "")
         tool.parameters = _without_titles(tool.parameters)
+        for arg in _HIDDEN_ARGS:
+            tool.parameters.get("properties", {}).pop(arg, None)
+        confirm = tool.parameters.get("properties", {}).get("confirm")
+        if confirm is not None:
+            confirm["description"] = _CONFIRM_SAYS
 
 
 _lean_catalog()

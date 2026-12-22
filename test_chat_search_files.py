@@ -629,12 +629,17 @@ def test_the_read_post_auth_and_network_errors():
 
 # -- tools: flags and registration ----------------------------------------------
 
-WRITE_TOOLS = ("mark_chat_read", "mark_all_chats_read")
+# The two marks are actions behind mark_read (one tool for every read mark).
+ACTIONS = ("mark_chat_read", "mark_all_chats_read")
+WRITE_TOOLS = ("mark_read",)
 READ_TOOLS = ("search_members", "get_file_download_url")
 
 
 def test_the_tools_exist_and_are_flagged():
     import catknows.mcp_server as m
+    served = {t.name for t in m.mcp._tool_manager.list_tools()}
+    for name in ACTIONS:
+        assert hasattr(m, name) and name not in served, f"{name}: an action, not a tool"
     for name in WRITE_TOOLS:
         assert hasattr(m, name), f"{name} is not registered with CATKNOWS_ALLOW_WRITE=1"
         assert name in m._DESTRUCTIVE, f"{name} must be flagged destructive"
@@ -654,7 +659,7 @@ def test_the_read_tools_exist_without_write_mode_and_the_write_tools_do_not():
     env = {k: v for k, v in os.environ.items() if k != "CATKNOWS_ALLOW_WRITE"}
     code = ("import catknows.mcp_server as m;"
             "print(sorted(n for n in ('search_members','get_file_download_url',"
-            "'mark_chat_read','mark_all_chats_read') if hasattr(m, n)))")
+            "'mark_chat_read','mark_all_chats_read','mark_read') if hasattr(m, n)))")
     out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True,
                          text=True, timeout=120, check=True).stdout.strip()
     assert out == "['get_file_download_url', 'search_members']", out

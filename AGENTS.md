@@ -52,14 +52,17 @@ server over stdio — this is catknows' primary direction: **the bridge between
 Skool and any MCP-capable tool** (Claude, Codex, Cursor, …). It's a thin wrapper
 over `SkoolClient`; don't duplicate client logic in it.
 
-- The server registers **36 tools** by default and **87 tools** with
+- The server registers **35 tools** by default and **75 tools** with
   `CATKNOWS_ALLOW_WRITE=1`. `test_mcp_tools_doc.py` counts both against the
   running server and fails if this file, the README or the `catknows-update`
   skill says another number.
 - Read tools (always on, those in `_READ_ONLY`): members, member search,
   community search, posts, video transcripts, comments, likes (one page per
   call), member profile, follows, community about, rules, level names and join questions,
-  discovery, leaderboards, admin metrics, growth, calendar, classroom, course
+  discovery, leaderboards, the one-call community report
+  (`get_community_report`: About numbers, dashboard, members coming and
+  going, rank, top members, recent posts; each section fails alone),
+  calendar, classroom, course
   tree, chat channels, DMs, notifications, join requests, a file's download
   link and `list_my_communities`. Three more are always on without being read
   tools: `login_to_skool`, `pull_to_vault` and `update_catknows`.
@@ -75,18 +78,36 @@ over `SkoolClient`; don't duplicate client logic in it.
   `set_course_drip`, `move_course_to_folder`, `create_course_share_key`,
   `import_course`), the calendar writers (`create_calendar_event`,
   `update_calendar_event`, `delete_calendar_event`), the small post actions
-  (`vote_post`, `pin_post`, `create_category`, `rename_category`, `delete_category`,
-  `update_about_description`, `set_post_comments`, `pin_comment`,
-  `follow_post`, `move_category`, `create_sidebar_link`, `update_sidebar_link`,
-  `delete_sidebar_link`), the chat and notification marks (`mark_chat_read`,
-  `mark_all_chats_read`, `mark_chat_unread`, `mark_notification_read`,
-  `mark_all_notifications_read`, `set_notification_setting`), first contact by
-  DM (`start_dm`), the community's pictures and About media
-  (`set_community_images`, `add_about_media`, `move_about_media`,
-  `remove_about_media`), the own profile (`update_my_profile`) and
-  `duplicate_course_item`: **only registered when `CATKNOWS_ALLOW_WRITE=1`**.
+  (`vote_post`, `pin_post`, `edit_category`, `update_about_description`,
+  `set_post_comments`, `pin_comment`, `follow_post`, `edit_sidebar_link`),
+  the read marks (`mark_read`) and `set_notification_setting`, first contact
+  by DM (`start_dm`), the community's pictures and About media
+  (`set_community_images`, `edit_about_media`), the own profile
+  (`update_my_profile`) and `duplicate_course_item`: **only registered when
+  `CATKNOWS_ALLOW_WRITE=1`**.
+- **Rare actions share one tool** (each tool costs every client catalog
+  space on every request): `mark_read` (kind chat|notification, id or all,
+  unread), `edit_sidebar_link` (add|update|delete), `edit_about_media`
+  (add|move|remove), `edit_category` (create|rename|move|delete). The
+  actions behind them (`mark_chat_read`, `create_category`, ...) stay plain
+  module functions marked `@_action`: audit context, not registered, same
+  checks, drafts and `not_verified` texts; the audit line names the action.
+  A new rare action joins one of these tools instead of becoming a tool.
   They're draft-first — `confirm=false` returns the draft without writing;
-  `confirm=true` actually writes. Deletes show the title and text that would
+  `confirm=true` actually writes. **The server enforces it** (`_draft_gate`):
+  a call over MCP with `confirm=true` runs only if the same tool returned the
+  draft for the same arguments (`confirm`, `draft_id` aside; per user on
+  hosted via `_subject()`) within `CATKNOWS_DRAFT_WINDOW_S` (1800 s), else it
+  returns that draft and writes nothing; a confirm that wrote uses its draft
+  up. The draft is taken under a lock before the write (`_DRAFTS_LOCK`,
+  `_IN_FLIGHT`): a second identical confirm while the first runs gets "IN
+  PROGRESS" and sends nothing; a confirm that raised, was refused or came
+  back as a draft keeps its draft. Every tool with a `confirm` argument is gated automatically. The module
+  functions stay ungated for Python callers (bridges, scripts), so don't call
+  the registered `tool.fn` from Python. Because of the gate, descriptions do
+  not repeat "draft first, confirm after approval"; `confirm`'s schema says
+  `false = draft only` (`_CONFIRM_SAYS`). `test_draft_gate.py`.
+  Deletes show the title and text that would
   disappear, because an id alone is not something a user can review.
   `notify_members` (email broadcast) is a separate explicit flag. Never weaken
   this: writes act as the user, visible to real members.
@@ -117,6 +138,15 @@ over `SkoolClient`; don't duplicate client logic in it.
   a humanizer skill with it as the writing sample. A configured file that
   can't be read says STOP in the draft instead of falling back silently.
   Unset = no change. `test_voice_guide.py`.
+- **Text rules and confirm checks run in code, for every user.** Posts,
+  comments, edits and DMs get bare addresses linked in the draft
+  (`catknows/formatting.py`, pure). On confirm only, because they read Skool
+  (a draft costs a hosted user nothing): `SkoolClient.post_checks` (category
+  name -> id, the 72 h email limit, plain @names -> tags) and
+  `comment_checks` (deleted post/comment, `already_answered`, the replied-to
+  author's tag, @names). A check that stops returns its status and writes
+  nothing. docs/API.md §5.1, §5.8; `test_formatting.py`,
+  `test_write_rules.py`, `test_draft_rules.py`.
 - Every new tool must be listed in `_READ_ONLY` or `_DESTRUCTIVE` — a tool in
   neither fails the self-check, on purpose.
 - **Hosted only: 25 free requests a month** (`catknows/quota.py`,
@@ -191,7 +221,23 @@ over `SkoolClient`; don't duplicate client logic in it.
   `limit_capped` trailer when the caller asked for more, so a capped list can't
   pass for a complete one; `get_community_about` and
   `get_discovery` return compact summaries, not the raw payload. Don't return big
-  raw blobs by default — mobile clients have no filesystem fallback.
+  raw blobs by default — mobile clients have no filesystem fallback. The
+  `raw` switch is **not offered over MCP** (`_HIDDEN_ARGS`: left out of the
+  schema, forced off if a client sends it); it stays for Python callers and
+  tests. What a user needs from a raw payload belongs in the compact answer
+  (e.g. `about_text` of `get_community_about`).
+- **Lean results.** A list row carries what a reader needs: `_post_row`
+  (list_posts, search_community: no feed scaffolding, bodies cut at 1,000
+  characters with `truncated`), `_channel_row` (list_chat_channels: who, a
+  200-character preview, unread, receipt; never the participant's profile).
+  A confirmed write answers with `_brief` (id, name, title, times; a post
+  also its `url`), never Skool's whole object; small answers stay whole.
+  The vault and Skool Cat bridges read `post.id`, `post.name` and
+  `post.metadata.title` of a confirmed post: keep those. Every result costs
+  the user context on each call, hosted users a call of their 25 free ones:
+  prefer one call that answers the question (`get_community_report`,
+  `list_posts(unanswered=true)`, a course title in `get_course_tree`,
+  several slugs in `get_community_about`) over a chain.
 - **Secret scrubbing (SECURITY — never weaken):** Skool page/api payloads embed
   credential-class fields (cleartext Zapier `apiKeys`, Stripe `payoutAccountId`,
   `paymentCard`, `billingEmail`, affiliate secrets, `pageProps.self`, and Skool's
@@ -249,6 +295,16 @@ To add a skill, add a directory; its name must equal the frontmatter `name`.
 - `main` is public: nothing private, no names of other tools, tone per `BRAND.md`.
 - Frontmatter is plain `key: value` lines only; the loader refuses the rest.
 - `python test_skills_ext.py` reads every file back through a real MCP client.
+- Five skills, one per role: owners get `moderate-community`,
+  `community-checkup`, `build-a-course`; members get `understand-a-course`
+  and `community-scout`. Every name and description is loaded into every
+  conversation: keep descriptions short and trigger-precise.
+- The server also sends short `instructions` (`INSTRUCTIONS` in
+  `mcp_server.py`) on `initialize` and `server/discover`. Some clients ignore
+  them, so nothing may depend on them; they name the skills, so a new or
+  renamed skill goes there too. `python test_server_discover.py` checks both
+  doors (in-process and raw stdio), the 800-character bound and the skill
+  catalog budget.
 
 ## To add a new endpoint
 

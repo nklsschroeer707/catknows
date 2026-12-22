@@ -593,27 +593,66 @@ class SkoolClient:
         …) are NOT covered — they never reach Mux and each hoster has its own
         transcript path.
         """
-        out = []
-        for v in (self.post_detail(community_slug, post_name)
-                  .get("postTree") or {}).get("videos") or []:
-            rec = {"video_id": v.get("id", ""),
-                   "duration_s": round((v.get("duration") or 0) / 1000, 3),
-                   "has_transcript": False, "transcript": "", "cues": []}
-            master = self.http.get_mux(
-                f"https://stream.mux.com/{v['playbackId']}.m3u8"
-                f"?token={v['playbackToken']}")
-            track = re.search(r'TYPE=SUBTITLES[^\n]*?URI="([^"]+)"', master)
-            if track:
-                playlist = self.http.get_mux(track.group(1))
-                vtt = "".join(
-                    self.http.get_mux(seg) for seg in playlist.splitlines()
-                    if seg and not seg.startswith("#")
-                )
-                rec["cues"] = _vtt_cues(vtt)
-                rec["transcript"] = " ".join(c["text"] for c in rec["cues"])
-                rec["has_transcript"] = bool(rec["cues"])
-            out.append(rec)
-        return out
+        return [self._mux_transcript(v) for v in
+                (self.post_detail(community_slug, post_name)
+                 .get("postTree") or {}).get("videos") or []]
+
+    def _mux_transcript(self, v: dict) -> dict:
+        """One Skool-hosted video's captions, from its playback handles (see above)."""
+        rec = {"video_id": v.get("id", ""),
+               "duration_s": round((v.get("duration") or 0) / 1000, 3),
+               "has_transcript": False, "transcript": "", "cues": []}
+        master = self.http.get_mux(
+            f"https://stream.mux.com/{v['playbackId']}.m3u8"
+            f"?token={v['playbackToken']}")
+        track = re.search(r'TYPE=SUBTITLES[^\n]*?URI="([^"]+)"', master)
+        if track:
+            playlist = self.http.get_mux(track.group(1))
+            vtt = "".join(
+                self.http.get_mux(seg) for seg in playlist.splitlines()
+                if seg and not seg.startswith("#")
+            )
+            rec["cues"] = _vtt_cues(vtt)
+            rec["transcript"] = " ".join(c["text"] for c in rec["cues"])
+            rec["has_transcript"] = bool(rec["cues"])
+        return rec
+
+    def lesson_transcript(self, community_slug: str, course_name: str,
+                          module_id: str) -> dict | None:
+        """The captions of one course page's uploaded video, or None without one.
+
+        The api2 tree names a page's video (``video_id``) but carries no
+        playback handles. The classroom page does, for the page it opens:
+        ``/{slug}/classroom/{courseName}.json?md={moduleId}`` answers
+        ``pageProps.video`` (``playbackId``, ``playbackToken``, ``duration``)
+        next to ``selectedModule`` (docs/API.md §7.1). From there it is the
+        same Mux route as a post's video. Measured 2026-11-12 on 27 uploaded
+        lesson videos in two communities, all 27 with captions.
+
+        ``course_name`` is the course's short ``name`` (the tree root has it),
+        not its id. A page whose ``selectedModule`` is another one gives None
+        rather than the wrong video's captions.
+        """
+        slug = _id_segment(community_slug, "community_slug")
+        pp = self.http.get_next(
+            f"/{slug}/classroom/{quote(str(course_name), safe='')}.json"
+            f"?group={slug}&md={quote(str(module_id), safe='')}", slug,
+        ).get("pageProps") or {}
+        video = pp.get("video") or {}
+        selected = pp.get("selectedModule")
+        if not video.get("playbackId") or (selected and selected != module_id):
+            return None
+        try:
+            return self._mux_transcript(video)
+        except SkoolSecurityChallenge:
+            raise
+        except SkoolHTTPError as e:
+            # Mux, not Skool: a 403 there is an expired playback key and says
+            # nothing about the account (http.turned_away), so it marks this
+            # one video instead of stopping a whole course read.
+            return {"video_id": video.get("id", ""), "has_transcript": False,
+                    "transcript": "", "cues": [],
+                    "video_error": f"HTTP {e.status}" if e.status else "network error"}
 
     # -- profile ---------------------------------------------------------------
 
@@ -1953,14 +1992,41 @@ class SkoolClient:
         must stop on 401/403 must not pass ``community_slug``.
         """
         try:
-            return self.http.get_api2(f"/courses/{_id_segment(course_id, 'course_id')}")
+            tree = self.http.get_api2(f"/courses/{_id_segment(course_id, 'course_id')}")
         except SkoolHTTPError as e:
             if not community_slug or e.status not in (401, 403):
                 raise
             tree = self._course_tree_via_page(community_slug, course_id)
             if tree is None:
                 raise
-            return tree
+        self._remember_units(tree)
+        return tree
+
+    def _units(self) -> dict:
+        """unit id -> (id of its course, unit type), for every tree read so far.
+
+        A page's metadata can only be read through its course's tree, and
+        nothing about a page id says which course that is. Editing a page has
+        to know (`update_course_item`), so every tree read leaves its ids here.
+        """
+        if not hasattr(self, "_unit_course"):
+            self._unit_course = {}
+        return self._unit_course
+
+    def _remember_units(self, tree) -> None:
+        if not isinstance(tree, dict):
+            return
+        root = (tree.get("course") or {}).get("id") or ""
+        units = self._units()
+
+        def walk(node):
+            unit = node.get("course") or {}
+            if unit.get("id") and root:
+                units[unit["id"]] = (root, unit.get("unit_type") or unit.get("unitType") or "")
+            for ch in node.get("children") or []:
+                walk(ch)
+
+        walk(tree)
 
     def _course_tree_via_page(self, community_slug: str, course_id: str) -> dict | None:
         """The course as the website reads it, or None if it isn't visible there.
@@ -2063,14 +2129,20 @@ class SkoolClient:
             metadata["desc"] = content if content.startswith("[v2]") else tiptap(content)
             if video_link:
                 metadata["video_link"] = video_link
-        return self.http.post_api2("/courses", {
+        kind = "set" if folder else "module"
+        created = self.http.post_api2("/courses", {
             "group_id": course.get("groupId") or course.get("group_id"),
-            "unit_type": "set" if folder else "module",
+            "unit_type": kind,
             "parent_id": parent_id or course_id,
             "root_id": course_id,
             "state": 1 if draft else 2,
             "metadata": metadata,
         })
+        # A new page can be edited right away: its course is known here, no
+        # tree read has to show it first (`_keep_page_fields`).
+        if isinstance(created, dict) and created.get("id"):
+            self._units()[created["id"]] = (course_id, kind)
+        return created
 
     def update_course_item(self, unit_id: str, fields: dict) -> dict:
         """Update a unit via the flat PUT body the Skool UI sends.
@@ -2092,15 +2164,21 @@ class SkoolClient:
         error and the security question are raised, and no PUT is sent.
         """
         fields = dict(fields)
-        try:
-            cur = (self.course_tree(unit_id).get("course") or {}).get("metadata") or {}
-        except SkoolSecurityChallenge:
-            raise  # Skool's security question is no "not a root unit": no blind PUT
-        except SkoolHTTPError as e:
-            # 401/403/429 or a network error say nothing about the unit: no blind PUT.
-            if e.status in REJECTED_STATUSES or not e.status:
-                raise
-            cur = None  # not a root unit -> flat update, caller sends full set
+        known = self._units().get(unit_id)
+        if known and known[1] in ("set", "module"):
+            cur = None  # a folder or page, known from a tree read: no probe needed
+        else:
+            try:
+                cur = (self.course_tree(unit_id).get("course") or {}).get("metadata") or {}
+            except SkoolSecurityChallenge:
+                raise  # Skool's security question is no "not a root unit": no blind PUT
+            except SkoolHTTPError as e:
+                # 401/403/429 or a network error say nothing about the unit: no blind PUT.
+                if e.status in REJECTED_STATUSES or not e.status:
+                    raise
+                cur = None  # not a root unit -> flat update
+        if cur is None:
+            fields = self._keep_page_fields(unit_id, fields)
         if cur is None and "desc" in fields and not str(fields["desc"]).startswith("[v2]"):
             fields["desc"] = tiptap(str(fields["desc"]))
         if cur is not None:
@@ -2116,6 +2194,44 @@ class SkoolClient:
                     base[flag] = bool(base[flag])
             fields = base
         return self.http.put_api2(f"/courses/{_id_segment(unit_id, 'unit_id')}", fields)
+
+    # What a page PUT must repeat to keep it: Skool may drop an omitted page
+    # field (docs/API.md §7.4), and the uploaded video and its attachments are
+    # the expensive ones to lose.
+    _PAGE_KEEP = ("title", "desc", "video_id", "video_link", "transcript", "resources")
+
+    def _keep_page_fields(self, unit_id: str, fields: dict) -> dict:
+        """The PUT body for a folder or page: `fields` plus what it already has.
+
+        Reads the unit's course tree again, fresh (one request, the same count
+        as the old "is it a course?" probe), and copies every field of
+        `_PAGE_KEEP` the caller did not set and the page has, so a text edit
+        keeps the video, its transcript and the attachments. A unit no tree
+        read has shown yet is refused before anything is sent: without its
+        course there is no way to read what it holds.
+        """
+        known = self._units().get(unit_id)
+        if not known:
+            raise ValueError(
+                "Nothing was changed: read this page's course with get_course_tree "
+                "first, so its video and attachments can be kept, then confirm again.")
+        course_id, _ = known
+        self.http.uncache(f"/courses/{_id_segment(course_id, 'course_id')}")
+        found: dict = {}
+
+        def find(node):
+            unit = node.get("course") or {}
+            if unit.get("id") == unit_id:
+                found.update(unit)
+                return True
+            return any(find(ch) for ch in node.get("children") or [])
+
+        if not find(self.course_tree(course_id)):
+            raise ValueError("Nothing was changed: the page is no longer in its course.")
+        md = found.get("metadata") or {}
+        out = {k: md[k] for k in self._PAGE_KEEP if md.get(k) not in (None, "")}
+        out.update(fields)
+        return out
 
     def set_course_state(self, course_id: str, published: bool) -> dict:
         """Publish (visible to members) or unpublish (draft) a course."""
@@ -2533,8 +2649,9 @@ class SkoolClient:
     ) -> dict:
         """Create a normal feed post (§5.1). Returns the created post object.
 
-        `labels` is a category id, `video_links` a YouTube/Loom/Vimeo URL —
-        both optional. `attachments` is a comma-joined list of file ids from
+        `labels` is a category id: Skool refuses a post without one (422 "You
+        must select a category"), this method doesn't check. `video_links` is
+        an optional YouTube/Loom/Vimeo URL. `attachments` is a comma-joined list of file ids from
         `upload_file`, `poll` a poll id from `create_poll`. `notify_members=True`
         is Skool's email broadcast: it emails every member and is subject to
         the group's cooldown.
@@ -2644,6 +2761,187 @@ class SkoolClient:
         uid = user.get("id") or target.get("user_id", "")
         mention = f"[@{name}](obj://user/{uid}) " if (name and uid) else ""
         return {"parent_id": top, "flattened": True, "mention": mention}
+
+    # -- checks right before a post or comment is sent ---------------------------
+    # Lessons from running catknows for real, enforced for every caller of the
+    # MCP tools. They read Skool, so the tools run them only on confirm; a
+    # draft stays free of Skool calls. Each returns ``stop`` ("" = go ahead)
+    # and the text to send. See docs/API.md §5.1 and §5.8.
+
+    MENTION_LOOKUPS_MAX = 10      # plain @names looked up per text, at most
+    EMAIL_COOLDOWN_H = 72         # Skool: one email to all members per 72 hours
+
+    def resolve_mentions(self, community_slug: str, text: str) -> dict:
+        """Plain "@Name" -> ``[@Name](obj://user/<id>)`` where exactly one member fits.
+
+        Each name is looked up in the community's member search (§1.8). A
+        two-word name ("@Bob Miller") must match a member's full name; one word
+        must match one member's first name or handle, and only when the search
+        returned every hit (a cut-off list proves nothing). Anything else stays
+        plain text and is listed under ``not_tagged`` with the reason. Returns
+        ``{content, tagged, not_tagged}``; no request when there is no "@Name".
+        """
+        from .formatting import apply_tags_used, plain_mentions
+
+        tags: dict = {}
+        tagged: list[str] = []
+        not_tagged: list[dict] = []
+        for i, cand in enumerate(plain_mentions(text)):
+            if i >= self.MENTION_LOOKUPS_MAX:
+                not_tagged.append({"name": cand, "why": f"more than {self.MENTION_LOOKUPS_MAX} "
+                                   "names in one text; the rest were not looked up"})
+                continue
+            key, user, why = self._mention_target(community_slug, cand)
+            if not user:
+                not_tagged.append({"name": cand, "why": why})
+                continue
+            tags[key] = (user["id"], _display_name(user))
+        content, used = apply_tags_used(text, tags)
+        for key, (_, name) in tags.items():
+            if key in used:
+                tagged.append(name)
+            else:
+                not_tagged.append({"name": key, "why": "the tag could not be placed in the text"})
+        return {"content": content, "tagged": tagged, "not_tagged": not_tagged}
+
+    def _mention_target(self, community_slug: str, cand: str) -> tuple[str, dict, str]:
+        """(matched text, user, "") for one plain @name, or ("", {}, why).
+
+        A two-word name ("@Bob Miller") counts only as a full name. It is never
+        cut down to its first word: the second word starts with a capital and
+        may be a surname, and tagging the wrong Bob is worse than tagging none.
+        The first word is searched too, in case the search doesn't take two
+        words, but only a full-name match is taken from it.
+
+        One word is taken only when the search returned every hit, judged by
+        ``totalMembers`` <= the hits on the page. Whether ``totalMembers`` is the
+        hit count or the community size is not measured (§1.8); if it is the
+        size, one-word names are simply never tagged, which is the safe side.
+        """
+        first = cand.split(" ")[0]
+        if " " in cand:
+            for query in (cand, first):
+                full = [u for u in self._member_hits(community_slug, query)[0]
+                        if _plain(_display_name(u)) == _plain(cand)]
+                if len(full) == 1:
+                    return cand, full[0], ""
+                if len(full) > 1:
+                    return "", {}, f"several members are called {cand}"
+            return "", {}, f"no member named '{cand}'"
+        users, complete = self._member_hits(community_slug, cand)
+        want = _plain(cand)
+        fits = [u for u in users if want and want in (
+            _plain(u.get("firstName", "") or u.get("first_name", "")),
+            _plain(u.get("name", "")), _plain(_display_name(u)))]
+        if len(fits) > 1:
+            return "", {}, f"several members fit '{cand}'; write the full name"
+        if len(fits) == 1 and complete:
+            return cand, fits[0], ""
+        if len(fits) == 1:
+            return "", {}, "the member search may have more hits than it returned; not sure who is meant"
+        return "", {}, f"no member named '{cand}'"
+
+    def _member_hits(self, community_slug: str, query: str) -> tuple[list[dict], bool]:
+        """(users of the member search for ``query``, whether that is every hit)."""
+        page = self.search(community_slug, query, kind="members")
+        users = [m.get("user") or {} for m in page.get("members") or []]
+        users = [u for u in users if u.get("id")]
+        total = page.get("totalMembers")
+        complete = isinstance(total, int) and not isinstance(total, bool) \
+            and total <= len(users)
+        return users, complete
+
+    def _gone(self, post_id: str) -> dict | None:
+        """``GET /posts/{id}``, or None when Skool answers 404 (deleted, §5.9)."""
+        try:
+            return self.post_by_id(post_id) or {}
+        except SkoolHTTPError as e:
+            if e.status == 404 and not isinstance(e, SkoolSecurityChallenge):
+                return None
+            raise
+
+    def comment_checks(self, community_slug: str, post_id: str, content: str,
+                       parent_comment_id: str = "") -> dict:
+        """What has to hold before a comment or reply is sent, and the text to send.
+
+        Stops (``stop``) with ``post_deleted`` / ``comment_deleted`` when Skool
+        no longer has the post or the comment replied to, and with
+        ``already_answered`` (plus ``your_reply``) when the sending account
+        already replied in that thread after the other person's last comment
+        there; a reply of the sender's that tags only somebody else doesn't
+        count. Otherwise ``content`` has its plain @names tagged
+        (:meth:`resolve_mentions`) and, for a reply to a top-level comment, the
+        author of that comment tagged first, unless that is the sender or the
+        text tags them already. A reply to a reply gets its tag from
+        :meth:`reply_target`, as before.
+        """
+        out = {"stop": "", "content": content, "tagged": [], "not_tagged": []}
+        if self._gone(post_id) is None:
+            return {**out, "stop": "post_deleted",
+                    "why": ("Skool no longer has this post (deleted, or this account "
+                            "can't see it). Nothing was sent.")}
+        if not parent_comment_id or parent_comment_id == post_id:
+            out.update(self.resolve_mentions(community_slug, content))
+            return out
+        target = self._gone(parent_comment_id)
+        if target is None:
+            return {**out, "stop": "comment_deleted",
+                    "why": ("Skool no longer has the comment you reply to (deleted). "
+                            "Nothing was sent.")}
+        top = target.get("parent_id") or post_id
+        top = parent_comment_id if top == post_id else top
+        tree = self.comments(post_id, self.group_id_for(community_slug))
+        thread = _thread(tree, top)
+        me = (self.self_user() or {}).get("id", "")
+        node = next((p for p in thread if p.get("id") == parent_comment_id), {})
+        author = node.get("user_id") or (node.get("user") or {}).get("id") \
+            or target.get("user_id", "")
+        earlier = _own_reply_after(thread, me, author)
+        if earlier:
+            return {**out, "stop": "already_answered", "your_reply": earlier,
+                    "why": ("You already replied in this thread after their last comment. "
+                            "Nothing was sent. To add something, edit that reply.")}
+        out.update(self.resolve_mentions(community_slug, content))
+        if top == parent_comment_id and author and author != me \
+                and f"obj://user/{author}" not in out["content"]:
+            name = _display_name(node.get("user") or {})
+            if name:
+                out["content"] = f"[@{name}](obj://user/{author}) {out['content']}"
+                out["tagged"] = [name] + out["tagged"]
+        return out
+
+    def post_checks(self, community_slug: str, content: str, *, labels: str = "",
+                    notify_members: bool = False, now=None) -> dict:
+        """What has to hold before a post is sent, and the text and category to send.
+
+        ``labels`` given as a category name is turned into its id
+        (:meth:`resolve_category`, ``ValueError`` listing the categories when
+        none fits); a 32-character id is taken as is. With ``notify_members``
+        the group's ``last_notify_all`` is read: inside 72 hours it stops with
+        ``email_cooldown`` and ``email_allowed_again_at`` (Skool's own form
+        won't send that email either, §5.1). Then the plain @names are tagged.
+        """
+        from datetime import datetime, timedelta, timezone
+
+        out = {"stop": "", "content": content, "labels": labels,
+               "tagged": [], "not_tagged": []}
+        if labels and not re.fullmatch(r"[0-9a-f]{32}", labels):
+            out["labels"] = self.resolve_category(community_slug, labels)
+        if notify_members:
+            slug = _id_segment(community_slug, "community_slug")
+            group = self.http.get_api2(f"/groups/{slug}") or {}
+            last = _when(_notify_all(group))
+            if last:
+                again = last + timedelta(hours=self.EMAIL_COOLDOWN_H)
+                if (now or datetime.now(timezone.utc)) < again:
+                    return {**out, "stop": "email_cooldown",
+                            "email_allowed_again_at": again.isoformat(timespec="minutes"),
+                            "why": ("Skool sends the email to all members at most once "
+                                    "every 72 hours. Nothing was posted. Post without the "
+                                    "email (notify_members=false) or wait until "
+                                    "email_allowed_again_at.")}
+        out.update(self.resolve_mentions(community_slug, content))
+        return out
 
     def post_by_id(self, post_id: str) -> dict:
         """One post or comment by its id: ``GET api2 /posts/{id}``.
@@ -3172,6 +3470,77 @@ def with_mention(mention: str, content: str) -> str:
     return content if (not mention or ref in content) else mention + content
 
 
+def _display_name(user: dict) -> str:
+    """"First Last" of a user object in either spelling, else the handle."""
+    first = user.get("firstName") or user.get("first_name") or ""
+    last = user.get("lastName") or user.get("last_name") or ""
+    return " ".join(x for x in (first, last) if x) or user.get("name", "")
+
+
+def _thread(tree: dict, top_id: str) -> list[dict]:
+    """The top-level comment ``top_id`` and every reply under it, as post objects."""
+    roots = list(((tree.get("pinned_post_tree") or {}).get("children")) or []) \
+        + list(((tree.get("post_tree") or {}).get("children")) or [])
+    stack = [n for n in roots if (n.get("post") or {}).get("id") == top_id][:1]
+    out = []
+    while stack:
+        node = stack.pop()
+        out.append(node.get("post") or {})
+        stack.extend(node.get("children") or [])
+    return out
+
+
+def _when(raw):
+    """A Skool time (ns number or digits, or ISO text) as an aware datetime, or None."""
+    from .normalize import _ns_or_iso_to_dt
+
+    if isinstance(raw, str) and raw.isdigit():
+        raw = int(raw)
+    from datetime import timezone
+
+    try:
+        when = _ns_or_iso_to_dt(raw)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+    if when is not None and when.tzinfo is None:  # Skool's times are UTC
+        when = when.replace(tzinfo=timezone.utc)
+    return when
+
+
+def _notify_all(group: dict):
+    """The group's last email-to-all time, as Skool spells it on api2 or Next.js."""
+    meta = group.get("metadata") or {}
+    for key in ("last_notify_all", "lastNotifyAll"):
+        for src in (meta, group):
+            if src.get(key):
+                return src[key]
+    return None
+
+
+def _own_reply_after(thread: list[dict], me: str, author: str) -> dict:
+    """The sender's reply in ``thread`` after ``author``'s last comment there, or {}.
+
+    A reply that tags people but not ``author`` answered somebody else.
+    """
+    if not me or not author or me == author:
+        return {}
+    theirs = [_when(p.get("created_at")) for p in thread if p.get("user_id") == author]
+    theirs = [t for t in theirs if t]
+    if not theirs:
+        return {}
+    since = max(theirs)
+    for p in sorted(thread, key=lambda p: str(p.get("created_at") or "")):
+        when = _when(p.get("created_at"))
+        text = (p.get("metadata") or {}).get("content", "") or ""
+        if p.get("user_id") != me or not when or when <= since:
+            continue
+        if "obj://user/" in text and f"obj://user/{author}" not in text:
+            continue
+        return {"comment_id": p.get("id", ""), "created_at": p.get("created_at", ""),
+                "content": text[:300]}
+    return {}
+
+
 def _find_comment_user(tree: dict, comment_id: str) -> dict:
     """The author object of one comment anywhere in a `comments()` tree."""
     stack = list((tree.get("post_tree") or {}).get("children") or [])
@@ -3335,10 +3704,32 @@ if __name__ == "__main__":  # python -m catknows.client
     cu.http = _ClassroomHTTP(tree_ok=True)
     merged = cu.update_course_item("c1", {"title": "neu"})
     assert merged == {"title": "neu", "desc": "d", "privacy": 2, "min_tier": 1}, merged
+    # A page goes out flat: its course is read fresh and what the page has
+    # (here its video) is repeated, plain text is wrapped into [v2].
+    class _PageHTTP(_ClassroomHTTP):
+        def get_api2(self, q):
+            return {"course": {"id": "c1", "unit_type": "course", "metadata": {}},
+                    "children": [{"course": {"id": "m1", "unit_type": "module",
+                                             "metadata": {"title": "old", "video_id": "v1"}}}]}
+
+        def uncache(self, q):
+            return 0
+
     mod = SkoolClient.__new__(SkoolClient)
-    mod.http = _ClassroomHTTP(tree_ok=False)
+    mod.http = _PageHTTP(tree_ok=False)
+    mod.course_tree("c1")  # what get_course_tree does before an edit
     flat = mod.update_course_item("m1", {"title": "t", "desc": "plain"})
     assert flat["title"] == "t" and flat["desc"].startswith("[v2]"), flat
+    assert flat["video_id"] == "v1", flat
+    unknown = SkoolClient.__new__(SkoolClient)
+    unknown.http = _ClassroomHTTP(tree_ok=False)
+    try:
+        unknown.update_course_item("m9", {"title": "t"})
+    except ValueError as e:
+        assert "get_course_tree" in str(e), e
+    else:
+        raise AssertionError("a page no tree read has shown must not be sent")
+    assert unknown.http.put_bodies == []
 
     # WebVTT: two Mux segments concatenated, exactly as stitched live (Mux
     # restarts "WEBVTT" and renumbers cues from 1 per segment, so cue numbers

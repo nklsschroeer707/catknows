@@ -207,6 +207,117 @@ def course_progress(course: dict) -> dict:
     }
 
 
+_EMBED_KEYS = ("src", "href", "url", "id")
+_INLINE_NODES = ("text", "hardBreak", "mention", "emoji")
+
+
+def tiptap_text(raw) -> str:
+    """A page body as compact plain text, for reading (docs/API.md §7.3).
+
+    Page bodies are ``[v2]`` + a JSON array of TipTap nodes; the JSON wrapping
+    costs about three times the words it carries. Paragraphs and headings
+    become lines, lists ``- `` / ``1. `` lines, quotes ``> `` lines, a rule
+    ``---``, links ``[text](url)``; bold, italic and the like drop away. A
+    node this does not know keeps its text, or becomes a short marker
+    (``[image: url]``) when it only points somewhere. Anything that is not
+    ``[v2]`` JSON comes back unchanged: a course ``desc`` is plain text
+    already, and a body that does not parse is better shown than lost.
+    For reading only: never write this back, it drops the formatting.
+    """
+    if not isinstance(raw, str):
+        return ""
+    if not raw.startswith("[v2]"):
+        return raw
+    try:
+        doc = json.loads(raw[4:])
+    except ValueError:
+        return raw
+
+    def inline(nodes) -> str:
+        out = []
+        for n in nodes or []:
+            if not isinstance(n, dict):
+                continue
+            kind = n.get("type")
+            if kind == "text":
+                text = n.get("text") or ""
+                for mark in n.get("marks") or []:
+                    href = ((mark or {}).get("attrs") or {}).get("href") if (mark or {}).get("type") == "link" else ""
+                    if href and text:
+                        text = f"[{text}]({href})"
+                out.append(text)
+            elif kind == "hardBreak":
+                out.append("\n")
+            elif kind == "mention":
+                attrs = n.get("attrs") or {}
+                name = attrs.get("label") or attrs.get("name") or attrs.get("id") or ""
+                out.append(f"@{name}" if name else "")
+            elif kind == "emoji":
+                attrs = n.get("attrs") or {}
+                glyph = next((attrs[k] for k in ("emoji", "native", "text")
+                              if isinstance(attrs.get(k), str) and attrs[k]), "")
+                out.append(glyph or (f":{attrs['name']}:" if attrs.get("name") else ""))
+            elif n.get("content"):
+                out.append(inline(n["content"]))
+            else:
+                out.append(marker(n))
+        return "".join(out)
+
+    def marker(n: dict) -> str:
+        attrs = n.get("attrs") or {}
+        where = next((attrs[k] for k in _EMBED_KEYS if isinstance(attrs.get(k), str) and attrs[k]), "")
+        return f"[{n.get('type') or 'embed'}: {where}]" if where else ""
+
+    def blocks(nodes, prefix: str = "") -> list[str]:
+        lines: list[str] = []
+        loose: list[dict] = []  # inline nodes outside a paragraph form one line
+
+        def flush():
+            text = inline(loose).strip()
+            if text:
+                lines.extend(prefix + line for line in text.split("\n"))
+            loose.clear()
+
+        for n in nodes or []:
+            if not isinstance(n, dict):
+                continue
+            kind = n.get("type")
+            content = n.get("content")
+            if kind in _INLINE_NODES:
+                loose.append(n)
+                continue
+            flush()
+            if kind in ("bulletList", "orderedList"):
+                start = (n.get("attrs") or {}).get("start") or 1
+                for i, item in enumerate(content or []):
+                    bullet = f"{start + i}. " if kind == "orderedList" else "- "
+                    inner = blocks((item or {}).get("content"))
+                    for j, line in enumerate(inner):
+                        lines.append(prefix + (bullet if j == 0 else " " * len(bullet)) + line)
+            elif kind == "blockquote":
+                lines.extend(blocks(content, prefix + "> "))
+            elif kind == "horizontalRule":
+                lines.append(prefix + "---")
+            elif kind == "codeBlock":
+                lines.extend(prefix + line for line in inline(content).split("\n"))
+            elif kind in ("paragraph", "heading") or (kind != "listItem" and content
+                                                      and all((c or {}).get("type") in ("text", "hardBreak")
+                                                              for c in content)):
+                text = inline(content).strip()
+                if text:
+                    lines.extend(prefix + line for line in text.split("\n"))
+            elif content:
+                lines.extend(blocks(content, prefix))
+            else:
+                text = marker(n)
+                if text:
+                    lines.append(prefix + text)
+        flush()
+        return lines
+
+    return "\n".join(blocks(doc if isinstance(doc, list) else [doc]))
+
+
 def _unix_to_dt(raw) -> datetime | None:
     n = _as_number(raw)
     return datetime.fromtimestamp(n, tz=timezone.utc) if n else None
