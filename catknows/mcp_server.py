@@ -184,6 +184,7 @@ def _with_audit_context(fn):
 _DRAFT_WINDOW_S = float(os.environ.get("CATKNOWS_DRAFT_WINDOW_S", "1800"))
 _DRAFTS: dict[str, float] = {}  # draft key -> monotonic time it was shown
 _PREPAID: set[str] = set()  # drafts that took a free request (hosted): their confirm is free
+_RETRIED: set[str] = set()  # drafts whose confirm already wrote nothing once: a retry counts
 _DRAFTS_MAX = 500
 _NOT_IN_KEY = ("confirm", "draft_id")
 _NEXT_STEP = "Show this draft to the user; call again with confirm=true once they approve."
@@ -242,9 +243,11 @@ def _draft_gate(name: str, fn):
                 if now - t > _DRAFT_WINDOW_S:
                     del _DRAFTS[k]
             _PREPAID.intersection_update(_DRAFTS)
+            _RETRIED.intersection_update(_DRAFTS)
             running = confirm and key in _IN_FLIGHT
             shown_at = _DRAFTS.pop(key, None) if confirm and not running else None
             prepaid = shown_at is not None and key in _PREPAID
+            retry = shown_at is not None and key in _RETRIED
             if shown_at is not None:
                 _PREPAID.discard(key)
                 _IN_FLIGHT.add(key)
@@ -257,6 +260,8 @@ def _draft_gate(name: str, fn):
             put_back = True
             if prepaid and call is not None:
                 call["prepaid"] = True  # its draft took the free request (hosted)
+            if retry and call is not None:
+                call["no_refund"] = True  # the second try at this draft counts
             try:
                 out = fn(**arguments)
                 put_back = _wrote_nothing(out)  # used up once it wrote
@@ -265,9 +270,13 @@ def _draft_gate(name: str, fn):
                 with _DRAFTS_LOCK:
                     _IN_FLIGHT.discard(key)
                     if put_back:
+                        # The draft stays for a retry, its prepayment does not,
+                        # and the retry counts even if it writes nothing again
+                        # (_RETRIED): a free account cannot re-run a Skool-heavy
+                        # confirm (remove_members reads the member list) for
+                        # nothing.
                         _DRAFTS.setdefault(key, shown_at)
-                        if prepaid:
-                            _PREPAID.add(key)
+                        _RETRIED.add(key)
         early = confirm
         if call is not None:
             # Whatever a draft answers, it keeps a request it took: it read
@@ -286,6 +295,7 @@ def _draft_gate(name: str, fn):
             while len(_DRAFTS) > _DRAFTS_MAX:
                 _DRAFTS.pop(next(iter(_DRAFTS)))
             _PREPAID.intersection_update(_DRAFTS)
+            _RETRIED.intersection_update(_DRAFTS)
         if early and isinstance(out, dict):
             out["next_step"] = (
                 "Nothing was written: confirm=true works only after its draft was "
@@ -557,10 +567,15 @@ def _charged() -> bool:
 
 
 def _refund_free_request() -> None:
-    """Give this call's free request back (it failed or wrote nothing). No-op otherwise."""
-    if not _charged():
-        return
+    """Give this call's free request back (it failed or wrote nothing). No-op otherwise.
+
+    Not for a retried confirm (_draft_gate sets no_refund): the first confirm
+    of a draft that wrote nothing is free, every further one counts, so a free
+    account cannot make the server ask Skool again and again for nothing.
+    """
     call = upgrade_app.CALL.get()
+    if not _charged() or call.get("no_refund"):
+        return
     call["refunded"] = True
     after = quota.refund(call.get("free_id", ""), call["free"])
     call.pop("notice", None)

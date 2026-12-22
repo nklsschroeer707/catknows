@@ -21,7 +21,7 @@ faq:
 
 It starts with the About page numbers: members, people online, posts, courses and what joining costs. Then the owner side of the dashboard for the last 30 days: about page visitors, sign ups, the conversion between the two, new monthly revenue and members per month. Activity comes next, total and active members today compared with 30 days ago, so you see whether the people who joined are actually showing up.
 
-After that the people. The five newest members and everyone who is cancelling, with the date their paid time ends, so you can write to them before they are gone. Your Discovery rank, overall and in your category. The top 5 of the last 30 days on the leaderboard and where you stand. And the last 30 posts: how many came in the last week, how much talk they got, which ones nobody answered yet and which ones did best.
+After that the people. The five newest members and up to 20 members who are cancelling, with the date their paid time ends, so you can write to them before they are gone. Your Discovery rank, overall and in your category. The top 5 of the last 30 days on the leaderboard and where you stand. And the last 30 posts: how many came in the last week, how much talk they got, which ones nobody answered yet and which ones did best.
 
 Each part stands on its own. If one source fails, that part says so and the rest of the report still arrives. Ask for a community you are only a member of and the owner numbers say "not available" instead of failing the whole call.
 
@@ -66,7 +66,7 @@ Your AI might add: "Activity is up, but two questions from Tuesday have no reply
 ## Limits and gotchas
 
 - Growth, activity, new and cancelling members and the rank are owner and admin numbers. For other communities they read "not available", the About page, the leaderboard and the posts still come.
-- The dashboard numbers cover the last 30 days. A longer daily history only exists if you run catknows' snapshot job, which keeps it in your vault.
+- The dashboard numbers cover the last 30 days. A longer daily history only exists if you run catknows' snapshot job in your own install, which keeps it in your vault. The hosted service does not keep one.
 - Only the last 30 posts are read, enough for a picture of the current month in most communities. For older posts use `list_posts`.
 - Every chart you add makes the answer longer. Ask for the ones you need.
 

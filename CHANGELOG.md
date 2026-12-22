@@ -137,7 +137,8 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   a confirm that wrote nothing. A draft that needs nothing from Skool costs
   nothing; a draft that reads from Skool (the comment you reply to, the
   member list for a removal) counts once, and its confirm is then free. So
-  one post, reply or change costs at most one free request.
+  one post, reply or change costs at most one free request. Trying the same
+  confirm again after it wrote nothing counts.
 - **Two tools less on the hosted server.** `login_to_skool` promised a
   browser window the server does not have (you connect Skool on
   catknows.app), and `update_catknows` updated the shared server install;

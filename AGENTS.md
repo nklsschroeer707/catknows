@@ -162,7 +162,9 @@ over `SkoolClient`; don't duplicate client logic in it.
   raises or answers with a refusal, a stopped confirm, "unchanged" or the
   copy-paste block (`_NOT_A_REQUEST`). A draft without a Skool call takes
   none; a draft that read Skool keeps its request whatever it answers (no free
-  read channel), and a real draft makes its confirm free (`_PREPAID` in the draft gate). The hosted server also registers `show_upgrade` (MCP Apps
+  read channel), and a real draft makes its confirm free once. Only the first confirm
+  of a draft that writes nothing is given back; retries count (`_RETRIED`),
+  so a free account cannot make the server re-ask Skool for nothing (`_PREPAID` in the draft gate). The hosted server also registers `show_upgrade` (MCP Apps
   card, `_LOCAL_READ`) and appends "x of 25 free requests left" to results
   from the 20th on. A refusal meant for the person is raised as `ToolRefusal`:
   SDK 2.x masks any other exception as "Error executing tool X". Connect/status

@@ -489,6 +489,41 @@ async def _fair():
         r = await call("_probe_write", {"text": "d", "reads_skool": True, "confirm": True})
         assert r.is_error and quota.PLANS_URL in r.content[0].text and WRITES.count("d") == 1, \
             "the draft is used up: a second confirm is a new draft, and that one needs a request"
+        # A prepaid confirm is free once: refused, "unchanged" or failed, the draft
+        # stays for a retry, but every retry counts, even when it writes nothing
+        # (no free re-runs of a Skool-heavy confirm, bot protection).
+        con = sqlite3.connect(os.environ["CATKNOWS_QUOTA_DB"])
+        con.execute("UPDATE free_requests SET n = 10 WHERE skool_id = 'u-free'")
+        con.commit()
+        con.close()
+        for outcome in ("refuse", "unchanged", "raise"):
+            await call("_probe_write", {"text": "p", "reads_skool": True, "outcome": outcome})
+            assert used() == 11, (outcome, used())
+            r = await call("_probe_write", {"text": "p", "reads_skool": True, "outcome": outcome,
+                                            "confirm": True})
+            assert used() == 11, (outcome, "the first confirm is prepaid", used())
+            r = await call("_probe_write", {"text": "p", "reads_skool": True, "outcome": outcome,
+                                            "confirm": True})
+            assert used() == 12, (outcome, "the retry counts, also when it writes nothing again", used())
+            r = await call("_probe_write", {"text": "p", "reads_skool": True, "outcome": outcome,
+                                            "confirm": True})
+            assert used() == 13, (outcome, "every further retry counts", used())
+            assert not mcp_server._PREPAID, (outcome, "prepaid is used up after one confirm")
+            mcp_server._DRAFTS.clear()
+            con = sqlite3.connect(os.environ["CATKNOWS_QUOTA_DB"])
+            con.execute("UPDATE free_requests SET n = 10 WHERE skool_id = 'u-free'")
+            con.commit()
+            con.close()
+        # ... and a retry at the limit is refused: no endless free confirms.
+        await call("_probe_write", {"text": "q", "reads_skool": True, "outcome": "refuse"})
+        await call("_probe_write", {"text": "q", "reads_skool": True, "outcome": "refuse", "confirm": True})
+        con = sqlite3.connect(os.environ["CATKNOWS_QUOTA_DB"])
+        con.execute("UPDATE free_requests SET n = 25 WHERE skool_id = 'u-free'")
+        con.commit()
+        con.close()
+        r = await call("_probe_write", {"text": "q", "reads_skool": True, "outcome": "refuse", "confirm": True})
+        assert r.is_error and quota.PLANS_URL in r.content[0].text, "retry of a used prepaid confirm at the limit"
+
         # At the limit a draft that reads Skool is refused, one without Skool still drafts.
         r = await call("_probe_write", {"text": "e", "reads_skool": True})
         assert r.is_error and quota.PLANS_URL in r.content[0].text

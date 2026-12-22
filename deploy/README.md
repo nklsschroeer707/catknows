@@ -522,7 +522,8 @@ never reach the counter. The dry run counts nobody.
   refusal, bad argument), a confirm that wrote nothing and a draft that needed
   no Skool call cost nothing; the request is taken up front and given back.
   A draft that read Skool (a reply's target, a member list) counts once, also
-  when it refuses, and its confirm is then free. Before counting or
+  when it refuses, and its first confirm is then free. Only the first
+  confirm of a draft that writes nothing is given back; retries count. Before counting or
   refusing, the server rereads which Skool account is connected, so an upgrade
   with a newly connected Skool account counts from the next call, not after
   the 4 h client rebuild.
