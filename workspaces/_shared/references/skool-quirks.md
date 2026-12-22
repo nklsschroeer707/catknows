@@ -57,7 +57,7 @@
   notify anyone. A userId is `skool_id` in `get_member_profile`; your
   own is in `workspaces/_config/me.md` once you've set it up.
 - **Post categories ("labels")** are ids, not names, where a tool takes one
-  (`create_post`'s `labels`, `rename_category`). Every `list_posts` row carries
+  (`create_post`'s `labels`, `edit_category`). Every `list_posts` row carries
   its `category_id` and its `category` name, so read the id there. To filter, pass the name: `list_posts(category="feedback")`.
 - **Post attachments (PDFs etc.):** the post list only carries attachment
   *ids* in `metadata.attachments`. `get_post` returns the links as

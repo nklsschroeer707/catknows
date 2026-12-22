@@ -29,6 +29,23 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   "@Anna, ..." when only the first name is meant.
 
 ### Changed
+- **Fifteen rarely used tools are now four.** Tool names change, so an AI
+  that remembered the old names finds the new ones in the list:
+  - `mark_read` replaces `mark_chat_read`, `mark_all_chats_read`,
+    `mark_chat_unread`, `mark_notification_read` and
+    `mark_all_notifications_read` (`kind` chat or notification, an `id` for
+    one or none for all, `unread` for one).
+  - `edit_sidebar_link` replaces `create_sidebar_link`,
+    `update_sidebar_link` and `delete_sidebar_link` (`action` add, update,
+    delete).
+  - `edit_about_media` replaces `add_about_media`, `move_about_media` and
+    `remove_about_media` (`action` add, move, remove).
+  - `edit_category` replaces `create_category`, `rename_category`,
+    `move_category` and `delete_category` (`action` create, rename, move,
+    delete).
+  Each keeps its draft, its checks and its warnings. The `last` option of
+  the old chat mark (its effect was never verified) is not offered any more.
+  36 tools without the write switch, 76 with it (was 87).
 - **Editing a lesson keeps its video.** When you change a page's text or
   title, catknows reads the page again first and sends its video, typed
   transcript and attachments along, so an edit cannot quietly remove them.

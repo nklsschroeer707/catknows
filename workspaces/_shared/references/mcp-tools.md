@@ -41,7 +41,7 @@ The only way workspaces touch Skool. Never import the Python client directly.
 | `get_notifications` | limit=30, category="", community_slug="", cursor="" | your bell, newest first: kind, who, when, community slug, text preview, `target` (post_id, comment_id, post_name, url). **"What just happened?" starts here**, then read each target with `get_post` / `get_post_comments`. Does not mark anything read. limit max 30, older via `cursor`; category = mentions\|comments\|following\|requests\|new_posts\|recordings |
 | `pull_to_vault` | slug, vault_dir, include_comments | full community → Obsidian Markdown vault. Stops with an error (in the comments loop: how far it got) on HTTP 401/403/429, a repeated 202 or Skool's security question and requests nothing more: tell the user, don't restart it |
 | `get_notification_settings` | — | the account's own notification switches as `settings` (key → `on`/`off`): `chat-emails`, `new-follower`, `global-likes`. Change one with `set_notification_setting` |
-| `get_sidebar_links` | slug | the community's sidebar links in order: `position` (1-based, what `update_sidebar_link`/`delete_sidebar_link` take), `label`, `url` |
+| `get_sidebar_links` | slug | the community's sidebar links in order: `position` (1-based, what `edit_sidebar_link` takes), `label`, `url` |
 | `update_catknows` | confirm=false | update the local install from GitHub — draft-first: without confirm it only reports what's new; after an update the human must reconnect their AI client |
 
 On the **hosted** server (mcp.catknows.app) one more read tool appears:
@@ -192,9 +192,7 @@ or category it is.
 |---|---|---|
 | `vote_post` | slug, post_id, old="", new="up", confirm | like a post (`old=""`, `new="up"`) or take the like back (`old="up"`, `new=""`). Those are the only two values; no downvote; `old` and `new` must differ |
 | `pin_post` | slug, post_id, pinned=true, confirm | pin a post to the top of the feed, `pinned=false` unpins it. Group admins in the web client. Pinning to a course page is not built |
-| `create_category` | slug, display_name, default_sort, post_write_role, confirm | new feed category. Name ≤ 30 characters and 10 categories are the category form's limits (the server's are not known); the name is public. `default_sort`: `newest-cm` (Default), `newest`, `best-1w`, `best-1m`. `post_write_role`: 4 members and admins may post, 3 admins only. **No defaults, pick them with the human.** The answer carries the new id |
-| `rename_category` | slug, category_id, display_name, confirm | rename one category. `category_id` is the `category_id` of a `list_posts` row. Only the name is sent; **whether Skool keeps the sort and write role is not verified.** Re-sorting a category is not built |
-| `delete_category` | slug, category_id, migrate_to="", confirm | **PERMANENTLY** delete one category. `migrate_to` is the id of another category: its posts move there first. Leave it empty only for a category without posts (Skool's form makes you move them first). The draft shows ids only, not the name: make sure the human knows which category it is |
+| `edit_category` | slug, action=create\|rename\|move\|delete, category_id, display_name, default_sort, post_write_role, position, migrate_to, confirm | one tool for feed categories. `category_id` = the `category_id` of a `list_posts` row. **create**: `display_name` (≤ 30 characters, public; 10 categories is the form's limit, the server's is not known), `default_sort` `newest-cm` (Default), `newest`, `best-1w`, `best-1m`, `post_write_role` 4 members and admins may post, 3 admins only: **no defaults, pick them with the human**; the answer carries the new id. **rename**: only the name is sent, **whether Skool keeps the sort and write role is not verified**. **move**: `position` from 1, the draft shows the place it has now; Skool moves one place per request (about 15 s each). **delete** is PERMANENT: `migrate_to` = another category that gets its posts; empty only for a category without posts. The drafts show ids, not the name: make sure the human knows which category it is |
 | `update_about_description` | slug, description, confirm | **REPLACES** the public About text with exactly `description` (a blank text is refused). The format Skool wants (plain text or `[v2]` TipTap) is not documented; Skool's editor stops at 1000 plain characters. The draft shows the new text only, so **read the current About text first and show both to the human**: `about_text` of `get_community_about` |
 | `set_post_comments` | slug, post_id, enabled, confirm | comments off (`enabled=false`) or on for one post. No default. At least admins and moderators in the web client (the post's author: not known) |
 | `pin_comment` | slug, post_id, comment_id, pinned=true, confirm | pin a comment under its post (`comment_id` from `get_post_comments`), `pinned=false` unpins. The web client allows one pinned comment per post; **what a second pin does is not verified** |
@@ -205,22 +203,21 @@ Open: why the autopilot's `pinPost` got HTTP 400 once in 8 days (catknows sends
 vote whose `old` is wrong, who the server really lets pin or switch comments,
 and what each call answers. Details: docs/API.md §5.12.
 
-### Chat read marks
+### Read marks: chats and notifications
 
-Same draft-first rule: `confirm=false` changes nothing **and does not contact
-Skool**, and the draft carries a fixed `not_verified` text: **show it to the human
-with the draft.** Read from Skool's page code, **not yet run live**. Both change
-what looks *unread*: anything that polls unread chats (`list_chat_channels` with
-`unread_only`) stops seeing them, so do not use them inside a flow that waits for
-unread chats. Ids must be real text, not only dots.
+`mark_read` is one tool for every read mark. Same draft-first rule:
+`confirm=false` changes nothing **and does not contact Skool**, and where the draft
+carries a fixed `not_verified` text, **show it to the human with the draft.** Marks
+change what looks *unread*: anything that polls unread chats (`list_chat_channels`
+with `unread_only`) stops seeing them, so do not use them inside a flow that waits
+for unread chats. Ids must be real text, not only dots.
 
 | Tool | Args | Does |
 |---|---|---|
-| `mark_chat_read` | channel_id, last="", confirm | mark ONE chat as read (`channel_id` from `list_chat_channels`). `last` is optional and sent as given: Skool's page sends the id of a chat message there, and nothing for the whole chat; **what the server does with it is not verified.** The draft shows the ids, not the participants |
-| `mark_all_chats_read` | confirm | marks **EVERY chat of the account** as read at once, in all communities: no channel, no community can be named. Say that in plain words to the human before confirming. Afterwards nothing looks unread |
+| `mark_read` | kind=chat\|notification, id="", unread=false, slug="", category="", confirm | **with `id`**: ONE chat (`channel_id` from `list_chat_channels`) or ONE bell entry (`id` from `get_notifications`, looked up among the newest 150) as read, or with `unread=true` as unread. **Without `id`**: EVERY chat of the account (all communities, nothing can narrow it), or EVERY notification (all communities, or one `slug`; optional `category` as in `get_notifications`). **The "all" marks cannot be undone** (the notification one was never run live): say so in plain words before confirming. `slug`/`category` only narrow all notifications; `unread` needs an `id` |
 
-Open: what `last` does, whether the other person sees a read mark, and what each call
-answers. Details: docs/API.md §5.13.
+Open: whether the other person sees a read mark, and what each call answers.
+Details: docs/API.md §5.13, §5.14.
 
 ### Added 2026-12-19: first contact, notifications, pictures, profile, order
 
@@ -231,20 +228,12 @@ was not stands in docs/API.md §5.14.
 | Tool | Args | Does |
 |---|---|---|
 | `start_dm` | slug, user_id, content, confirm | open the chat with ONE member you have no chat with yet, then send `content`. `slug` = a community you both are in. **A first message to a stranger is the riskiest thing an account can do on Skool: a few per day, never in a loop.** HTTP 429 = Skool's limit for new conversations: nothing was sent, stop for the day, do not retry. Returns `channel_id` and `new_conversation` (false = the chat existed, the message went into it). First contact itself is **not run live** |
-| `mark_chat_unread` | channel_id, confirm | mark ONE chat as unread for this account (undo: `mark_chat_read`) |
-| `mark_notification_read` | notification_id, read=true, confirm | mark ONE bell entry as read, or with `read=false` as unread. `notification_id` from `get_notifications`; looked up among the newest 150 |
-| `mark_all_notifications_read` | slug="", category="", confirm | marks EVERY notification as read (all communities, or one `slug`; optional `category` as in `get_notifications`). **Cannot be undone, never run live.** Say so in plain words before confirming |
 | `set_notification_setting` | key, enabled, confirm | one account-wide switch: `chat-emails`, `new-follower`, `global-likes` |
 | `set_community_images` | slug, icon="", cover="", favicon="", cover_small="", confirm | set the community's icon and/or cover. Each is a local file path (uploaded) or an `https://` address Skool already serves. The draft and the result carry the addresses in place before (`current` / `previous`): **keep them, that is the only way back.** `favicon`/`cover_small` only together with `icon`/`cover`, to put back exact old addresses |
-| `add_about_media` | slug, image, confirm | add ONE picture (local file) to the About page's media strip. Videos are not built |
-| `move_about_media` | slug, attachment_id, move=-1, confirm | move one About media item one place: `-1` towards the front, `1` towards the back. `attachment_id` from `get_community_about` → `media` |
-| `remove_about_media` | slug, attachment_id, confirm | remove one About media item (the file stays on Skool's servers, the strip loses it) |
+| `edit_about_media` | slug, action=add\|move\|remove, image="", attachment_id="", move=-1, confirm | the About page's media strip. **add**: ONE picture (`image` = local file), at the end; videos are not built. **move**: one item one place, `move=-1` towards the front, `1` towards the back. **remove**: one item (the file stays on Skool's servers, the strip loses it). `attachment_id` from `get_community_about` → `media` |
 | `update_my_profile` | bio, location, website, instagram, facebook, linkedin, twitter, youtube, tiktok, myers_briggs, confirm | change the OWN profile: only the fields you pass. Bio at most 150 characters, links must be `https://`. An empty value changes nothing (clearing a field is not built). Result carries `previous`. Name, e-mail, password and payment are out of reach on purpose |
 | `duplicate_course_item` | item_id, confirm | duplicate one page or one folder (with its pages) next to the original; the copy is a **draft** named "(Copy) …". Not for whole courses |
-| `move_category` | slug, category_id, position, confirm | put one category at `position` (1 = first). The draft shows the place it has now. Skool moves one place per request, so several places take several requests of about 15 s each |
-| `create_sidebar_link` | slug, url, label, confirm | add one link to the community's sidebar (at the end) |
-| `update_sidebar_link` | slug, position, url, label, confirm | replace the link at `position` (from `get_sidebar_links`): both url and label are sent |
-| `delete_sidebar_link` | slug, position, confirm | delete the link at `position` (the draft shows its label and address); the ones behind it move up by one, so read `get_sidebar_links` again before the next change |
+| `edit_sidebar_link` | slug, action=add\|update\|delete, position=0, url="", label="", confirm | the community's sidebar links. **add**: `url` + `label` at the end. **update**: the link at `position` (from `get_sidebar_links`, 1-based); url and label are both sent, the draft shows the link now as `current`. **delete**: the link at `position` (the draft shows its label and address); the ones behind it move up by one, so read `get_sidebar_links` again before the next change |
 
 ## Rules of thumb
 

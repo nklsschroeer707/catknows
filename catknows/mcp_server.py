@@ -1509,6 +1509,11 @@ def _csv_arg(value: str) -> list[str]:
 
 if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
+    # The actions behind the merged tools (mark_read, edit_sidebar_link,
+    # edit_about_media, edit_category): plain functions with the audit
+    # context, not registered. The audit line names the action that wrote.
+    _action = _with_audit_context
+
     # Every draft that carries prose to a human carries this too. The server
     # cannot rewrite anything itself (no model here), so it asks the client's
     # model to do the pass before the user ever sees the text. Patterns from
@@ -2768,7 +2773,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         return {"status": "pinned" if pinned else "unpinned", "post_id": post_id,
                 "answer": _safe_raw(answer)}
 
-    @mcp.tool()
+    @_action
     def create_category(community_slug: str, display_name: str, default_sort: str,
                         post_write_role: int, confirm: bool = False) -> dict:
         """Create a feed category (Skool calls it a label) in the community, as the logged-in user.
@@ -2794,7 +2799,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             post_write_role=post_write_role)
         return {"status": "created", "category": _safe_raw(created)}
 
-    @mcp.tool()
+    @_action
     def rename_category(community_slug: str, category_id: str, display_name: str,
                         confirm: bool = False) -> dict:
         """Rename an EXISTING feed category (Skool calls it a label), as the logged-in user.
@@ -2814,7 +2819,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         updated = client.rename_category(category_id, display_name)
         return {"status": "renamed", "category": _safe_raw(updated)}
 
-    @mcp.tool()
+    @_action
     def delete_category(community_slug: str, category_id: str, migrate_to: str = "",
                         confirm: bool = False) -> dict:
         """PERMANENTLY delete a feed category (Skool calls it a label). This cannot be undone.
@@ -3116,7 +3121,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         "chats (list_chat_channels with unread_only, a poller) sees none afterwards."
     )
 
-    @mcp.tool()
+    @_action
     def mark_chat_read(channel_id: str, last: str = "", confirm: bool = False) -> dict:
         """Mark ONE chat (DM channel) as read for the logged-in account, so its unread counter drops.
 
@@ -3140,7 +3145,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         return {"status": "marked_read", "channel_id": channel_id,
                 "answer": _safe_raw(answer)}
 
-    @mcp.tool()
+    @_action
     def mark_all_chats_read(confirm: bool = False) -> dict:
         """Mark ALL chats of the logged-in account as read at once: every chat in every community, not one.
 
@@ -3231,7 +3236,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 "new_conversation": bool((opened or {}).get("created")),
                 "message": _safe_raw(sent)}
 
-    @mcp.tool()
+    @_action
     def mark_chat_unread(channel_id: str, confirm: bool = False) -> dict:
         """Mark ONE chat (DM channel) as unread for the logged-in account, to come back to it later.
 
@@ -3248,7 +3253,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         return {"status": "marked_unread", "channel_id": channel_id,
                 "answer": _safe_raw(answer)}
 
-    @mcp.tool()
+    @_action
     def mark_notification_read(notification_id: str, read: bool = True,
                                confirm: bool = False) -> dict:
         """Mark ONE notification as read, or as unread again with read=false.
@@ -3275,7 +3280,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         return {"status": "marked_read" if read else "marked_unread",
                 "notification_id": notification_id, "answer": _safe_raw(answer)}
 
-    @mcp.tool()
+    @_action
     def mark_all_notifications_read(community_slug: str = "", category: str = "",
                                     confirm: bool = False) -> dict:
         """Mark ALL notifications as read at once: of the whole account, or of one community. NOT reversible.
@@ -3375,7 +3380,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             cover=addresses.get("cover", ""), cover_small=addresses["cover_small"])
         return {"status": "updated", "previous": current, "sent": sent}
 
-    @mcp.tool()
+    @_action
     def add_about_media(community_slug: str, image: str, confirm: bool = False) -> dict:
         """Add a picture to the community's public About page (appended at the end). Admins only.
 
@@ -3397,7 +3402,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                                         client.file_urls(file_obj))
         return {"status": "added", "file_id": file_obj["id"], "answer": _safe_raw(answer)}
 
-    @mcp.tool()
+    @_action
     def move_about_media(community_slug: str, attachment_id: str, move: int = -1,
                          confirm: bool = False) -> dict:
         """Move one picture or video of the About page one place: move=-1 forward, move=1 back.
@@ -3420,7 +3425,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         return {"status": "moved", "attachment_id": attachment_id, "move": move,
                 "answer": _safe_raw(answer)}
 
-    @mcp.tool()
+    @_action
     def remove_about_media(community_slug: str, attachment_id: str,
                            confirm: bool = False) -> dict:
         """Remove one picture or video from the community's About page. Admins only.
@@ -3501,7 +3506,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 "next_step": "get_course_tree shows the copy and its id.",
                 "answer": _safe_raw(answer)}
 
-    @mcp.tool()
+    @_action
     def move_category(community_slug: str, category_id: str, position: int,
                       confirm: bool = False) -> dict:
         """Move a post category to another place in the community's category list. Admins only.
@@ -3530,7 +3535,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         return {"status": "moved", "category_id": category_id, "from_place": old,
                 "to_place": position, "answer": _safe_raw(answer)}
 
-    @mcp.tool()
+    @_action
     def create_sidebar_link(community_slug: str, url: str, label: str,
                             confirm: bool = False) -> dict:
         """Add a link to the community's sidebar (the "Links" box), at the end. Admins only.
@@ -3555,7 +3560,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         link = links[position - 1] or {}
         return {"label": link.get("label") or "", "url": link.get("url") or ""}
 
-    @mcp.tool()
+    @_action
     def update_sidebar_link(community_slug: str, position: int, url: str, label: str,
                             confirm: bool = False) -> dict:
         """Replace one sidebar link of a community: both its address and its label. Admins only.
@@ -3576,7 +3581,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         return {"status": "updated", "position": position, "previous": current,
                 "answer": _safe_raw(answer)}
 
-    @mcp.tool()
+    @_action
     def delete_sidebar_link(community_slug: str, position: int,
                             confirm: bool = False) -> dict:
         """Delete one sidebar link of a community. Admins only.
@@ -3595,6 +3600,106 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         answer = _get_client().delete_sidebar_link(community_slug, position)
         return {"status": "deleted", "position": position, "deleted": link,
                 "answer": _safe_raw(answer)}
+
+    # -- merged tools: one entry in the catalog for a family of rare actions -----
+    # Each dispatches to the actions above, which keep their checks, drafts and
+    # not_verified texts unchanged.
+
+    def _pick(action: str, allowed: tuple[str, ...]) -> str:
+        action = (action or "").strip().lower()
+        if action not in allowed:
+            raise ValueError(f"action must be one of: {', '.join(allowed)}.")
+        return action
+
+    @mcp.tool()
+    def mark_read(kind: str, id: str = "", unread: bool = False, community_slug: str = "",
+                  category: str = "", confirm: bool = False) -> dict:
+        """Mark chats or notifications as read for the logged-in account, or one of them unread again.
+
+        kind: chat or notification. id: one channel_id (list_chat_channels) or
+        notification id (get_notifications). Without id: ALL chats of the
+        account, or all notifications (community_slug and category, e.g.
+        mentions, narrow them); that cannot be undone, tell the user plainly.
+        unread=true marks the one id unread.
+        """
+        kind = _pick(kind, ("chat", "notification"))
+        scoped = community_slug or category
+        if unread and not id:
+            raise ValueError("unread=true needs one id: only a single chat or "
+                             "notification can be marked unread.")
+        if scoped and (id or kind == "chat"):
+            raise ValueError("community_slug and category only narrow ALL notifications "
+                             "(kind=notification without id).")
+        if kind == "chat":
+            if not id:
+                return mark_all_chats_read(confirm=confirm)
+            if unread:
+                return mark_chat_unread(id, confirm=confirm)
+            return mark_chat_read(id, confirm=confirm)
+        if not id:
+            return mark_all_notifications_read(community_slug, category, confirm=confirm)
+        return mark_notification_read(id, read=not unread, confirm=confirm)
+
+    @mcp.tool()
+    def edit_sidebar_link(community_slug: str, action: str, position: int = 0, url: str = "",
+                          label: str = "", confirm: bool = False) -> dict:
+        """Add, replace or delete a link in the community's sidebar (the "Links" box). Admins only.
+
+        action: add (at the end), update or delete. position: the link's place
+        in get_sidebar_links, from 1; read the links right before, places shift
+        after a delete. url (https://...) and label (the text members see):
+        update sends both, so pass the old value of the one that stays.
+        """
+        action = _pick(action, ("add", "update", "delete"))
+        if action == "add":
+            return create_sidebar_link(community_slug, url, label, confirm=confirm)
+        if action == "update":
+            return update_sidebar_link(community_slug, position, url, label, confirm=confirm)
+        return delete_sidebar_link(community_slug, position, confirm=confirm)
+
+    @mcp.tool()
+    def edit_about_media(community_slug: str, action: str, image: str = "",
+                         attachment_id: str = "", move: int = -1,
+                         confirm: bool = False) -> dict:
+        """Add, move or remove a picture or video on the community's public About page. Admins only.
+
+        action: add (image = ONE local picture file, appended at the end; videos
+        are not built), move (one place: move=-1 forward, 1 back) or remove
+        (note its address first if it may come back). attachment_id: from
+        `media` of get_community_about.
+        """
+        action = _pick(action, ("add", "move", "remove"))
+        if action == "add":
+            return add_about_media(community_slug, image, confirm=confirm)
+        if action == "move":
+            return move_about_media(community_slug, attachment_id, move, confirm=confirm)
+        return remove_about_media(community_slug, attachment_id, confirm=confirm)
+
+    @mcp.tool()
+    def edit_category(community_slug: str, action: str, category_id: str = "",
+                      display_name: str = "", default_sort: str = "",
+                      post_write_role: int = 0, position: int = 0, migrate_to: str = "",
+                      confirm: bool = False) -> dict:
+        """Create, rename, move or delete a feed category (Skool calls it a label). Admins only.
+
+        action: create, rename, move or delete. category_id: the `category_id`
+        of a list_posts row. display_name: at most 30 characters, public.
+        create also needs default_sort (newest-cm = Default, newest, best-1w,
+        best-1m) and post_write_role (4 members and admins post, 3 admins
+        only): no defaults, choose them with the user. move: position = the new
+        place, from 1 (one request per place). delete is PERMANENT: migrate_to
+        = another category that gets its posts, empty only for one without.
+        """
+        action = _pick(action, ("create", "rename", "move", "delete"))
+        if action == "create":
+            return create_category(community_slug, display_name, default_sort,
+                                   post_write_role, confirm=confirm)
+        if action == "rename":
+            return rename_category(community_slug, category_id, display_name,
+                                   confirm=confirm)
+        if action == "move":
+            return move_category(community_slug, category_id, position, confirm=confirm)
+        return delete_category(community_slug, category_id, migrate_to, confirm=confirm)
 
 
 # -- tool annotations ----------------------------------------------------------
@@ -3625,14 +3730,12 @@ _DESTRUCTIVE = {
     "publish_course", "move_course_item", "delete_course_item", "review_join_request",
     "set_member_tier", "remove_members",
     "create_calendar_event", "update_calendar_event", "delete_calendar_event",
-    "vote_post", "pin_post", "create_category", "rename_category", "delete_category",
+    "vote_post", "pin_post", "edit_category",
     "update_about_description", "set_post_comments", "pin_comment", "follow_post",
-    "mark_chat_read", "mark_all_chats_read",
+    "mark_read",
     "set_course_drip", "move_course_to_folder", "create_course_share_key", "import_course",
-    "start_dm", "mark_chat_unread", "mark_notification_read", "mark_all_notifications_read",
-    "set_notification_setting", "set_community_images", "add_about_media",
-    "move_about_media", "remove_about_media", "update_my_profile", "duplicate_course_item",
-    "move_category", "create_sidebar_link", "update_sidebar_link", "delete_sidebar_link",
+    "start_dm", "set_notification_setting", "set_community_images", "edit_about_media",
+    "update_my_profile", "duplicate_course_item", "edit_sidebar_link",
     "set_tier_benefits", "set_join_questions",
 }
 

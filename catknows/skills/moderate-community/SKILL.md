@@ -113,8 +113,8 @@ with no chat yet is first contact, see below.
   says the limit for new chats is reached, stop for today.
 - **Attachments** are file paths on the machine catknows runs on. Where
   there are none, the user adds the file in Skool.
-- **Marking as read** only when the user asks. `mark_all_chats_read` covers
-  every chat in every community of the account; say that first.
+- **Marking as read** only when the user asks. `mark_read` without an id
+  covers every chat in every community of the account; say that first.
 - **Private.** Quote only what the task needs. A DM goes into a post, a
   comment or a file only when the user asks for exactly that.
 

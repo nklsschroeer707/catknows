@@ -1585,9 +1585,9 @@ post_write_role)`, `rename_category(category_id, display_name)`,
 `update_about_description(slug, description)`, `set_post_comments(post_id, *,
 enabled)`, `pin_comment(post_id, comment_id, pinned=True)` and
 `follow_post(post_id, follow=True)`; each returns Skool's answer as it is. The
-`vote_post`, `pin_post`, `create_category`, `rename_category`, `delete_category`,
-`update_about_description`, `set_post_comments`, `pin_comment` and `follow_post`
-MCP tools (behind `CATKNOWS_ALLOW_WRITE=1`) are draft-first: `confirm=false`
+`vote_post`, `pin_post`, `edit_category` (actions create, rename, delete; move
+§5.14), `update_about_description`, `set_post_comments`, `pin_comment` and
+`follow_post` MCP tools (behind `CATKNOWS_ALLOW_WRITE=1`) are draft-first: `confirm=false`
 contacts nobody and returns what would be sent, and for every action with a
 side effect nobody verified it also carries a fixed `not_verified` text. A
 security question (§3) is never swallowed and never retried. The audit line
@@ -1712,8 +1712,8 @@ Implemented as `SkoolClient.mark_chat_read(channel_id, last=None)`,
 `mark_all_chats_read()`, `search_members(slug, query)` and
 `file_download_url(file_id, expire=None)`. The first two return Skool's answer as
 it is; `search_members` returns the answer object, `file_download_url` the link.
-The `mark_chat_read` and `mark_all_chats_read` MCP tools (behind
-`CATKNOWS_ALLOW_WRITE=1`) are draft-first and flagged destructive: `confirm=false`
+The MCP tool `mark_read` (kind `chat`, with or without an id; behind
+`CATKNOWS_ALLOW_WRITE=1`) is draft-first and flagged destructive: `confirm=false`
 contacts nobody and returns what would be sent plus a fixed `not_verified` text.
 The `search_members` and `get_file_download_url` tools are read tools, always on,
 flagged read-only; `search_members(slug, query, limit=7)` returns at most
@@ -1819,12 +1819,12 @@ An uploaded file's renditions come from `GET /files?ids={fileId}` →
 the upload the smaller ones may be missing, then the original address is sent
 in their place.
 
-Tools: `start_dm`, `mark_chat_unread`, `mark_notification_read`,
-`mark_all_notifications_read`, `get_notification_settings`,
-`set_notification_setting`, `set_community_images`, `add_about_media`,
-`move_about_media`, `remove_about_media`, `update_my_profile`,
-`duplicate_course_item`, `move_category`, `get_sidebar_links`,
-`create_sidebar_link`, `update_sidebar_link`, `delete_sidebar_link`. Tests:
+Tools: `start_dm`, `mark_read` (chat unread, one or all notifications),
+`get_notification_settings`, `set_notification_setting`, `set_community_images`,
+`edit_about_media` (add, move, remove), `update_my_profile`,
+`duplicate_course_item`, `edit_category` (move), `get_sidebar_links`,
+`edit_sidebar_link` (add, update, delete). The rare marks and edits
+share these four tools; the Python functions behind them keep the old names. Tests:
 `test_write_gaps.py`.
 
 Open: a first contact and its limit; "mark all"; what a member sees of an

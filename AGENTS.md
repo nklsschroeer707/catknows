@@ -52,7 +52,7 @@ server over stdio — this is catknows' primary direction: **the bridge between
 Skool and any MCP-capable tool** (Claude, Codex, Cursor, …). It's a thin wrapper
 over `SkoolClient`; don't duplicate client logic in it.
 
-- The server registers **36 tools** by default and **87 tools** with
+- The server registers **36 tools** by default and **76 tools** with
   `CATKNOWS_ALLOW_WRITE=1`. `test_mcp_tools_doc.py` counts both against the
   running server and fails if this file, the README or the `catknows-update`
   skill says another number.
@@ -75,16 +75,21 @@ over `SkoolClient`; don't duplicate client logic in it.
   `set_course_drip`, `move_course_to_folder`, `create_course_share_key`,
   `import_course`), the calendar writers (`create_calendar_event`,
   `update_calendar_event`, `delete_calendar_event`), the small post actions
-  (`vote_post`, `pin_post`, `create_category`, `rename_category`, `delete_category`,
-  `update_about_description`, `set_post_comments`, `pin_comment`,
-  `follow_post`, `move_category`, `create_sidebar_link`, `update_sidebar_link`,
-  `delete_sidebar_link`), the chat and notification marks (`mark_chat_read`,
-  `mark_all_chats_read`, `mark_chat_unread`, `mark_notification_read`,
-  `mark_all_notifications_read`, `set_notification_setting`), first contact by
-  DM (`start_dm`), the community's pictures and About media
-  (`set_community_images`, `add_about_media`, `move_about_media`,
-  `remove_about_media`), the own profile (`update_my_profile`) and
-  `duplicate_course_item`: **only registered when `CATKNOWS_ALLOW_WRITE=1`**.
+  (`vote_post`, `pin_post`, `edit_category`, `update_about_description`,
+  `set_post_comments`, `pin_comment`, `follow_post`, `edit_sidebar_link`),
+  the read marks (`mark_read`) and `set_notification_setting`, first contact
+  by DM (`start_dm`), the community's pictures and About media
+  (`set_community_images`, `edit_about_media`), the own profile
+  (`update_my_profile`) and `duplicate_course_item`: **only registered when
+  `CATKNOWS_ALLOW_WRITE=1`**.
+- **Rare actions share one tool** (each tool costs every client catalog
+  space on every request): `mark_read` (kind chat|notification, id or all,
+  unread), `edit_sidebar_link` (add|update|delete), `edit_about_media`
+  (add|move|remove), `edit_category` (create|rename|move|delete). The
+  actions behind them (`mark_chat_read`, `create_category`, ...) stay plain
+  module functions marked `@_action`: audit context, not registered, same
+  checks, drafts and `not_verified` texts; the audit line names the action.
+  A new rare action joins one of these tools instead of becoming a tool.
   They're draft-first — `confirm=false` returns the draft without writing;
   `confirm=true` actually writes. **The server enforces it** (`_draft_gate`):
   a call over MCP with `confirm=true` runs only if the same tool returned the

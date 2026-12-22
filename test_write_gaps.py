@@ -535,12 +535,10 @@ def test_an_archived_community_is_refused_before_any_write():
 def test_every_new_tool_is_annotated():
     from catknows import mcp_server as m
 
-    writers = {"start_dm", "mark_chat_unread", "mark_notification_read",
-               "mark_all_notifications_read", "set_notification_setting",
-               "set_community_images", "add_about_media", "move_about_media",
-               "remove_about_media", "update_my_profile", "duplicate_course_item",
-               "move_category", "create_sidebar_link", "update_sidebar_link",
-               "delete_sidebar_link"}
+    # The rare marks and edits are actions behind four merged tools.
+    writers = {"start_dm", "mark_read", "set_notification_setting",
+               "set_community_images", "edit_about_media", "update_my_profile",
+               "duplicate_course_item", "edit_category", "edit_sidebar_link"}
     assert writers <= m._DESTRUCTIVE and not writers & m._READ_ONLY
     assert {"get_notification_settings", "get_sidebar_links"} <= m._READ_ONLY
 

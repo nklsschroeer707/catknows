@@ -271,7 +271,7 @@ env var in the MCP config:
 ```
 
 Without the flag the server has **36 tools** and your AI can't even see the
-write tools; with it, **87 tools**. With the flag, three guards remain: your
+write tools; with it, **76 tools**. With the flag, three guards remain: your
 MCP client asks permission before every tool call, the tools are draft-first
 (the AI must show you the draft, then call again with `confirm=true`; the
 server refuses a `confirm=true` that comes before its draft), and
