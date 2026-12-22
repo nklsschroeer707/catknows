@@ -75,7 +75,8 @@ take one call, and answers are shorter. 35 tools without the write switch,
   on confirm when exactly one member fits, names of up to four words
   ("@The Skool Cat") included. A reply tags the author of the
   comment it answers. A post needs a category, by name or id. No comment
-  under a deleted post, no second reply where you already answered, the
+  under a deleted post, no second reply where you already answered or with
+  the same text you already posted there, the
   email to all members at most once every 72 hours. The lookups run on
   confirm; a draft costs no extra call.
 - **Editing a lesson keeps its video,** its typed transcript and its

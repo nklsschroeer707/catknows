@@ -2563,6 +2563,26 @@ class SkoolClient:
         """Your own user object (docs/API.md §4). Only bare ``/self`` works."""
         return self.http.get_api2("/self")
 
+    def my_id(self) -> str:
+        """The logged-in account's user id, without a request when the session has it.
+
+        Skool's ``auth_token`` is a JWT whose payload carries ``user_id`` (the
+        autopilot reads it the same way in production). Its signature is not
+        checked: it is the account's own cookie, and this only answers "is
+        that comment mine?". Without a readable token: ``/self``.
+        """
+        import base64
+
+        token = getattr(getattr(self.http, "session", None), "auth_token", "") or ""
+        try:
+            part = token.split(".")[1]
+            uid = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))).get("user_id")
+        except (IndexError, ValueError, AttributeError, TypeError):
+            uid = ""
+        if isinstance(uid, str) and re.fullmatch(r"[0-9a-f]{32}", uid):
+            return uid
+        return (self.self_user() or {}).get("id", "")
+
     def self_groups(self, *, all_pages: bool = True) -> list[dict]:
         """Every community you're in, with your role (docs/API.md §4).
 
@@ -2919,7 +2939,7 @@ class SkoolClient:
         top = parent_comment_id if top == post_id else top
         tree = self.comments(post_id, self.group_id_for(community_slug))
         thread = _thread(tree, top)
-        me = (self.self_user() or {}).get("id", "")
+        me = self.my_id()
         node = next((p for p in thread if p.get("id") == parent_comment_id), {})
         author = node.get("user_id") or (node.get("user") or {}).get("id") \
             or target.get("user_id", "")
@@ -2935,6 +2955,11 @@ class SkoolClient:
             if name:
                 out["content"] = f"[@{name}](obj://user/{author}) {out['content']}"
                 out["tagged"] = [name] + out["tagged"]
+        same = _same_text_by(thread, me, top, (content, out["content"]))
+        if same:
+            return {**out, "stop": "already_posted", "your_reply": same,
+                    "why": ("You already posted this same text in this thread. "
+                            "Nothing was sent.")}
         return out
 
     def post_checks(self, community_slug: str, content: str, *, labels: str = "",
@@ -3552,6 +3577,30 @@ def _notify_all(group: dict):
             if src.get(key):
                 return src[key]
     return None
+
+
+_TAG = re.compile(r"\[@([^\]\n]*)\]\(obj://user/[^)\s]*\)")
+
+
+def _comparable(text: str) -> str:
+    """A comment text for "is it the same?": tags as their names, case and spacing ignored."""
+    return " ".join(_TAG.sub(r"@\1", text or "").casefold().split())
+
+
+def _same_text_by(thread: list[dict], me: str, parent_id: str, texts) -> dict:
+    """The sender's reply in the thread of ``parent_id`` with one of ``texts``, or {}.
+
+    ``thread`` is the top-level comment and every reply under it (`_thread`);
+    the comment itself is not a reply to it. Texts are compared normalised.
+    """
+    want = {_comparable(t) for t in texts if t}
+    if not me or not want:
+        return {}
+    for p in thread:
+        if p.get("user_id") == me and p.get("id") != parent_id \
+                and _comparable((p.get("metadata") or {}).get("content", "")) in want:
+            return {"comment_id": p.get("id", ""), "created_at": p.get("created_at", "")}
+    return {}
 
 
 def _own_reply_after(thread: list[dict], me: str, author: str) -> dict:

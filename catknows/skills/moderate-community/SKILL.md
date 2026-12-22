@@ -51,7 +51,8 @@ React to these, do not redo them by hand.
   when the user asked for that email in so many words. Point it out in the
   draft.
 - **Stopped confirms.** Status `post_deleted`, `comment_deleted`,
-  `already_answered` (shows `your_reply`, offer an edit instead) or
+  `already_answered` or `already_posted` (shows `your_reply`, offer an edit
+  instead) or
   `email_cooldown` (shows `email_allowed_again_at`, offer to post without
   the email): nothing was sent. Tell the user the reason.
 - **Polls.** Check the option list in the draft. A comma inside an option

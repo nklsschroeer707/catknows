@@ -1289,6 +1289,16 @@ object. (`?follow=true` subscribes you to the thread.)
   `already_answered` and shows that reply (`your_reply`). A reply of the
   sender's that tags only somebody else doesn't count. There is no override:
   edit the earlier reply instead.
+- **Already posted:** a reply whose text (tags read as their names, case and
+  spacing ignored) is the same as one of the sender's replies in that thread
+  stops with `already_posted` and `your_reply`, also when the thread reopened
+  (a live double reply, 2026-12-22). Uses the thread read above, no extra
+  request. A top-level comment has no thread read and no such check.
+- **Who is the sender:** the session token's `user_id` (a JWT claim, as the
+  autopilot reads it), `/self` only when the token can't be read. A reply's
+  confirm reads the post, the comment replied to (cached from the draft), the
+  group (needed for the write anyway) and the comment tree; the separate
+  `/self` read is gone.
 - **Tag the author:** a reply to a top-level comment starts with a tag of that
   comment's author, unless it is the sender or the text tags them already
   (Skool's own reply button does the same; a plain reply notifies nobody). A

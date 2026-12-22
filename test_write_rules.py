@@ -253,6 +253,35 @@ def test_already_answered_stops_with_the_earlier_reply():
     assert out["your_reply"]["content"] == "answer one", out
 
 
+def test_the_same_text_twice_is_refused_even_when_the_thread_reopened():
+    # Live 2026-12-22 the same reply went out twice. Their newer comment
+    # reopens the thread, but the identical text of ours stops it.
+    tree = _tree(_node(TOP, ANN, "Ann", "Lee", "2026-12-20T10:00:00Z", "question?", [
+        _node(MINE, ME, "Me", "Self", "2026-12-20T11:00:00Z",
+              "[@Ann Lee](obj://user/u_ann)  Answer   one"),
+        _node("ann2", ANN, "Ann", "Lee", "2026-12-20T12:00:00Z", "follow-up?"),
+    ]))
+    c = _client(by_id=EXISTS, tree=tree)
+    out = c.comment_checks("s", POST, "answer ONE", TOP)
+    assert out["stop"] == "already_posted" and out["your_reply"]["comment_id"] == MINE, out
+    out = _client(by_id=EXISTS, tree=tree).comment_checks("s", POST, "answer two", TOP)
+    assert out["stop"] == "", out
+
+
+def test_my_id_comes_from_the_session_token_without_a_request():
+    import base64
+    import json
+    from types import SimpleNamespace
+
+    me = "a" * 32
+    body = base64.urlsafe_b64encode(json.dumps({"user_id": me}).encode()).decode().rstrip("=")
+    c = _client()
+    c.http.session = SimpleNamespace(auth_token=f"h.{body}.s")
+    assert c.my_id() == me and ("GET", "/self") not in c.http.log
+    c.http.session = SimpleNamespace(auth_token="not-a-jwt")
+    assert c.my_id() == ME and ("GET", "/self") in c.http.log, "falls back to /self"
+
+
 def test_a_newer_comment_of_theirs_reopens_the_thread():
     tree = _tree(_node(TOP, ANN, "Ann", "Lee", "2026-12-20T10:00:00Z", "question?", [
         _node(MINE, ME, "Me", "Self", "2026-12-20T11:00:00Z", "answer one"),
