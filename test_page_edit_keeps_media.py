@@ -89,6 +89,27 @@ def test_explicit_fields_win_and_links_are_kept():
     assert sent["video_link"] == "https://youtu.be/x" and "transcript" not in sent, sent
 
 
+def test_an_empty_attachment_list_is_never_sent():
+    # Live 2026-12-22: a page PUT with resources "[]" (what create_course_item
+    # sets) answered 400 "invalid request body", so every edit of such a page failed.
+    c = _client()
+    tree = _tree()
+    tree["children"][1]["course"]["metadata"]["resources"] = "[]"
+    c.http.get_api2 = lambda path: (c.http.calls.append(("GET", path)), tree)[1]
+    c.update_course_item("p2", {"desc": "New"})
+    assert "resources" not in c.http.puts[0], c.http.puts[0]
+    c = _client()
+    c.update_course_item("p1", {"desc": "New", "resources": " [] "})
+    assert c.http.puts[0]["resources"] == PAGE_MD["resources"], "the page's own list is kept"
+    c = _client()
+    tree = _tree()
+    tree["children"][1]["course"]["metadata"]["resources"] = "[]"
+    c.http.get_api2 = lambda path: (c.http.calls.append(("GET", path)), tree)[1]
+    c.update_course_item("p2", {"desc": "New", "resources": ""})
+    assert "resources" not in c.http.puts[0], c.http.puts[0]
+    assert set(c.http.puts[0]) <= set(SkoolClient._PAGE_KEEP), "only the one list is carried"
+
+
 def test_folder_rename_and_course_unchanged():
     c = _client()
     c.update_course_item("f1", {"title": "New folder"})

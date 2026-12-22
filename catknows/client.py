@@ -2202,7 +2202,13 @@ class SkoolClient:
     # What a page PUT must repeat to keep it: Skool may drop an omitted page
     # field (docs/API.md §7.4), and the uploaded video and its attachments are
     # the expensive ones to lose.
+    # The one list of what a page PUT carries over; nothing else is added.
+    # PROVISIONAL until the live probe (2026-12-22) says which fields Skool
+    # takes: a PUT with resources "[]" answered 400 "invalid request body".
     _PAGE_KEEP = ("title", "desc", "video_id", "video_link", "transcript", "resources")
+    # Values that mean "nothing there": never carried over, `resources` "[]"
+    # (what create_course_item sets) above all.
+    _PAGE_EMPTY = (None, "", "[]", [], {})
 
     def _keep_page_fields(self, unit_id: str, fields: dict) -> dict:
         """The PUT body for a folder or page: `fields` plus what it already has.
@@ -2233,9 +2239,19 @@ class SkoolClient:
         if not find(self.course_tree(course_id)):
             raise ValueError("Nothing was changed: the page is no longer in its course.")
         md = found.get("metadata") or {}
-        out = {k: md[k] for k in self._PAGE_KEEP if md.get(k) not in (None, "")}
-        out.update(fields)
+        out = {k: md[k] for k in self._PAGE_KEEP if not self._page_empty(md.get(k))}
+        # An empty attachment list never goes out, not even from the caller:
+        # it is what Skool refused, and it would not replace the page's own list.
+        out.update({k: v for k, v in fields.items()
+                    if not (k == "resources" and self._page_empty(v))})
         return out
+
+    @classmethod
+    def _page_empty(cls, value) -> bool:
+        if isinstance(value, str):
+            value = value.strip()
+        return any(value == e and type(value) is type(e) for e in cls._PAGE_EMPTY) \
+            or value is None
 
     def set_course_state(self, course_id: str, published: bool) -> dict:
         """Publish (visible to members) or unpublish (draft) a course."""
