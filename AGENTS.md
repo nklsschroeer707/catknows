@@ -212,6 +212,16 @@ To add a skill, add a directory; its name must equal the frontmatter `name`.
 - `main` is public: nothing private, no names of other tools, tone per `BRAND.md`.
 - Frontmatter is plain `key: value` lines only; the loader refuses the rest.
 - `python test_skills_ext.py` reads every file back through a real MCP client.
+- Five skills, one per role: owners get `moderate-community`,
+  `community-checkup`, `build-a-course`; members get `understand-a-course`
+  and `community-scout`. Every name and description is loaded into every
+  conversation: keep descriptions short and trigger-precise.
+- The server also sends short `instructions` (`INSTRUCTIONS` in
+  `mcp_server.py`) on `initialize` and `server/discover`. Some clients ignore
+  them, so nothing may depend on them; they name the skills, so a new or
+  renamed skill goes there too. `python test_server_discover.py` checks both
+  doors (in-process and raw stdio), the 900-character bound and the skill
+  catalog budget.
 
 ## To add a new endpoint
 

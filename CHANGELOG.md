@@ -37,6 +37,22 @@ MCP client — a long-running MCP server keeps old code until reconnected.
     the end.
   A draft makes no more calls to Skool than before; the lookups run on
   confirm.
+- **Five skills, one per role.** For people who run a community:
+  `moderate-community` (posts, replies and DMs with you approving each text,
+  join requests, members waiting for an answer, welcomes, pinning and
+  cleanup; replaces `post-safely`, `message-safely` and
+  `review-join-requests`), `community-checkup` (numbers and members; now
+  includes `know-your-members`) and `build-a-course`. New, for every Skool
+  member, no own community needed: `understand-a-course` (read a course you
+  have access to, then a summary, answers, a quiz or a study plan) and
+  `community-scout` (compare communities, see what members keep asking, find
+  people worth knowing; it only reads). Your AI picks the right one by
+  itself. Because the skill files changed, a client that asked you to approve
+  a skill asks once more.
+- **The server introduces itself.** Clients that read server instructions
+  (ChatGPT, Claude Code and others) get a short note on connect: your own
+  Skool account, drafts first, one write at a time, and which skill fits
+  which request.
 
 ## 2026-12-22 (0.2.5)
 

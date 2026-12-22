@@ -1,6 +1,6 @@
 ---
 name: build-a-course
-description: Builds, edits, imports and publishes classroom courses in a Skool community through the catknows tools, with the user approving the outline and every text before it is written. Use when the user wants to create a course, add or change lessons, set a timed release, copy a course with a share key, or publish a course.
+description: Builds and changes classroom courses in a Skool community the user runs, with the user approving the outline and every text. Use when the user wants to create a course, add, edit or reorder lessons, set a timed release, copy a course with a share key, or publish one.
 ---
 
 # Build a course on Skool
@@ -13,16 +13,16 @@ what is there, and publish last.
 
 1. **Look first.** `get_classroom` lists the courses. `get_course_tree` shows
    one course with its folders, pages, ids, order and page texts.
-2. **Agree on the outline.** Write the plan as a list: course title, folders,
-   pages under each folder, one line on what each page says. Build nothing
-   before the user said yes to this outline.
+2. **Agree on the outline.** Course title, folders, pages under each folder,
+   one line on what each page says. Build nothing before the user said yes to
+   this outline.
 3. **Create the course.** `create_course` with `draft=true` (the default). A
    draft is invisible to members. `privacy`: 0 open to all members, 1 unlocks
    at a level (`min_access_level`), 2 private or tied to a tier (`min_tier`).
 4. **Add folders, then pages.** `create_course_item` with `folder=true` for a
    folder. For a page, pass the folder's id as `parent_id` (empty puts it
-   straight into the course). `content` is plain text. `video_link` embeds a
-   YouTube, Loom or Vimeo video on the page.
+   straight into the course). `video_link` embeds a YouTube, Loom or Vimeo
+   video.
 5. **Check the result.** Read `get_course_tree` again. The order in the tree
    is the order members see.
 6. **Publish.** `publish_course` only after the user said, for this course,
@@ -35,39 +35,40 @@ you get back what would be sent. Show that, wait for a yes, then call again
 with `confirm=true`. For page texts the user reads the full text, not a
 summary.
 
-catknows waits at least 15 seconds between two writes of the same account.
-A course with 20 pages takes more than five minutes. Say that at the start,
-send one call after another, never in parallel.
+Page `content` is plain text, one paragraph per line. Markdown symbols show up
+literally on the page, so write plain words without `**` or `#`.
+
+catknows waits at least 15 seconds between two writes of the same account. A
+course with 20 pages takes more than five minutes. Say that at the start,
+then send one call after another, never in parallel.
 
 ## Changing what is there
 
-- **Edit:** `update_course_item`. For a page, pass title AND content, both.
+- **Edit:** `update_course_item`. For a page, pass title AND content, both;
   Skool drops the one you leave out. Read the current values from
   `get_course_tree` first.
-- **Reorder:** `move_course_item`, `position` counts from 0. It does not
-  change the folder.
-- **Into or out of a folder:** `move_course_to_folder`. Pages only. Then fix
+- **Reorder:** `move_course_item`, `position` counts from 0. It keeps the
+  folder.
+- **Into or out of a folder:** `move_course_to_folder`, pages only. Then fix
   the order with `move_course_item`.
-- **Timed release:** `set_course_drip` works per page, not per course.
-  `enabled=true` needs `days` from 1 to 999: the page opens that many days
-  after a member joined.
+- **Timed release:** `set_course_drip` works per page. `enabled=true` needs
+  `days` from 1 to 999: the page opens that many days after a member joined.
 - **Delete:** `delete_course_item` cannot be undone. Deleting a folder keeps
   its pages, they move up into the course. Deleting a whole course needs an
-  extra email-code check from Skool, so let the user delete courses in Skool
-  themselves.
+  email-code check from Skool, so the user deletes courses in Skool.
 
 ## Copy a course with a share key
 
 - `create_course_share_key` gives the key of a course the user owns. The key
   is a password: whoever has it can copy the course into any community. Give
-  it only to the person the user names. Never put it in a post, a message, a
-  note or a file.
+  it only to the person the user names, never in a post, a message, a note
+  or a file.
 - `import_course` copies a course into the user's community. `clone_code` is
-  the 64-character key, `course_id` is its first 32 characters. Use a key
-  only if its owner gave it to the user for this.
-- The copy runs on Skool's side and can take a while. Only one import at a
-  time. Check `get_classroom` afterwards and tell the user whether the copy
-  is a draft or already visible.
+  the 64-character key, `course_id` its first 32 characters. Use a key only
+  if its owner gave it to the user for this.
+- The copy runs on Skool's side and can take a while. One import at a time.
+  Check `get_classroom` afterwards and tell the user whether the copy is a
+  draft or already visible.
 
 ## Stop signs
 
@@ -77,7 +78,7 @@ Stop and tell the user. Do not retry, do not work around it.
 - HTTP 403 or 429: Skool is pushing back. Pause all writing for this session.
 - 401 "action not permitted": this account may not edit the classroom here.
   Logging in again will not help.
-- No write tools at all: writing is switched off on this server. Hand the
-  user the finished outline and texts instead.
+- No write tools: writing is switched off on this server. Hand the user the
+  finished outline and texts instead.
 
 ᓚᘏᗢ
