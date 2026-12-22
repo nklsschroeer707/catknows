@@ -40,10 +40,11 @@ def main() -> None:
             f"{name}: rewriting must never be licence to invent"
         # Skool shows markdown bold and headings as raw symbols in comments
         # and DMs, and a text with several asks gets none of them answered.
-        for rule in ("no **bold**", "no # headings", "plain words", "exactly one ask"):
-            assert rule in out[HINT], f"{name}: style rule missing: {rule}"
+        for rule in ("no **bold**", "no # headings", "plain words", "exactly one ask",
+                     "stock ai words", "the user's own"):
+            assert rule in out[HINT].lower(), f"{name}: style rule missing: {rule}"
     # Short on purpose: it rides along with every prose draft.
-    assert len(m._HUMANIZE) < 700, len(m._HUMANIZE)
+    assert len(m._HUMANIZE) <= 260, len(m._HUMANIZE)
 
     # Settings-only edits carry no prose, so no nagging.
     out = _fn(m.update_course_item)("i1", privacy=1)

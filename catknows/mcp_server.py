@@ -1520,15 +1520,10 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     # model to do the pass before the user ever sees the text. Patterns from
     # Wikipedia's "Signs of AI writing" via github.com/blader/humanizer (MIT).
     _HUMANIZE = (
-        "Before showing this draft, rewrite it so it does not read as AI-written. "
-        "Drop: em dashes (use a comma or full stop), bold label lists, "
-        "'not just X but Y', forced groups of three, stock words (testament, "
-        "delve, showcase, vibrant, crucial, landscape, underscore, tapestry), "
-        "openers that announce the point ('Let's dive in', 'Here's the thing'), "
-        "and vague sign-offs. Keep every fact, number and name exactly as it is. "
-        "Match how the user writes if you have seen their writing. In a post, "
-        "comment or DM: plain words, no **bold**, no # headings, and exactly one "
-        "ask, at the end."
+        "Before showing it, make it read as the user's own: plain words, no em "
+        "dashes, no **bold**, no # headings, no stock AI words (delve, crucial, "
+        "vibrant), no announcing openers. Keep every fact, number and name. "
+        "Exactly one ask, at the end."
     )
 
     def _stopped(checks: dict) -> dict:
