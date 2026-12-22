@@ -296,6 +296,16 @@ def test_a_course_can_be_named_by_its_title():
         finally:
             m._get_client = real
         assert c.trees == ["c" * 32] and out["course"] == "The Course", (name, c.trees)
+        partial = name == "the c"
+        assert out.get("matched_course") == ("The Course" if partial else None), out.get("matched_course")
+    c = _Named()
+    real = m._get_client
+    m._get_client = lambda: c
+    try:
+        _fn(m.get_course_tree)("C" * 32)
+    finally:
+        m._get_client = real
+    assert c.trees == ["c" * 32], "an id in capitals is an id, not a title"
     for bad, slug in (("course", "s"), ("nothing like it", "s"), ("The Course", "")):
         c = _Named()
         real = m._get_client

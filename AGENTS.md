@@ -230,7 +230,11 @@ over `SkoolClient`; don't duplicate client logic in it.
   (list_posts, search_community: no feed scaffolding, bodies cut at 1,000
   characters with `truncated`), `_channel_row` (list_chat_channels: who, a
   200-character preview, unread, receipt; never the participant's profile).
-  A confirmed write answers with `_brief` (id, name, title, times; a post
+  The report's member lists run only when Skool's own `isAdmin` says so
+  (`MemberList.is_staff`, set on page 1 even when a `limit` ends the walk
+  there; `capped_by_role` is not set then). A cut body never splits a link
+  or tag (`_cut`).
+  A confirmed write answers with `_brief` (id, name, title, times, place; a post
   also its `url`), never Skool's whole object; small answers stay whole.
   The vault and Skool Cat bridges read `post.id`, `post.name` and
   `post.metadata.title` of a confirmed post: keep those. Every result costs

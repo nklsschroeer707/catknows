@@ -80,6 +80,9 @@ class MemberList(list):
     total_pages = 1
     total_members = None  # Skool's own count for this query, None if unreported
     capped_by_role = False  # we stopped at page 1 because the viewer is a member
+    # Skool's isAdmin on page 1 (owner, admin, moderator); None if no page came.
+    # Set even when `limit` ends the walk on page 1, unlike capped_by_role.
+    is_staff = None
 
     @property
     def short_by(self) -> int:
@@ -295,6 +298,7 @@ class SkoolClient:
             # admin view on it; a regular member gets page 1 in the UI too.
             if page == 1:
                 is_staff = bool(_dig(data, "pageProps", "isAdmin"))
+                out.is_staff = is_staff
 
             # Skool's own count for this exact query — the only cross-check we
             # get without a second request, and the one that catches a walk

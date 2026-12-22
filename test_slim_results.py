@@ -165,6 +165,25 @@ def test_several_communities_in_one_about_call():
         raise AssertionError("more than 5 must be refused")
 
 
+def test_an_event_answer_keeps_its_place():
+    big = {"id": "e1", "start_time": "2027-01-01T10:00:00Z",
+           "metadata": {"title": "Call", "description": "d" * 500,
+                        "location": '{"location_type":4,"location_info":"https://zoom.us/j/1"}'}}
+    assert "zoom.us" in m._brief(big)["metadata"]["location"]
+
+
+def test_a_long_body_is_not_cut_inside_a_link_or_tag():
+    tag = "[@Anna Berg](obj://user/" + "u" * 32 + ")"
+    text = "a" * 990 + tag + " and more " * 50
+    cut = m._cut(text, m._CONTENT_CAP)
+    assert cut == "a" * 990, cut[-20:]
+    text = "a" * 900 + "[x](https://e.com) " + "b" * 200
+    assert m._cut(text, m._CONTENT_CAP) == text[:m._CONTENT_CAP], "a whole link before the cut stays"
+    c = _Client([_tree(1, body=text.replace("[x](https://e.com)", "a" * 18)[:850] + tag * 10)])
+    row = _with(c, lambda: m.list_posts(SLUG))[0]
+    assert row["truncated"] and row["content"].count("[") == row["content"].count(")"), row["content"][-60:]
+
+
 def main():
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
