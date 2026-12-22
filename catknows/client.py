@@ -2818,9 +2818,9 @@ class SkoolClient:
         words, but only a full-name match is taken from it.
 
         One word is taken only when the search returned every hit, judged by
-        ``totalMembers`` <= the hits on the page. Whether ``totalMembers`` is the
-        hit count or the community size is not measured (§1.8); if it is the
-        size, one-word names are simply never tagged, which is the safe side.
+        ``totalMembers`` <= the hits on the page. ``totalMembers`` is the hit
+        count, not the community size (measured live 2026-12-22 in a community
+        of 160: "Kaseem Bradley" -> 1, "Mark" -> 3; §1.8).
         """
         first = cand.split(" ")[0]
         if " " in cand:

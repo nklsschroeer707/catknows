@@ -18,8 +18,8 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   monthly revenue, members per month), activity (members and active members
   now and 30 days ago), the newest and the cancelling members, the rank, the
   30-day top 5 and the last 30 posts with the ones nobody answered yet. The
-  owner numbers say "not available" for other accounts, and a part that
-  fails leaves the rest standing. It replaces `get_growth` and
+  owner numbers say "not available" for other accounts without asking
+  Skool for them, and a part that fails leaves the rest standing. It replaces `get_growth` and
   `get_admin_metrics` (their extra charts are in `charts`); a checkup now
   takes one call instead of seven or eight.
 - **Fewer calls for common jobs.** `list_posts(unanswered=true)` lists the

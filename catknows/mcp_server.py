@@ -1503,6 +1503,8 @@ def get_community_report(community_slug: str, charts: str = "") -> dict:
         except SkoolSecurityChallenge:
             raise
         except PermissionError as e:
+            if admin:
+                state["denied"] = True  # no later owner section asks Skool either
             out[name] = {"not_available": str(e)}
         except Exception as e:  # noqa: BLE001 - one source must not sink the report
             text = str(e)
@@ -1558,9 +1560,11 @@ def get_community_report(community_slug: str, charts: str = "") -> dict:
         return {"top_30_days": board["rows"][:5], "me": board["me"]}
 
     section("about", about)
+    # Members first: page 1 of members.json (which a member may read) carries
+    # Skool's own isAdmin, so a member's report never calls an admin endpoint.
+    section("members", lambda: _report_members(client, community_slug), admin=True)
     section("growth", growth, admin=True)
     section("activity", activity, admin=True)
-    section("members", lambda: _report_members(client, community_slug), admin=True)
     section("rank", rank, admin=True)
     section("leaderboard", leaderboard)
     section("posts", lambda: _report_posts(client, community_slug))
