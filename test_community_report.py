@@ -81,8 +81,11 @@ class _Client:
     def members(self, slug, limit=None, sort="last_active", lifecycle=""):
         self._ask(f"members:{lifecycle or sort}")
         if lifecycle == "cancelling":
-            return MemberList([_user(9, billingCanceled=True)])
-        return MemberList([_user(i, approvedAt="2026-12-20T10:00:00Z") for i in range(5)])
+            out = MemberList([_user(9, billingCanceled=True)])
+        else:
+            out = MemberList([_user(i, approvedAt="2026-12-20T10:00:00Z") for i in range(5)])
+        out.is_staff = True
+        return out
 
     def discovery_rank(self, gid):
         self._ask("rank")
@@ -156,6 +159,54 @@ def test_turned_away_stops_all_further_requests():
     for name in ("members", "rank", "leaderboard", "posts"):
         assert "not_requested" in out[name], (name, out[name])
     assert c.asked[-1] == "activity", c.asked
+
+
+class _MembersPage:
+    """members.json as Skool serves it to a regular member: isAdmin false, 5 pages."""
+
+    def __init__(self):
+        self.paths = []
+
+    def get_next(self, path, slug=""):
+        self.paths.append(path)
+        return {"pageProps": {"isAdmin": False, "totalPages": 5, "total": 150,
+                              "users": [_user(i) for i in range(30)]}}
+
+
+def _real_members_client():
+    from catknows.client import SkoolClient
+
+    c = SkoolClient.__new__(SkoolClient)
+    c.http = _MembersPage()
+    return c
+
+
+def test_a_regular_member_never_gets_the_owner_member_lists():
+    # limit=5 ends the walk on page 1, before the role cap is looked at:
+    # the gate must use Skool's isAdmin, not capped_by_role.
+    c = _real_members_client()
+    newest = c.members("cats", limit=5, sort="newest")
+    assert newest.is_staff is False and newest.capped_by_role is False
+    c.http.paths.clear()
+    try:
+        m._report_members(c, "cats")
+    except PermissionError:
+        pass
+    else:
+        raise AssertionError("a regular member must not get the members section")
+    assert len(c.http.paths) == 1 and "cancelling" not in c.http.paths[0], c.http.paths
+
+    # Also when the dashboard sections failed with 500 before (no refusal seen).
+    class _Member(_Client):
+        def members(self, slug, limit=None, sort="last_active", lifecycle=""):
+            self._ask(f"members:{lifecycle or sort}")
+            return _real_members_client().members(slug, limit=limit, sort=sort,
+                                                  lifecycle=lifecycle)
+
+    c = _Member(fail={"growth", "activity"})
+    out = _report(c)
+    assert out["members"] == {"not_available": "owners and admins only"}, out["members"]
+    assert "members:cancelling" not in c.asked, c.asked
 
 
 def test_the_security_question_is_raised():

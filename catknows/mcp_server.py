@@ -387,7 +387,7 @@ def _safe_raw(payload):
 # the object again. Small answers stay as they are.
 _BRIEF_KEYS = ("id", "name", "unit_type", "state", "parent_id", "root_id",
                "channel_id", "start_time", "end_time", "created_at", "updated_at")
-_BRIEF_META = ("title", "display_name", "timezone")
+_BRIEF_META = ("title", "display_name", "timezone", "location")
 _BRIEF_SMALL = 300  # characters: an answer this short is returned whole
 
 
@@ -568,6 +568,20 @@ def get_member_invoices(community_slug: str, member_id: str, invoice_id: str = "
 _CONTENT_CAP = 1000  # characters of a post body in a list; get_post has it whole
 
 
+_LINK_AT = re.compile(r"\[[^\]\n]*\]\([^)\s]*\)")  # [text](url), [@Name](obj://user/id)
+
+
+def _cut(text: str, limit: int) -> str:
+    """The first `limit` characters, cut before a link or tag that would be split."""
+    cut = text[:limit]
+    start = cut.rfind("[")
+    if start != -1:
+        link = _LINK_AT.match(text, start)
+        if link and link.end() > limit:
+            cut = text[:start]
+    return cut
+
+
 def _post_row(tree: dict, names: dict) -> dict:
     """One post for a list: what a reader needs, no feed scaffolding.
 
@@ -582,7 +596,7 @@ def _post_row(tree: dict, names: dict) -> dict:
                                 "category_id")}
     row["category"] = names.get(rec["category_id"], "")
     if len(row["content"]) > _CONTENT_CAP:
-        row["content"] = row["content"][:_CONTENT_CAP]
+        row["content"] = _cut(row["content"], _CONTENT_CAP)
         row["truncated"] = True
     if rec["post_type"] not in ("", "generic"):
         row["post_type"] = rec["post_type"]
@@ -1063,8 +1077,10 @@ def _report_members(client, community_slug: str) -> dict:
         return out
 
     newest = client.members(community_slug, limit=5, sort="newest")
-    if newest.capped_by_role:
-        raise PermissionError("regular members see the first page only")
+    # Skool's own isAdmin, not capped_by_role: a limit below the page size
+    # ends the walk before the role cap is ever looked at.
+    if newest.is_staff is not True:
+        raise PermissionError("owners and admins only")
     leaving = client.members(community_slug, limit=20, lifecycle="cancelling")
     return _jsonable({"newest": [row(u) for u in list(newest)[:5]],
                       "cancelling": [row(u) for u in list(leaving)[:20]],
@@ -1455,22 +1471,27 @@ def _read_course(client, data: dict, spec: str, community_slug: str) -> dict:
     return out
 
 
-def _course_by_title(client, course: str, community_slug: str) -> str:
-    """A course id as given, or the id of the course with this title (one classroom read)."""
+def _course_by_title(client, course: str, community_slug: str) -> tuple[str, str]:
+    """(course id, "") as given, or the id of the course with this title (one classroom read).
+
+    The second value names the course a partial title matched, "" otherwise:
+    the answer has to say which course was read when the user's words were not
+    its exact title.
+    """
     course = (course or "").strip()
-    if re.fullmatch(r"[0-9a-f]{32}", course):
-        return course
+    if re.fullmatch(r"[0-9a-fA-F]{32}", course):
+        return course.lower(), ""
     if not community_slug:
         raise ValueError("A course title needs community_slug; or pass the id from get_classroom.")
     courses = [(c.get("id", ""), (c.get("metadata") or {}).get("title", ""), c.get("name", ""))
                for c in ((client.classroom(community_slug).get("pageProps") or {})
                          .get("allCourses") or [])]
     want = course.casefold()
-    for test in (lambda t, n: t.casefold() == want or n.casefold() == want,
-                 lambda t, n: want in t.casefold()):
-        hits = [cid for cid, title, name in courses if test(title, name)]
+    for partial, test in ((False, lambda t, n: t.casefold() == want or n.casefold() == want),
+                          (True, lambda t, n: want in t.casefold())):
+        hits = [(cid, title) for cid, title, name in courses if test(title, name)]
         if len(hits) == 1:
-            return hits[0]
+            return hits[0][0], hits[0][1] if partial else ""
         if hits:
             break
     titles = "; ".join(title for _, title, _ in courses) or "none"
@@ -1494,12 +1515,13 @@ def get_course_tree(course_id: str, community_slug: str = "", raw: bool = False,
     401) and for transcripts.
     """
     client = _get_client()
-    course_id = _course_by_title(client, course_id, community_slug)
+    course_id, matched = _course_by_title(client, course_id, community_slug)
     data = client.course_tree(course_id, community_slug)
     if raw:
         return _safe_raw(data)
     if pages:
-        return _read_course(client, data, pages, community_slug)
+        out = _read_course(client, data, pages, community_slug)
+        return {"matched_course": matched, **out} if matched else out
 
     def _compact(node):
         unit = node.get("course") or {}
@@ -1521,7 +1543,8 @@ def get_course_tree(course_id: str, community_slug: str = "", raw: bool = False,
             out["children"] = children
         return out
 
-    return _compact(data)
+    out = _compact(data)
+    return {"matched_course": matched, **out} if matched else out
 
 
 @mcp.tool()
