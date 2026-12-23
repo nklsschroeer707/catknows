@@ -56,10 +56,5 @@ Skool quirks (`t=active`, gated 404, points, paging, security question) →
 All `test_*.py` scripts pass (no pytest:
 `for f in test_*.py; do .venv/bin/python "$f" >/dev/null || echo FAIL $f; done`),
 and docs/TOOLS.md is regenerated if a tool changed.
-
-## Hosted only
-
-This branch also runs catknows.app: HTTP transport, OAuth, per-user sessions,
-25 free requests, `deploy/`. Its own rules (catalog 34/74, `_LOCAL_READ`,
-quota, transport, contracts): [docs/GUARDRAILS_HOSTED.md](docs/GUARDRAILS_HOSTED.md).
-`python -m catknows.mcp_server --self-check` runs the transport and set checks.
+Hosted (catknows.app, `deploy/`): its rules are in [docs/GUARDRAILS_HOSTED.md](docs/GUARDRAILS_HOSTED.md),
+and `python -m catknows.mcp_server --self-check` passes too.

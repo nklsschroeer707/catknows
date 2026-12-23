@@ -2315,23 +2315,16 @@ def _csv_arg(value: str) -> list[str]:
 
 if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
-    # Post/comment lockout (2026-08-22 incident). Skool un-lists comments written
-    # through the API after they post — the object survives (GET → 200), it just
-    # leaves the tree. Measured in two communities, two accounts. Until we know
-    # the trigger, the hosted server hands the caller a copy-paste block for posts
-    # and comments instead of writing them; the user pastes it in Skool's own
-    # editor, so no bot-written post/comment reaches Skool. DMs, edits, deletes and
-    # course tools are unaffected — no un-listing seen there.
-    #   CATKNOWS_WRITE_MODE=draft_only   turns the lockout on (set it on hosted).
-    #   CATKNOWS_WRITE_ALLOW_SLUGS=a,b   communities exempt from it, for the
-    #                                    control experiment (e.g. hoomans-9944).
-    # Deliberately env-gated, not tied to _http_mode(): the lockout is meant for
-    # the hosted deployment (its data-centre egress IP is the leading suspect),
-    # so it is enabled by setting the env var on the box. A local stdio install
-    # leaves the var unset and keeps posting — local and hosted share the same
-    # curl_cffi write path, the only measured difference is the egress IP, and no
-    # local write has been observed being un-listed yet. The control experiment
-    # is what decides whether local also needs it.
+    # Post/comment emergency switch. Off since 2026-11-14: the 2026-08-22
+    # un-listing (API-written comments left the thread, GET still 200) came from
+    # replies at the third level, fixed in 4c0d317. When set, posts and comments
+    # come back as a copy-paste block the user pastes in Skool's own editor, so
+    # no post/comment is written. DMs, edits, deletes and course tools are
+    # unaffected.
+    #   CATKNOWS_WRITE_MODE=draft_only   turns the switch on (in /etc/catknows/env).
+    #   CATKNOWS_WRITE_ALLOW_SLUGS=a,b   communities exempt from it.
+    # Env-gated, not tied to _http_mode(): it is a brake for the box, set by
+    # hand; a local stdio install leaves the var unset and keeps posting.
     _WRITE_DRAFT_ONLY = os.environ.get("CATKNOWS_WRITE_MODE", "") == "draft_only"
     _WRITE_ALLOW_SLUGS = frozenset(
         s.strip() for s in os.environ.get("CATKNOWS_WRITE_ALLOW_SLUGS", "").split(",") if s.strip()

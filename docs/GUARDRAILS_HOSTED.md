@@ -28,6 +28,10 @@ from, not a status report.
   run this on a schedule" warning on `create_post`/`create_comment` were
   removed on 2026-12-23: the removals were third-level replies, fixed in
   4c0d317; posting on hosted is live since 2026-11-14.
+- **Emergency switch:** `CATKNOWS_WRITE_MODE=draft_only` (and
+  `CATKNOWS_WRITE_ALLOW_SLUGS`) in `/etc/catknows/env` turns posts and
+  comments into copy-paste blocks; the real guard stays server-side. Off since
+  2026-11-14 (cause found: third-level replies, fixed in 4c0d317).
 - **The /tools pages of catknows.app are built from the code**
   (`deploy/web/build-tools.py`, `--check` fails when they are out of date;
   `test_tool_pages.py`). A new tool needs its group there. docs/TOOLS.md is

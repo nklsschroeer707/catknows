@@ -690,12 +690,14 @@ Off unless you set `CATKNOWS_ALLOW_WRITE=1` in `/etc/catknows/env`. Leave it
 off until you actually want posting from the server — the draft-first confirm
 still applies, but a remote server acting as you deserves the extra lock.
 
-### Post/comment lockout (2026-08-22)
+### Post/comment emergency switch (off since 2026-11-14)
 
-Skool un-lists comments written through its API: the object survives (`GET
-/posts/{id}` → 200) but leaves the thread, measured in two communities under two
-accounts. Until we know the trigger, the hosted server does not post or comment
-through the API. Set in `/etc/catknows/env`:
+On 2026-08-22 Skool un-listed comments written through its API: the object
+survived (`GET /posts/{id}` → 200) but left the thread, measured in two
+communities under two accounts. The cause was replies at the third level, fixed
+in 4c0d317; the switch has been off since 2026-11-14 and hosted posts and
+comments normally. Keep it as an emergency brake: to stop posts and comments
+again, set in `/etc/catknows/env`:
 
 ```
 CATKNOWS_WRITE_MODE=draft_only
@@ -707,7 +709,7 @@ user pastes into Skool's own editor — nothing is written for them. `send_dm`,
 `edit_*`, `delete_*` and the course tools are unaffected (no un-listing seen
 there). `CATKNOWS_WRITE_ALLOW_SLUGS` is a comma-separated exemption list for the
 control experiment — those communities still write normally. Remove the two
-variables to restore full posting once the trigger is understood.
+variables (the normal state) to restore full posting.
 
 ### The write-audit log (board D8)
 

@@ -38,10 +38,11 @@ Environment=PLAYWRIGHT_BROWSERS_PATH=/var/lib/catknows/browsers
 # no post text, no DM text, response stored as a hash. Retention is 90 days and
 # logrotate is what enforces it (deploy/README.md §11); privacy §2.6 states it.
 Environment=CATKNOWS_AUDIT_LOG=/var/lib/catknows/writes.jsonl
-# Post/comment lockout (2026-08-22 incident): Skool un-lists API-written comments
-# from the thread. draft_only makes create_post/create_comment hand the caller a
-# copy-paste block instead of writing — DMs, edits, deletes stay live. Exempt the
-# test community for the control experiment. Both go in /etc/catknows/env:
+# Post/comment emergency switch, off since 2026-11-14 (the 2026-08-22 un-listing
+# came from third-level replies, fixed in 4c0d317). Set it only to stop posting
+# again: draft_only makes create_post/create_comment hand the caller a copy-paste
+# block instead of writing — DMs, edits, deletes stay live. ALLOW_SLUGS exempts
+# communities from it. Both go in /etc/catknows/env:
 #   CATKNOWS_WRITE_MODE=draft_only
 #   CATKNOWS_WRITE_ALLOW_SLUGS=hoomans-9944
 
