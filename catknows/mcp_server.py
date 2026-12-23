@@ -2546,8 +2546,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         escape a comma inside an answer as \\,. Check the options in the draft.
         notify_members=true EMAILS EVERY MEMBER (max once per 72 h): only if the
         user explicitly asked.
-        NEVER run this on a schedule or in a loop: Skool removes API-written
-        posts from repeating tasks. For routine posting, run catknows locally.
         """
         from .formatting import link_bare_urls
 
@@ -2624,8 +2622,6 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         Skool threads are two levels deep: a reply to a REPLY goes under its
         top-level comment with an @-mention, as the draft shows.
         attachments: comma-separated LOCAL FILE PATHS (not on the hosted service).
-        NEVER run this on a schedule or in a loop: Skool removes API-written
-        comments from repeating tasks. For routine replies, run catknows locally.
         """
         from .client import with_mention
         from .formatting import link_bare_urls
@@ -4653,17 +4649,6 @@ _DESTRUCTIVE = {
 # only reads this account's free-request count on the box.
 _LOCAL_READ = {"show_upgrade"}
 
-# Titles shown in the client's own tool list (Claude's Actions panel, for one).
-# The protocol has no "off by default" flag — whether an action starts enabled
-# is the client's call, and destructive_hint is the only lever we have: it puts
-# these two in the write/delete group the user has to approve on purpose. So the
-# title has to carry the warning, because it is the one string a user reads
-# while deciding. The server-side lockout below is the part that actually holds.
-_TITLES = {
-    "create_post": "Post to a community (paused on hosted, single use only)",
-    "create_comment": "Comment on a post (paused on hosted, single use only)",
-}
-
 
 def _annotate_tools() -> None:
     # mcp._tool_manager is private SDK API — the decorator takes annotations
@@ -4675,7 +4660,6 @@ def _annotate_tools() -> None:
     for tool in mcp._tool_manager.list_tools():
         read_only = tool.name in _READ_ONLY or tool.name in _LOCAL_READ
         tool.annotations = ToolAnnotations(
-            title=_TITLES.get(tool.name),
             read_only_hint=read_only,
             # Only meaningful when read_only is false; writers that merely add
             # (a post, a DM) are not destructive in the "deletes data" sense,
@@ -4851,16 +4835,15 @@ def _self_check() -> None:
     # Registering them here is what lets one --self-check cover both modes.
     if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         assert _DESTRUCTIVE <= set(tools), f"write tools missing from registry: {tools.keys()}"
-        # The two paused tools carry their warning in the title, because that is
-        # the string a user reads in the client's action list while deciding
-        # whether to allow them. Losing it silently would undo the whole point.
-        for name, title in _TITLES.items():
-            assert tools[name].title == title, f"{name}: title is {tools[name].title!r}"
-            assert "paused on hosted" in tools[name].title, name
-        # And the docstring the model reads must keep telling it not to schedule.
-        for name in ("create_post", "create_comment"):
+        # Posting is open again on hosted (the removals were replies on a third
+        # level, fixed by reply_target), so no title says "paused" any more: the
+        # client shows the tool name, as on the local server. What the model
+        # reads must still say plainly that these write to the live community.
+        for name, real in (("create_post", "Create a REAL post"),
+                           ("create_comment", "Write a REAL comment")):
+            assert tools[name].title is None, f"{name}: stale title {tools[name].title!r}"
             doc = mcp._tool_manager.get_tool(name).description or ""
-            assert "NEVER run this on a schedule" in doc, f"{name} lost its schedule warning"
+            assert doc.startswith(real), f"{name} no longer says it writes for real"
         # The draft must describe the attachments before anything is uploaded,
         # and a bad path must fail at preview time, not mid-post.
         import tempfile

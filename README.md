@@ -280,37 +280,30 @@ a private community first — these post as *you*.
 
 #### One thing to know before you automate posting
 
-Skool sometimes removes posts and comments that were written through the API.
-Not immediately, and not visibly: the object survives (fetching it by id still
-returns it), it just disappears from the thread, and nobody is told. Three cases
-on more than a hundred writes, so it is the exception, not the rule.
+For a while Skool removed some comments written through catknows, quietly: the
+comment survived (fetching it by id still returned it), it just vanished from
+the thread and showed as "Comment was deleted". Three cases on more than a
+hundred writes.
 
-What the one documented case looked like: a scheduled task posted a reply every
-two hours. The first two rounds stayed up. The third was removed, and the
-community's Discovery rank dropped. Same server, same account, same code path
-as the two that survived, which is why the current suspicion is the **repetition
-on a fixed interval**, not the fact that a program did the writing. That is a
-suspicion, not a finding: a control experiment (the same text posted by hand,
-locally and hosted) is still running, and until it is done nobody should claim
-to know the trigger.
+The cause is found and fixed. Skool threads are two levels deep, and every
+removed comment was a reply to a reply, hung on a third level that Skool's own
+editor never creates. A write test showed it cleanly: 5 of 5 replies under a
+top-level comment stayed up, 2 of 2 replies under a reply died. Since 0.2.1
+catknows hangs a reply to a reply under its top-level comment with an
+@-mention, the way Skool's reply button does, and the draft shows where it
+will land. Posting and commenting on the hosted server (`mcp.catknows.app`)
+are open again.
 
 What follows from it:
 
-- **A post or comment you asked for, one at a time, is ordinary use.** That is
-  what the tools are for.
-- **Do not put them on a schedule or in a loop.** No "comment on every new post",
-  no hourly engagement task. Skool's own policy calls that bot behaviour, and the
-  one measured removal followed exactly that pattern.
-- **On the hosted server (`mcp.catknows.app`) posting and commenting are
-  currently paused**: those two tools hand you the finished text to paste into
-  Skool's editor yourself. Direct messages, edits, deletes and the classroom
-  tools work normally there.
-- **If you want to write regularly, run catknows locally**, the way this section
-  describes. It goes out over your own connection instead of a data centre, and
-  no local removal has been observed. Note the honest limit of that sentence: no
-  one has systematically tested it either, and if the trigger really is the
-  repetition, a local task on a two-hour cycle would look the same to Skool.
-  Local means you carry your own risk knowingly, not that the risk is gone.
+- **A post or comment you asked for is ordinary use.** That is what the tools
+  are for.
+- **A scheduled post you wrote and approved yourself is fine too.** Draft it
+  with your AI, read it, and let a scheduled task (in Claude, or your own
+  script) publish it at the time you picked.
+- **Keep a human rhythm.** A few real posts, not a content machine. Skool's
+  Platform Policy (rule 5) forbids bots, so no "comment on every new post", no
+  hourly engagement task, no mass comments or DMs in a loop.
 
 ### Skills that come with it
 
