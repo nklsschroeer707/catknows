@@ -79,7 +79,7 @@ The difference is between *summarising what the user already gets* and
 4. **A workaround is not a warrant.** Concretely: on the members list's
    `t=active` parameter, Skool appears to have moved server-side during our own
    testing (404 for everyone on 2026-08-12, 200 again on 2026-08-15, see
-   AGENTS.md). We went looking for another way round. That is exactly the point
+   docs/GUARDRAILS.md). We went looking for another way round. That is exactly the point
    to stop: once a limit is recognisably deliberate, the next detour around it
    is not a bugfix task.
 
