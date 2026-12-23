@@ -484,8 +484,8 @@ def overview_markdown(tools: list[Tool], notes: dict[str, Note], updated: str) -
         f"catknows gives your AI {c['all']} tools for Skool. {c['read']} of them read and "
         f"are on from the start, they change nothing on Skool. The other {c['write']} write (post, send a DM, change a course) "
         f"and they only exist once `{WRITE_SWITCH}=1` is set. In your own install you set it "
-        "in your MCP config. On the hosted server I set it for everyone, and posting and "
-        "commenting there are paused for now. Until the switch is on, your AI can't even see them.",
+        "in your MCP config. On the hosted server I set it for everyone. "
+        "Until the switch is on, your AI can't even see them.",
         "",
         "You never call these by name. You ask your AI something like \"who joined this week?\" "
         "and it picks the tool. This list is for the curious, and for checking what is possible "
