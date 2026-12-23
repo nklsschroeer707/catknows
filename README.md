@@ -299,7 +299,8 @@ What follows from it:
   are for.
 - **A scheduled post you wrote and approved yourself is fine too.** Draft it
   with your AI, read it, and let a scheduled task (in Claude, or your own
-  script) publish it at the time you picked.
+  script) publish it at the time you picked. Give the scheduled task your
+  approved text word for word; it drafts and confirms it in the same run.
 - **Keep a human rhythm.** A few real posts, not a content machine. Skool's
   Platform Policy (rule 5) forbids bots, so no "comment on every new post", no
   hourly engagement task, no mass comments or DMs in a loop.

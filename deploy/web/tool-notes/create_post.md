@@ -21,7 +21,7 @@ related: list_posts, get_post_comments, send_dm, create_calendar_event
 
 Where this shines: you had a great call, you have messy notes, and you want a recap post in your own words before the energy is gone. Or a weekly win thread, a poll about the next workshop date, an announcement with a PDF. You talk it through with your AI, tweak the draft until it sounds like you, and it goes out without copy and paste gymnastics.
 
-Scheduling works too. Write Monday's post with your AI on Sunday, approve it, and let a scheduled task in Claude (or a small script of your own) publish it at 8. I'd still keep it to a few real posts a week. Skool's rules are against bots, and your members spot a content machine long before Skool does.
+Scheduling works too. Write Monday's post with your AI on Sunday, approve it, and let a scheduled task in Claude (or a small script of your own) publish it at 8. Give the scheduled task your approved text word for word; it drafts and confirms it in the same run. I'd still keep it to a few real posts a week. Skool's rules are against bots, and your members spot a content machine long before Skool does.
 
 ## ask
 - "Draft a recap post of today's call from these notes, casual tone, put it in 'announcements'."
@@ -46,12 +46,12 @@ You check it, especially the poll options. After your yes, the same call runs wi
 - Needs the write switch (`CATKNOWS_ALLOW_WRITE=1`).
 - Draft first, always. The first call posts nothing.
 - `notify_members` e-mails everyone in the community. Your AI should only set it when you said so in plain words.
-- A scheduled post is fine when you wrote and approved it yourself. What I'd never do is let it run in a loop that posts or comments on its own. Few real posts, human pace.
+- A scheduled post is fine when you wrote and approved it yourself. Give the scheduled task your approved text word for word; it drafts and confirms it in the same run. What I'd never do is let it run in a loop that posts or comments on its own. Few real posts, human pace.
 - Attachments are files on the machine catknows runs on. On the hosted server your AI can't attach a file from your laptop, add media in Skool's editor instead.
 
 ## faq
 Q: Can I schedule posts with this?
-A: Yes. Draft and approve the post with your AI, then a scheduled task in Claude or your own script publishes it at the time you picked. Keep it to a few real posts, Skool doesn't like bots.
+A: Yes. Draft and approve the post with your AI, then a scheduled task in Claude or your own script publishes it at the time you picked. Give it your approved text word for word; it drafts and confirms it in the same run. Keep it to a few real posts, Skool doesn't like bots.
 Q: Will it e-mail all my members?
 A: Only if `notify_members` is set, which your AI should only do when you explicitly asked to e-mail everyone. The draft shows it.
 Q: Is posting on the hosted server still paused?
