@@ -31,7 +31,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
 TOOLS_MD = ROOT / "docs" / "TOOLS.md"
-HOSTED_TREE = (ROOT / "deploy").is_dir()
+HOSTED_TREE = (ROOT / "deploy" / "web" / "build-tools.py").is_file()
 
 # Files that state the tool counts, as `**N tools**`: first the number without
 # the write flag, then the number with it.
