@@ -300,25 +300,10 @@ sent under a deleted post or comment; no second reply when you already
 answered in that thread; the email to all members goes out at most once every
 72 hours.
 
-### Running it over HTTP (self-hosting)
+### Over HTTP
 
-Same server, remote transport — for running catknows on your own machine or box
-instead of spawning it per client:
-
-```bash
-CATKNOWS_HTTP=1 python -m catknows.mcp_server     # http://127.0.0.1:8000/mcp
-```
-
-`CATKNOWS_PORT` moves the port, `CATKNOWS_HOST` the bind address. Inspect it
-with `npx @modelcontextprotocol/inspector`, transport *Streamable HTTP*, URL
-`http://127.0.0.1:8000/mcp`.
-
-**It binds loopback on purpose: there is no authentication yet.** Anyone who can
-reach the port has your Skool session. Keep it on `127.0.0.1` and put a reverse
-proxy with TLS and auth in front before it leaves the machine — don't set
-`CATKNOWS_HOST=0.0.0.0` on a public box. And since no browser window can open on
-a server, an expired session errors out instead of hanging: pre-seed the profile
-by running the stdio server once locally, or set `CATKNOWS_COOKIE`.
+The open-source server speaks stdio. A hosted version runs at
+[catknows.app](https://catknows.app).
 
 ---
 

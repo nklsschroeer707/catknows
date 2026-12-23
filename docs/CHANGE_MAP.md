@@ -34,7 +34,7 @@ Run every test at the end:
 9. `docs/TOOLS.md`: regenerate, never edit by hand:
    `.venv/bin/python test_mcp_tools_doc.py --write`. Check: the same test
    without `--write`.
-10. Catalog size: `test_catalog_lean.py` (`BUDGET_CHARS` = 51,000, line 47).
+10. Catalog size: `test_catalog_lean.py` (`BUDGET_CHARS` = 51,000, line 43).
     Shorten a description before you raise it; raise it only with a comment
     saying why.
 11. A test file `test_<topic>.py` for the new behaviour (offline, no pytest).
