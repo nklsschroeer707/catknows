@@ -45,7 +45,7 @@ def _server_tools(allow_write: bool) -> list[str]:
 
 def test_every_tool_documented():
     src = (ROOT / "catknows" / "mcp_server.py").read_text(encoding="utf-8")
-    doc = (ROOT / "workspaces" / "_shared" / "references" / "mcp-tools.md").read_text(encoding="utf-8")
+    doc = (ROOT / "archive" / "workspaces" / "_shared" / "references" / "mcp-tools.md").read_text(encoding="utf-8")
     tools = re.findall(r"@mcp\.tool\(\)\s*\n\s*def\s+(\w+)", src)
     assert tools, "no tools found — did the @mcp.tool() decorator change?"
     missing = [t for t in tools if not re.search(rf"\b{t}\b", doc)]
