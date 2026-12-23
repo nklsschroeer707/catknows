@@ -8,10 +8,10 @@ vault/
 # Local MCP registration (holds machine-specific absolute paths)
 .mcp.json
 
-# Workspace runs are personal: results stay local, only the structure ships
-workspaces/**/output/
-workspaces/_config/me.md
-workspaces/_config/mobile-mcp-private.md
+# Retired workspace catalog (archive/workspaces/): run results and personal setup stay local
+archive/workspaces/**/output/
+archive/workspaces/_config/me.md
+archive/workspaces/_config/mobile-mcp-private.md
 
 # Python
 __pycache__/

@@ -365,7 +365,7 @@ def test_a_failed_read_back_is_reported_not_raised():
         assert len(c.http.writes) == 1, "the write went out"
         assert out["status"].startswith("SENT, NOT CONFIRMED — reading back failed"), out
         assert type(error).__name__ in out["status"] and out["benefits_read_back"] is None, out
-    # Skool's security question is never swallowed (AGENTS.md guardrails)
+    # Skool's security question is never swallowed (docs/GUARDRAILS.md §6)
     c = _client(read_back_fails=SkoolSecurityChallenge("AUTH-SEC-501", "GET", "/about"))
     try:
         _set(c, "vip", NEW, confirm=True)

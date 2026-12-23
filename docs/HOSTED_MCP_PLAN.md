@@ -1,7 +1,7 @@
 # Plan: catknows als gehosteter MCP-Server (Hauptprodukt)
 
 Stand: 2026-08-10. Dieser Plan löst die Strategie aus
-[MOBILE_MCP_PLAN.md](MOBILE_MCP_PLAN.md) ab bzw. baut auf ihr auf:
+[MOBILE_MCP_PLAN.md](../archive/MOBILE_MCP_PLAN.md) (archiviert) ab bzw. baut auf ihr auf:
 
 **Das Hauptprodukt wird der von uns gehostete catknows-MCP-Server.** Nutzer
 verbinden ihre Claude-/ChatGPT-App mit einem Klick — kein Git, kein Python,
