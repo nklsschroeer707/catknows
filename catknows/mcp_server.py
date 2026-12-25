@@ -1399,7 +1399,7 @@ def get_classroom(community_slug: str, raw: bool = False) -> dict:
                 "description": desc[:300] + ("…" if len(desc) > 300 else ""),
                 "num_modules": md.get("numModules"),
                 "has_access": bool(md.get("hasAccess")),
-                "privacy": md.get("privacy"),  # 0=open, 1=level-locked, 2=private/tier
+                "privacy": md.get("privacy"),  # 0=open, 1=private/tier, 2=level, 3=purchase, 4=time
                 "is_draft": c.get("state") == 1,
             }
         )
@@ -2457,8 +2457,9 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     ) -> dict:
         """Create a classroom course (a top-level tile) in the community.
 
-        description is plain text. privacy: 0 open to all members, 1 unlocks at
-        gamification level min_access_level, 2 private/tier-gated (min_tier).
+        description is plain text. privacy: 0 open to all members, 1 private
+        (with min_tier: from that tier up, 2 = Premium), 2 unlocks at
+        gamification level min_access_level (1-9).
         draft=true (default) keeps it INVISIBLE to members until publish_course.
         """
         would = {"community": community_slug, "title": title,
@@ -2523,7 +2524,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
         Only what you pass changes; the rest (a course's settings, a page's
         title, text, video, transcript and attachments) is kept. A page or folder needs its course read with
-        get_course_tree first. content: plain text or "[v2]…" TipTap.
+        get_course_tree first. content: plain text or "[v2]…" TipTap. privacy:
+        0 open, 1 private (+ min_tier), 2 unlocks at level (+ min_access_level).
         """
         fields: dict = {}
         if title:

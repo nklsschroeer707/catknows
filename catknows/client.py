@@ -2087,8 +2087,9 @@ class SkoolClient:
         """Create a classroom course (a top-level tile). Returns the created unit.
 
         ``desc`` is PLAIN TEXT here (unlike page bodies). ``privacy``: 0 open,
-        1 level-locked (with ``min_access_level``), 2 private/tier
-        (``min_tier``). ``draft=True`` creates it invisible to non-admins
+        1 private (with ``min_tier``: from that tier up), 2 unlocks at level
+        (with ``min_access_level``), 3 purchase, 4 time unlock (docs/API.md
+        §7.7). ``draft=True`` creates it invisible to non-admins
         (state 1) — publish with `set_course_state`.
         """
         metadata: dict = {"title": title, "desc": desc, "privacy": privacy,
@@ -3779,7 +3780,7 @@ if __name__ == "__main__":  # python -m catknows.client
             if not self.tree_ok:
                 raise SkoolHTTPError("HTTP 400", 400)
             return {"course": {"metadata": {"title": "alt", "desc": "d",
-                                            "privacy": 2, "min_tier": 1}}}
+                                            "privacy": 1, "min_tier": 1}}}
 
         def put_api2(self, q, body):
             self.put_bodies.append(body)
@@ -3788,7 +3789,7 @@ if __name__ == "__main__":  # python -m catknows.client
     cu = SkoolClient.__new__(SkoolClient)
     cu.http = _ClassroomHTTP(tree_ok=True)
     merged = cu.update_course_item("c1", {"title": "neu"})
-    assert merged == {"title": "neu", "desc": "d", "privacy": 2, "min_tier": 1}, merged
+    assert merged == {"title": "neu", "desc": "d", "privacy": 1, "min_tier": 1}, merged
     # A page goes out flat: its course is read fresh and what the page has
     # (here its video) is repeated, plain text is wrapped into [v2].
     class _PageHTTP(_ClassroomHTTP):

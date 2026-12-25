@@ -17,8 +17,9 @@ what is there, and publish last.
    one line on what each page says. Build nothing before the user said yes to
    this outline.
 3. **Create the course.** `create_course` with `draft=true` (the default). A
-   draft is invisible to members. `privacy`: 0 open to all members, 1 unlocks
-   at a level (`min_access_level`), 2 private or tied to a tier (`min_tier`).
+   draft is invisible to members. `privacy`: 0 open to all members, 1 private
+   (with `min_tier`: from that tier up, 2 is Premium), 2 unlocks at a level
+   (`min_access_level` 1 to 9).
 4. **Add folders, then pages.** `create_course_item` with `folder=true` for a
    folder. For a page, pass the folder's id as `parent_id` (empty puts it
    straight into the course). `video_link` embeds a YouTube, Loom or Vimeo
