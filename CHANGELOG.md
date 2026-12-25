@@ -10,6 +10,18 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
+## 2026-12-25
+
+### Fixed
+- **Course `privacy` 1 and 2 were described the wrong way round.** Skool
+  means 1 = private (with `min_tier`: from that tier up) and 2 = unlocks at
+  a level (`min_access_level`). The `create_course` and `update_course_item`
+  descriptions, the `build-a-course` skill and docs/API.md said the opposite,
+  so an AI asked for "unlocks at level 3" built a private course. catknows
+  always sent the number unchanged; only the texts were wrong.
+  `test_course_privacy.py` now guards every text that explains the values.
+  The skill file changed, so your client asks you to approve it once more.
+
 ## 2026-12-22 (0.3.0)
 
 Your AI needs fewer calls and reads less: the tool list is a quarter

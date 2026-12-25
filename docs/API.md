@@ -2517,7 +2517,7 @@ wrapped in `{"metadata": …}` (a wrapped body answers 200 and changes
 { "title": "…", "desc": "[v2][…]", "transcript": null, "video_id": "" }
 // course (the full settings set the UI always sends)
 { "title": "…", "desc": "…", "cover_image": "…", "cover_image_file": "…",
-  "privacy": 2, "min_access_level": 3, "min_tier": 2,
+  "privacy": 2, "min_access_level": 3, "min_tier": 0,
   "lock_free_trial": true, "is_afl_comp_eligible": false }
 ```
 
@@ -2591,7 +2591,7 @@ Course `metadata` — all verified live except where noted:
 |---|---|
 | `title` | tile title (UI caps ~50 chars — reported, not probed) |
 | `desc` | plain-text description under the tile |
-| `privacy` | **0** open to members · **1** level-locked (needs `min_access_level` ≥ 1) · **2** private/tier (pairs with `min_tier`) |
+| `privacy` | **0** open to members · **1** private (with `min_tier` ≥ 1: from that tier up, 2 = Premium) · **2** unlocks at level (needs `min_access_level` 1–9) · **3** purchase · **4** time unlock. Skool's web client names them Open, Private, LevelUnlock, Purchase, TimeUnlock; 0–2 run live 2026-12-23 (privacy 1 + a level answers `400 cannot set min access level without unlock by level privacy`), 3 and 4 read from the page code only |
 | `min_access_level` | gamification level 1–9 that unlocks the course |
 | `min_tier` | paid tier gate (0 = none) |
 | `lock_free_trial` | keep free-trial members out (int on POST, bool on PUT) |
@@ -2608,8 +2608,8 @@ field appeared in any captured payload — the communities tested never had it
 configured; the page reads it from `metadata.dripConfig`, a JSON text
 `{"enabled", "days"}`, and the create/update bodies spell it `drip_config`). Drip
 and cross-folder moves have their own calls (§7.8, read from the page code, not
-run live). Third-party docs claim `privacy: 3` (purchase) and `privacy: 4`
-(drip) exist — unverified here.
+run live). `privacy` 3 (purchase) and 4 (time unlock) are in Skool's page
+code but were never run here.
 
 ### 7.8 Course settings — drip, folder, share key, import
 
