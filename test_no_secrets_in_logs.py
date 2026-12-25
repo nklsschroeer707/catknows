@@ -47,7 +47,10 @@ caddy = (ROOT / "deploy" / "Caddyfile").read_text()
 blocks = re.findall(r"format filter \{.*?\n\t\t\}", caddy, re.S)
 assert len(blocks) == 3, "expected one log filter per site"
 for b in blocks:
-    assert 'request>uri regexp "\\?.*" "?[cut]"' in b, "Caddy must cut the query string from the logged URI"
+    # The mail-link site also cuts /v/ paths (they carry the sign-in link).
+    assert ('request>uri regexp "\\?.*" "?[cut]"' in b
+            or 'request>uri regexp "(\\?|^/v/).*" "${1}[cut]"' in b), \
+        "Caddy must cut the query string from the logged URI"
     assert "request>headers>Referer" in b, "a Referer can carry the same query"
 
 print("no secrets in logs OK (form posts, uvicorn and Caddy cut the query)")
