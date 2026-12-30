@@ -58,6 +58,8 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   classroom page, so open courses of communities you have not joined still work.
 - **A block on the very first page is called a block.** The error used to ask
   whether the community slug is correct.
+- **"What needs me today?" stops when Skool blocks or the login is stale**, and
+  says so. Owners could be told that they do not run their community.
 
 ## 2026-12-25 (on PyPI with 0.3.1)
 
