@@ -3,7 +3,8 @@
 Plan your Skool posts in a table. A small script posts the due ones through your
 local catknows. Your computer starts it every 15 minutes.
 
-The full course is in the catknows classroom on Skool.
+The step-by-step lesson is in the course "Keep your money 😼" in the
+[catknows classroom](https://www.skool.com/cat-knows-1423/classroom/b293fbcc), open for Premium members.
 
 ## Files
 

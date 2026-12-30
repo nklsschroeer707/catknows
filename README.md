@@ -8,7 +8,7 @@
 ### ▸ Your Skool data, in your AI ◂
 
 ```text
-Skool has no API. catknows is the one.
+Skool has no public API. catknows is the one.
   members · posts · comments · likes · DMs · leaderboards
   → straight into Claude, ChatGPT, Cursor — or a vault, or raw JSON
   now you can finally talk to your own data.
@@ -65,9 +65,8 @@ It costs **nothing.** 🆓 Only *you* see your things. The cat works for you, in
 *(Want the grown-up version? Keep reading. 👇)*
 
 You're running a Skool community and you want your data — who's engaged, who's
-fading, what's happening. So the pitch goes: pay **Skoot, Skooly, Panda,
-SkoolKit, Wingman** (or whatever's next) a monthly fee, just to have someone else
-pull and hand **your own data** back to you.
+fading, what's happening. So the pitch goes: pay some tool a monthly fee, just to
+have someone else pull and hand **your own data** back to you.
 
 catknows says: don't. Skool has no public API, but its site talks to a private
 one — the same endpoints skool.com uses. **catknows is the bridge to exactly
@@ -85,7 +84,7 @@ the people who use it, not a pricing page.
 
 - 🧠 **Talk to your own data in the AI you already use.** MCP server for Claude, ChatGPT, Notion, Cursor & co. — [plug it in](#plug-it-into-your-ai-mcp).
 - 🆓 **Free forever, open source (MIT).** No trial, no seat limits, no locked endpoints. See [Why it's free](#why-its-free).
-- 🔒 **Runs on your machine, with your login.** Your data never leaves your house — there's no "us" server in the loop.
+- 🔒 **Runs on your machine, with your login.** There's no "us" server in the loop: what you fetch stays with you and the AI you plug in.
 - ☁️ **Or skip the setup entirely.** [catknows.app](https://catknows.app) is the same bridge, hosted — no Python, no terminal. Hosted starts free with 25 requests a month, unlimited is $7 a month or $77 a year; the code here stays free forever either way.
 - 🛡️ **Secrets never leak into your AI.** Skool's payloads secretly carry credential-class fields — Zapier keys, Stripe payout ids, billing details. catknows scrubs every one of them out before any data reaches your AI or your disk. The same goes for what Skool shows only admins about each member (join answers, signup location, who approved them), and applicants' email addresses come out masked unless you ask for them.
 - 🗂️ **Or take the raw data anywhere** — clean Obsidian vault, raw JSON, a CSV, a spreadsheet, your own tooling.
