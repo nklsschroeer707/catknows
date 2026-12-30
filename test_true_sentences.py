@@ -5,11 +5,17 @@ What must hold (2026-12-30):
   on the server. It passes through the server and is never stored
   (catknows/remote_login.py). So no text says it stays with Skool, goes only
   to Skool or never reaches the server.
+* What the hosted server keeps: an encrypted cookie and the browser profile
+  that stays logged in to Skool. So no text says it keeps only the encrypted
+  session, and none calls the profile encrypted. Disconnecting deletes both.
 * Writing: the server refuses confirm=true before the same call returned its
   draft (_draft_gate in catknows/mcp_server.py, test_draft_gate.py). It cannot
   see whether a person said yes: the AI app asks, and a scheduled post runs
   without a click. So no text promises that nothing goes out without a yes.
   "Drafts first, then your AI asks you" is true and stays allowed.
+* Where a visitor reads the address spelled out, it starts with https://
+  (Niklas, 2026-12-30). Only visible text counts: not link targets, code
+  blocks, comments, email addresses, internal docs or the legal texts.
 * The link preview og-image.jpg is rendered from og-image.html as it is now,
   and that template shows no invented product.
 
@@ -27,7 +33,7 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "deploy" / "web"
 
 SOURCES = [ROOT / "README.md", ROOT / "llms-install.md", ROOT / "server.json",
-           ROOT / "glama.json", ROOT / "deploy" / "FAQ.md", ROOT / "deploy" / "README.md",
+           ROOT / "glama.json", ROOT / "docs" / "GUARDRAILS_HOSTED.md", ROOT / "deploy" / "FAQ.md", ROOT / "deploy" / "README.md",
            WEB / "faq.html", WEB / "llms.txt", WEB / "site_meta.py",
            *WEB.glob("build-*.py"),
            *(ROOT / "packaging").rglob("*.md"), *(ROOT / "examples").rglob("*.md"),
@@ -43,6 +49,15 @@ TOO_STRONG = [re.compile(p, re.I) for p in (
     r"password[^.]{0,60}\b(?:never here|nowhere else)",
     r"password[^.]{0,40}\bnever (?:reaches|touches|sees|passes)",
     r"skool login is secure",
+    # what is kept
+    r"\b(?:keep|kept|store|stored|remains?)\b[^.]{0,20}\bonly\b[^.]{0,40}\b(?:session|cookie)",
+    r"\bonly (?:keep|store)[^.]{0,40}\b(?:session|cookie)",
+    r"\bwhat i keep is the session\b",
+    r"\bencrypted skool session\b",
+    r"\bi keep[^.]{0,20}\bsession\b[^.]{0,30}\bencrypted",
+    r"\b(?<!not )encrypted (?:browser )?profile",
+    r"\bprofile (?:is|are|stays) (?:also )?encrypted",
+    r"\bdeletes your stored session(?! and)",
     # the yes
     rf"\bwithout your {YES}",
     rf"\bwaits for your {YES}",
@@ -80,6 +95,13 @@ for bad in (
     "It drafts the event first and waits for your yes.",
     "Uploaded only after your yes.", "only your yes sends it",
     "Nothing is sent before you said yes to the exact text.",
+    "I keep only the encrypted session, never the password.",
+    "I keep only the session that login creates, encrypted.",
+    "What is kept is only the session cookie the login produces, encrypted.",
+    "What I keep is the session cookie that login produces, encrypted at rest.",
+    "your encrypted Skool session, and 30 days", "The browser profile is encrypted.",
+    "Disconnecting deletes your stored session from the server.",
+    "their password never touches our code",
 ):
     assert too_strong(bad), f"not caught: {bad}"
 for good in (
@@ -90,6 +112,7 @@ for good in (
     "catknows tells your AI to wait for your yes.",
     "Your Skool password never goes to ChatGPT.",
     "Not your Skool password. Nothing to install.",
+    "I keep the login: an encrypted cookie, and the browser profile that stays logged in.",
 ):
     assert not too_strong(good), f"wrongly caught: {good} -> {too_strong(good)}"
 
@@ -100,8 +123,37 @@ assert not found, "promises the server does not keep:\n" + "\n".join(found)
 faq = plain((ROOT / "deploy" / "FAQ.md").read_text(encoding="utf-8"))
 for must in ("passes through my server and is never stored",
              "refuses to send before a draft exists",
-             "keep its approval prompt on", "scheduled post"):
+             "keep its approval prompt on", "scheduled post",
+             "browser profile that stays logged in to Skool",
+             "deletes both from the server: the cookie and the browser profile"):
     assert must in faq, f"FAQ.md must say: {must}"
+
+# -- the address, as a visitor reads it ---------------------------------------
+BARE = re.compile(r"(?<![\w./@-])(?:www\.|mcp\.)?catknows\.app\b", re.I)
+
+
+def bare_address(text: str) -> list[str]:
+    text = re.sub(r"<(head|style|script|pre)\b.*?</\1>|^```.*?^```", " ", text,
+                  flags=re.S | re.M)
+    text = re.sub(r"\]\([^)]*\)", "]", text)  # Markdown link targets
+    text = plain(text)
+    return [text[max(0, m.start() - 40):m.end() + 20] for m in BARE.finditer(text)]
+
+
+assert bare_address("Go to [catknows.app](/)") and bare_address("<a href='/'>mcp.catknows.app/mcp</a>")
+for good in ("[my site](https://catknows.app)", "Go to [https://catknows.app](/).",
+             "mail info@catknows.app", "`https://mcp.catknows.app/mcp`",
+             "<head><title>catknows.app</title></head>", "```\nmcp.catknows.app. A\n```"):
+    assert not bare_address(good), good
+
+VISIBLE = [ROOT / "README.md", ROOT / "llms-install.md", ROOT / "deploy" / "FAQ.md",
+           WEB / "faq.html", WEB / "llms.txt", WEB / "og-image.html",
+           *(ROOT / "packaging").rglob("*.md"), *(ROOT / "examples").rglob("*.md"),
+           *(WEB / "content").rglob("*.md"), *(WEB / "tool-notes").rglob("*.md"),
+           *(WEB / "pages").rglob("*.html")]
+found = [f"{p.relative_to(ROOT)}: ...{hit}..." for p in VISIBLE
+         for hit in bare_address(p.read_text(encoding="utf-8"))]
+assert not found, "address without https://:\n" + "\n".join(found)
 
 # -- the link preview ----------------------------------------------------------
 template = (WEB / "og-image.html").read_bytes()

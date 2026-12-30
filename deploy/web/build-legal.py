@@ -346,7 +346,7 @@ def page(title: str, subtitle: str, body: str, out: str, description: str = "") 
 <div class="container">
   <div class="topbar">
     {MARK}
-    <a class="home" href="/">&larr; Back to catknows.app</a>
+    <a class="home" href="/">&larr; Home</a>
   </div>
   <div class="header">
     <h1>{html.escape(title)}</h1>
@@ -355,7 +355,7 @@ def page(title: str, subtitle: str, body: str, out: str, description: str = "") 
   <div class="card">
 {body}
   </div>
-  <a class="back" href="/">&larr; Back to catknows.app</a>
+  <a class="back" href="/">&larr; Home</a>
   <div class="foot">
     {nav}<a href="/impressum">Imprint</a>
   </div>

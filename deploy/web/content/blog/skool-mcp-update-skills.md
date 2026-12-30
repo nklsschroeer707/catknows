@@ -96,7 +96,7 @@ catknows kept growing after this update. It now has 76 tools: 36 that read and 4
 
 ## Not connected yet?
 
-Make an account on [catknows.app](/), connect your Skool, then add `https://mcp.catknows.app/mcp` to your AI. The clicks are in the [Claude guide](/skool-mcp/claude) and the [ChatGPT guide](/skool-mcp/chatgpt). Want it on your own machine? See the [free open-source guide](/skool-mcp/free-open-source). New to all of this? Start with the [Skool MCP overview](/skool-mcp). More posts are on the [blog](/blog).
+Make an account on [https://catknows.app](/), connect your Skool, then add `https://mcp.catknows.app/mcp` to your AI. The clicks are in the [Claude guide](/skool-mcp/claude) and the [ChatGPT guide](/skool-mcp/chatgpt). Want it on your own machine? See the [free open-source guide](/skool-mcp/free-open-source). New to all of this? Start with the [Skool MCP overview](/skool-mcp). More posts are on the [blog](/blog).
 
 Which skill is missing for you? Tell me in the catknows community what you do in Skool again and again, and I'll try to turn it into a skill 🐾
 

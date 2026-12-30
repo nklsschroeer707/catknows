@@ -31,7 +31,7 @@ Pick the Claude you use:
 
 ## Way 1: the Claude app (custom connector)
 
-You need a catknows account with Skool connected. Do that on [catknows.app](/) first, then:
+You need a catknows account with Skool connected. Do that on [https://catknows.app](/) first, then:
 
 1. Open [claude.ai/customize/connectors](https://claude.ai/customize/connectors) in a desktop browser.
 2. Click "+ Add", then "Add custom connector". <!-- Quelle: support.claude.com/en/articles/11175166 „Get started with custom connectors using remote MCP“, Abschnitt Pro/Max, gelesen 20.12.2026 -->

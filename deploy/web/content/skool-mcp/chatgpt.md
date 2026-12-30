@@ -34,7 +34,7 @@ Plus and Pro aren't named on that help page, and OpenAI moves these menus a lot.
 
 ## Add catknows to ChatGPT
 
-You need a catknows account with Skool connected. Do that on [catknows.app](/) first. Then, in a desktop browser:
+You need a catknows account with Skool connected. Do that on [https://catknows.app](/) first. Then, in a desktop browser:
 
 1. Go to [chatgpt.com/plugins](https://chatgpt.com/plugins).
 2. Click the plus button, then "Add custom MCP server". <!-- Quelle: help.openai.com/en/articles/12584461, „Configure the server connection“; developers.openai.com/api/docs/guides/developer-mode, gelesen 20.12.2026 -->

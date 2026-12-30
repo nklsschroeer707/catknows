@@ -9,7 +9,7 @@ Ubuntu 24.04. Domain **catknows.app**, MCP endpoint on `mcp.catknows.app`.
 Why 128 GB and not a 40 GB plan: each user keeps a persistent Chromium profile
 (plan §2a). A real one measures ~130 MB, plus ~700 MB for the Chromium install
 itself — 40 GB runs out at a few hundred users, and moving a box full of
-encrypted sessions later is the migration you don't want.
+logged-in profiles later is the migration you don't want.
 
 > **Read this before you start.** The MCP transport has no authentication of its
 > own — anything reaching port 8000 is trusted. That is why the server binds
@@ -386,7 +386,10 @@ curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' \
 
 Then in a browser: `catknows.app/connect` → sign in → *Open Skool login* → the
 Skool page appears, streamed. Log in; the page reports the connected account and
-stores the cookie encrypted.
+stores the cookie encrypted. The browser profile stays on disk too, logged in to
+Skool and **not** encrypted by catknows: `refresh_cookie` needs it to renew the
+cookie. Treat `CATKNOWS_PROFILE_DIR` like the session store. Disconnecting deletes
+both.
 
 ### Limits, deliberately
 

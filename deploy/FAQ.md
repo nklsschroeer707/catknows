@@ -82,7 +82,7 @@ the community for that, just a catknows account and your Skool connected.
 Unlimited is $7 a month or $77 a year. You pay inside
 [catknows](https://www.skool.com/cat-knows-1423/about), my community on Skool: Premium
 (or VIP) unlocks hosted without a limit. Skool takes the payment, so there is no
-checkout on catknows.app and I never see your card.
+checkout on https://catknows.app and I never see your card.
 
 Use the same Skool account there that you connected to catknows. That is how
 the server knows it is you: when you join or upgrade in the community it usually checks within
@@ -122,14 +122,15 @@ No. That would defeat the point of having built this.
 
 Into Skool’s own login page. Connecting opens a real browser on my server,
 streamed to your screen, and you type it in there over an encrypted connection.
-It passes through my server and is never stored. What I keep is the session cookie that login
-produces, encrypted at rest.
+It passes through my server and is never stored. What I keep is the login: an
+encrypted cookie, and the browser profile that stays logged in to Skool so your
+connection holds.
 
 ### What is stored on the server?
 
 Not your Skool data. It is fetched when you ask, used for the answer, and gone.
-The server keeps your account email, your encrypted Skool session, and 30 days
-of technical usage records. The [privacy policy](PRIVACY.md) lists all of it.
+The server keeps your account email, your Skool login (an encrypted cookie and
+the logged-in browser profile), and 30 days of technical usage records. The [privacy policy](PRIVACY.md) lists all of it.
 
 ### Can the AI act without me?
 
@@ -146,8 +147,9 @@ the [DPA](DPA.md).
 
 ### Can I disconnect?
 
-Any time. Disconnecting deletes your stored session from the server. Logging
-out of all devices on Skool kills every session copy anywhere, including mine.
+Any time. Disconnecting deletes both from the server: the cookie and the browser
+profile. Logging out of all devices on Skool kills every session copy anywhere,
+including mine.
 
 ### Is the code really public?
 

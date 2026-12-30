@@ -801,7 +801,7 @@ def render(page: Page, by_slug: dict[str, Page]) -> str:
 <div class="container">
   <div class="topbar">
     {build_legal.MARK}
-    <a class="home" href="/">&larr; Back to catknows.app</a>
+    <a class="home" href="/">&larr; Home</a>
   </div>
   <nav class="crumbs" aria-label="Breadcrumb"><ol>{crumb_html}</ol></nav>
   <div class="header">
@@ -812,7 +812,7 @@ def render(page: Page, by_slug: dict[str, Page]) -> str:
 {page.body.html}
   </article>{faq_html}
   <div class="more">
-    <a class="back" href="/">&larr; catknows.app</a>
+    <a class="back" href="/">&larr; Home</a>
     {hub}
   </div>
   <div class="foot">

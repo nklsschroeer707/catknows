@@ -110,7 +110,7 @@ Self-hosted is free forever. Hosted gives every Skool account 25 free requests a
 
 ## About the author
 
-I'm Niklas Schröer. I build catknows on my own and run its Skool community [catknows](https://www.skool.com/cat-knows-1423/about), where I use it every day. If you build something with the library, show me there, I love seeing that :) You find me on [GitHub](https://github.com/nklsschroeer707), on [Skool](https://www.skool.com/@niklas) and on [catknows.app](/).
+I'm Niklas Schröer. I build catknows on my own and run its Skool community [catknows](https://www.skool.com/cat-knows-1423/about), where I use it every day. If you build something with the library, show me there, I love seeing that :) You find me on [GitHub](https://github.com/nklsschroeer707), on [Skool](https://www.skool.com/@niklas) and on [https://catknows.app](/).
 
 [Create my account](/auth/login?register=1)
 

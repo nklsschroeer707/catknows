@@ -82,7 +82,12 @@ from, not a status report.
 - **Per-user sessions** (`catknows/sessions.py`) are stored encrypted, one
   file per OAuth subject, only with `CATKNOWS_SESSION_DIR` and
   `CATKNOWS_SESSION_KEY` set. Users log in through the streamed Skool page
-  (`catknows/remote_login.py`); their password never touches our code.
+  (`catknows/remote_login.py`). Their password passes through that code as key
+  input: never store or log it.
+- **The browser profile is a login too.** The streamed login leaves one per
+  user in `CATKNOWS_PROFILE_DIR`. It stays logged in to Skool, catknows does
+  not encrypt it, and `refresh_cookie` uses it. Disconnecting has to delete
+  the cookie and the profile; the public texts say so.
 - **No login window in HTTP mode.** A server has no display: an expired
   session raises instead, pointing at `CATKNOWS_COOKIE` or a pre-seeded
   profile. Don't "fix" that by re-enabling the window.

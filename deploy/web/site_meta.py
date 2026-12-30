@@ -26,7 +26,8 @@ REPO_URL = "https://github.com/nklsschroeer707/catknows"
 COMMUNITY_URL = "https://www.skool.com/cat-knows-1423/about"
 OG_IMAGE = f"{ORIGIN}/media/og-image.jpg"
 OG_IMAGE_SIZE = (1200, 630)
-OG_IMAGE_ALT = "catknows: a Skool community answered inside an AI chat"
+OG_IMAGE_ALT = ("catknows, the unofficial Skool MCP server: "
+                "your AI finds who needs a reply on Skool and drafts it")
 THEME_COLOR = "#0F0E0C"
 
 ORG_ID = f"{ORIGIN}/#org"

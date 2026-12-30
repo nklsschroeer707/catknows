@@ -118,7 +118,7 @@ Step by step for each app:
 
 ### Hosted: no install
 
-1. Create an account on [catknows.app](/) and confirm your email.
+1. Create an account on [https://catknows.app](/) and confirm your email.
 2. Click Connect Skool. Skool's normal login page opens, streamed from my server. Log in like always, with email and password or Google or Apple.
 3. Add this address to your AI:
 
@@ -197,7 +197,7 @@ Run it yourself and catknows has 76 tools. Out of the box only the 36 reading to
 | Notifications | `get_notifications`, `get_notification_settings` | `set_notification_setting` |
 | You and catknows | `login_to_skool` (self-hosted), `list_my_communities`, `update_catknows` (self-hosted), [`pull_to_vault`](/tools/pull-to-vault) (self-hosted) | `update_my_profile` |
 
-The hosted version has no vault export, because my server isn't allowed to write to your disk, and no login or update tool, because you connect Skool on catknows.app and I keep the server up to date. It has two tools of its own instead: one makes it forget your Skool login, one shows the upgrade card. <!-- Quelle: catknows/mcp_server.py (seo-website nach Merge tier-benefits, 20.12.2026): forget_skool_session nur bei sessions.enabled(), pull_to_vault nur ohne; show_upgrade nur hosted (upgrade_app.py, 21.12.2026), login_to_skool + update_catknows seit 22.12.2026 nur ohne sessions.enabled(), Zahl je Version auf /tools aus build-tools.py; früher gemessen hosted list_tools 83 vor set_tier_benefits (l-claude-chatgpt-verzeichnis.md) --> Every tool with what it does, and the count for each version, is on the [tools page](/tools).
+The hosted version has no vault export, because my server isn't allowed to write to your disk, and no login or update tool, because you connect Skool on https://catknows.app and I keep the server up to date. It has two tools of its own instead: one makes it forget your Skool login, one shows the upgrade card. <!-- Quelle: catknows/mcp_server.py (seo-website nach Merge tier-benefits, 20.12.2026): forget_skool_session nur bei sessions.enabled(), pull_to_vault nur ohne; show_upgrade nur hosted (upgrade_app.py, 21.12.2026), login_to_skool + update_catknows seit 22.12.2026 nur ohne sessions.enabled(), Zahl je Version auf /tools aus build-tools.py; früher gemessen hosted list_tools 83 vor set_tier_benefits (l-claude-chatgpt-verzeichnis.md) --> Every tool with what it does, and the count for each version, is on the [tools page](/tools).
 
 ### How writing stays safe
 
@@ -225,10 +225,10 @@ Made your catknows account before 18 November 2026, 9am Berlin time? Then hosted
 Here is what happens with your data on the hosted version:
 
 - You type your Skool password on Skool's own login page, in a browser on my server that is streamed to your screen. It passes through my server and is never stored.
-- I keep only the session that login creates, encrypted.
-- Your Skool data isn't stored. It's fetched when you ask, used for the answer, and gone. The server keeps your account email, your encrypted Skool session and 30 days of technical usage records. <!-- Quelle: deploy/web/faq.html Abschnitt „What is stored on the server?“, 20.12.2026 -->
+- I keep the login: an encrypted cookie, and the browser profile that stays logged in to Skool so your connection holds.
+- Your Skool data isn't stored. It's fetched when you ask, used for the answer, and gone. The server keeps your account email, that Skool login and 30 days of technical usage records. <!-- Quelle: deploy/web/faq.html Abschnitt „What is stored on the server?“, 20.12.2026 -->
 - The server is in Nürnberg, Germany, under GDPR, with a signed processing agreement with the hoster. Details are in the [privacy policy](/privacy) and the [processing agreement](/dpa).
-- You can disconnect any time, which deletes your stored session. Logging out of all devices on Skool kills every copy of the session anywhere, including mine.
+- You can disconnect any time, which deletes the cookie and the browser profile. Logging out of all devices on Skool kills every copy of the session anywhere, including mine.
 
 Self-hosted, nothing goes through my server at all.
 
