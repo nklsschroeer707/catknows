@@ -1014,7 +1014,9 @@ def _page_connect(email: str, stored: bool, skool: str = "", cleared: bool = Tru
               "It passes through my server and is never stored. "
               "I keep the login session, so your AI stays connected. Disconnect deletes it.</p>"
               '<p><strong>Which AI do you use?</strong> Claude works, the free plan too. '
-              'ChatGPT needs a Business, Enterprise or Edu plan.</p>'
+              'ChatGPT needs a Business, Enterprise, Edu or Pro plan. Plus is unconfirmed: click the + on '
+              '<a href="https://chatgpt.com/plugins" target="_blank" rel="noopener">chatgpt.com/plugins</a>. '
+              'If you see &ldquo;Add custom MCP server&rdquo;, your plan can do it.</p>'
               '<p><strong>You need a computer once:</strong> you add catknows to your AI in a browser there. '
               'After that it is in the Claude phone app too.</p>'
               '<p><button id="go">Log in to Skool</button></p></div>' + LOGIN_LIVE + '</div>')
@@ -1048,7 +1050,7 @@ NEXT_STEPS = """
         <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Connectors</a>
         on a computer, click &ldquo;+ Add&rdquo;, then &ldquo;Add custom connector&rdquo;, and paste.<br>
         <a class="tap" href="/skool-mcp/claude">Every click for Claude</a></li>
-      <li><strong>ChatGPT</strong> (Business, Enterprise or Edu, in the browser): open
+      <li><strong>ChatGPT</strong> (Business, Enterprise, Edu or Pro, Plus is unconfirmed, in the browser): open
         <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener">Plugins</a>,
         click the plus, then &ldquo;Add custom MCP server&rdquo;, and paste.<br>
         <a class="tap" href="/skool-mcp/chatgpt">Every click for ChatGPT</a></li>

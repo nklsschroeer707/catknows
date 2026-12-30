@@ -12,7 +12,7 @@ faq:
   - q: "Is there a Skool MCP for Claude?"
     a: "Yes. Add https://mcp.catknows.app/mcp as a custom connector in Claude, or install catknows on your computer with pip install skool-mcp-server and register it in Claude Desktop or Claude Code."
   - q: "Can I use a Skool MCP with ChatGPT?"
-    a: "Yes, if your plan lets you add a custom MCP server. Go to chatgpt.com/plugins, click the plus button, pick Add custom MCP server and paste https://mcp.catknows.app/mcp. As of December 2026, OpenAI lists this for Business and Enterprise/Edu, in the browser only."
+    a: "Yes, if your plan lets you add a custom MCP server. Go to chatgpt.com/plugins, click the plus button, pick Add custom MCP server and paste https://mcp.catknows.app/mcp. That works on Business, Enterprise, Edu and Pro, in the browser. Plus is unconfirmed."
   - q: "Is there a free Skool MCP?"
     a: "catknows is free when you run it on your own computer, and that part stays free forever. The hosted version on my server gives every Skool account 25 free requests a month, and unlimited costs $7 a month or $77 a year."
   - q: "Where is the Skool MCP on GitHub?"
@@ -128,7 +128,7 @@ https://mcp.catknows.app/mcp
 
 In Claude: open [claude.ai/customize/connectors](https://claude.ai/customize/connectors), click "+ Add", then "Add custom connector". Paste the address, click "Continue", then "Add" and Connect, and log in with your catknows account. <!-- wie skool-mcp/claude.md, Way 1, dort mit Quellen -->
 
-In ChatGPT: go to [chatgpt.com/plugins](https://chatgpt.com/plugins), click the plus button and pick "Add custom MCP server". Name it catknows, paste the address and log in with your catknows account. You don't need Developer Mode for this. As of December 2026, OpenAI lists custom MCP servers for Business and Enterprise/Edu, in the browser only. If you don't see the button, your plan can't do it. <!-- Quelle: help.openai.com/en/articles/12584461 + developers.openai.com/api/docs/guides/developer-mode, gelesen 20.12.2026 (Gegenprüfung B5 Punkt 3 und 9) -->
+In ChatGPT: go to [chatgpt.com/plugins](https://chatgpt.com/plugins), click the plus button and pick "Add custom MCP server". Name it catknows, paste the address and log in with your catknows account. You don't need Developer Mode for this. It works on Business, Enterprise, Edu and Pro, in the browser only. Plus is unconfirmed. If you don't see "Add custom MCP server", your plan can't do it. <!-- Quelle: help.openai.com/en/articles/12584461 (Business, Enterprise/Edu), gelesen 30.12.2026; Pro: Rückmeldung eines zahlenden Mitglieds, 28.12.2026 -->
 
 Do it once on a computer. After that, catknows is also there in the Claude phone app. Other AI apps that speak MCP can use the same address. <!-- Gegenprüfung Punkt 12: Gemini/Meta AI ohne Beleg für echten Gebrauch, darum nicht genannt -->
 

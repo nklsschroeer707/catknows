@@ -435,11 +435,11 @@ def test_landing_page_points_connected_people_to_the_next_step():
 
 def test_chatgpt_condition_stands_before_the_click():
     with window("home", opened=False, status={"signed_in": False}) as (page, w):
-        for must in ("Business", "Enterprise", "Edu", "browser"):
+        for must in ("Business", "Enterprise", "Edu", "Pro", "Plus is unconfirmed", "browser"):
             assert must in page.inner_text("main .works-line"), must
     with window("connect", opened=False) as (page, w):
         text = page.inner_text(".card:has(#go)")
-        assert all(m in text for m in ("Business", "Enterprise", "Edu", "browser")), text
+        assert all(m in text for m in ("Business", "Enterprise", "Edu", "Pro", "Plus is unconfirmed", "browser")), text
 
 
 # -- 8. true sentences, no film ----------------------------------------------------

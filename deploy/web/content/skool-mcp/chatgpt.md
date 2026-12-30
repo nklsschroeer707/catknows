@@ -10,7 +10,7 @@ faq:
   - q: "Can I use a Skool MCP with ChatGPT?"
     a: "Yes. Add https://mcp.catknows.app/mcp in ChatGPT as a custom MCP server, log in with your catknows account, then mention it with @ in a chat."
   - q: "Which ChatGPT plan do I need for a custom MCP server?"
-    a: "As of December 2026, OpenAI's help page lists ChatGPT Business and Enterprise/Edu, on the web. In October 2026 a member of my Skool community wrote that the free plan didn't let them add one. If your plan shows Add custom MCP server under Plugins, you can add it."
+    a: "Business, Enterprise, Edu or Pro. OpenAI's help page lists Business and Enterprise/Edu, and a member of my Skool community connected catknows with Pro in December 2026. Plus is unconfirmed, and a member wrote in October 2026 that the free plan didn't let them. To check, go to chatgpt.com/plugins and click the plus button: if you see Add custom MCP server, your plan can do it."
   - q: "Can I add the Skool connector from the ChatGPT phone app?"
     a: "No. OpenAI says custom MCP servers are web only. Set it up in a browser on your computer."
   - q: "Does the free self-hosted catknows work in ChatGPT?"
@@ -25,12 +25,13 @@ catknows won't show up in ChatGPT's plugin directory. OpenAI doesn't approve plu
 
 Your plan decides whether this works at all, so check before you click:
 
-- OpenAI's help page lists custom MCP connections for ChatGPT Business and Enterprise/Edu. <!-- Quelle: help.openai.com/en/articles/12584461 „Connecting custom MCP servers in ChatGPT“, Abschnitt Availability, gelesen 20.12.2026 („Updated: 3 days ago“) -->
+- OpenAI's help page lists custom MCP connections for ChatGPT Business and Enterprise/Edu. <!-- Quelle: help.openai.com/en/articles/12584461 „Connecting custom MCP servers in ChatGPT“, Abschnitt Availability, gelesen 30.12.2026 -->
+- Pro works too. A member of my Skool community connected catknows with ChatGPT Pro in December 2026 and uses it. <!-- Quelle: Rückmeldung eines zahlenden Mitglieds, verbunden am 28.12.2026 mit ChatGPT Pro und in Benutzung -->
 - Web only. The ChatGPT phone app can't add one. <!-- Quelle: wie oben, „No - web only.“ -->
 - On Business, only admins and owners can create apps for the whole workspace. On Enterprise and Edu, an admin hands out the permission. <!-- Quelle: wie oben, Abschnitt „Check workspace permissions“ -->
-- In October 2026 a member of my Skool community wrote that the free ChatGPT plan didn't let them add custom connectors at all. <!-- Quelle: daten/catknows-autopilot/skool.sqlite, Kommentar 1b1b1563315d4dcf9ea4118f02a18f89 (maz-davis-8668), 13.10.2026 -->
+- In October 2026 a member of my Skool community wrote that the free ChatGPT plan didn't let them add custom connectors at all. <!-- Quelle: daten/catknows-autopilot/skool.sqlite, Kommentar 1b1b1563315d4dcf9ea4118f02a18f89, 13.10.2026 -->
 
-Plus and Pro aren't named on that help page, and OpenAI moves these menus a lot. <!-- Quelle: help.openai.com/en/articles/12584461 (Plus/Pro nicht erwähnt, Legacy-Abschnitt vorhanden), gelesen 20.12.2026 --> Look at the steps below. If you see "Add custom MCP server", your plan can do it.
+Plus is unconfirmed: OpenAI's help page doesn't name it. <!-- Quelle: help.openai.com/en/articles/12584461 (Free, Go, Plus und Pro nicht erwähnt), gelesen 30.12.2026 --> ChatGPT itself shows you. Go to [chatgpt.com/plugins](https://chatgpt.com/plugins) and click the plus button. If you see "Add custom MCP server", your plan can do it.
 
 ## Add catknows to ChatGPT
 
