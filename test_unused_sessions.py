@@ -7,7 +7,10 @@ What must hold:
 * without --delete nothing is written, and nothing said names anyone;
 * what could not be deleted is tried again the next night;
 * all of it only with CATKNOWS_NOTE_LAST_USE=1. Without the switch no day is
-  noted anywhere and the cleanup refuses to delete.
+  noted anywhere and the cleanup refuses to delete;
+* a wrong clock or a server that stopped noting costs nobody their login: the
+  session file must be 12 months old too, and the clock must have run on
+  quietly for two weeks.
 
 Made-up users; one test drives a real Chromium. Run: python test_unused_sessions.py
 """
@@ -22,7 +25,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -39,17 +42,32 @@ def store(today=TODAY, switch="1"):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, \
             patch.dict(os.environ, {**env_for(d), "CATKNOWS_NOTE_LAST_USE": switch}), \
             patch.object(sessions, "today", lambda: today):
-        user("daily", str(date.fromordinal(today.toordinal() - 1)))
+        user("daily", str(today - timedelta(days=1)))
+        steady(today)
         yield Path(d)
+
+
+def steady(today):
+    """The cleanup has run every night for a month, last time yesterday."""
+    remote_login._runs_file().write_text(f"{today - timedelta(days=30)} {today - timedelta(days=1)}")
+
+
+def saved(sub, day):
+    """The session file was last written on this day."""
+    at = datetime(day.year, day.month, day.day, 12, tzinfo=timezone.utc).timestamp()
+    os.utime(sessions._path(sub), (at, at))
 
 
 def user(sub, used=None):
     sessions.save(sub, COOKIE)
     sessions.save_label(sub, "Ada Lovelace")
+    saved(sub, date(2020, 1, 1))
     if used is not None:
         sessions._used_path(sub).write_text(used)
+        with contextlib.suppress(ValueError):  # a refresh goes with the last use
+            saved(sub, min(date.fromisoformat(used), TODAY))
     p = remote_login.manager.profile_dir(sub)
-    (p / "Default").mkdir(parents=True)
+    (p / "Default").mkdir(parents=True, exist_ok=True)
     (p / "Default" / "Cookies").write_text("signed in")
     return p
 
@@ -85,7 +103,7 @@ def test_twelve_months_to_the_day():
         assert code == 0 and "unused_12_months=2" in said and "deleted=2" in said, said
         assert there("exactly") and there("just-under") and there("daily")
         assert not there("over") and not there("long-gone")
-        left = {p.name.split(".")[0] for p in (d / "sessions").iterdir()}
+        left = {p.name.split(".")[0] for p in (d / "sessions").glob("*.*")}
         assert left == {sessions.hashed(s) for s in ("exactly", "just-under", "daily")}, "name, note or lock left"
         assert len(list((d / "profiles").iterdir())) == 3
 
@@ -107,6 +125,7 @@ def test_no_date_starts_the_clock_and_deletes_nothing():
         assert there("old") and sessions.used_on("old") == TODAY
         for day, stays in ((date(2027, 12, 30), True), (date(2027, 12, 31), False)):
             with patch.object(sessions, "today", lambda: day):
+                steady(day)
                 sessions.touch("daily")
                 run("--delete")
                 assert there("old") is stays, day
@@ -132,6 +151,7 @@ def test_broken_session_file_is_no_obstacle():
         user("fresh", "2026-12-01")
         for sub in ("over", "fresh"):
             sessions._path(sub).write_bytes(b"not a session")
+            saved(sub, date(2020, 1, 1))
         with patch.dict(os.environ, {"CATKNOWS_SESSION_KEY": ""}):
             assert run("--delete")[0] == 0
         assert not there("over") and there("fresh")
@@ -164,7 +184,7 @@ def test_says_nobody():
 def test_empty_or_missing_store():
     with tempfile.TemporaryDirectory() as d, \
             patch.dict(os.environ, {**env_for(d), "CATKNOWS_NOTE_LAST_USE": "1"}):
-        assert run("--delete") == (0, "sessions=0 used_last_30d=0 no_date=0 unused_12_months=0\n"
+        assert run("--delete") == (0, "sessions=0 used_last_30d=0 no_date=0 unused_12_months=0 but_file_newer=0\n"
                                       "deleted=0 dated=0 skipped=0 failed=0\n")
         assert not list(Path(d).iterdir()), "created something"
         with patch.dict(os.environ, {"CATKNOWS_SESSION_DIR": ""}):
@@ -190,9 +210,105 @@ def test_implausible_batches_are_refused():
             assert code == 2 and "refusing" in said and there("a") and there("b")
         # The clock jumped, or the server stopped noting: everybody looks unused.
         with patch.object(sessions, "today", lambda: date(2031, 1, 1)):
+            steady(date(2031, 1, 1))
             code, said = run("--delete")
             assert code == 2 and "refusing" in said, said
         assert there("a") and there("b") and there("daily")
+
+
+FIVE = [f"active{i}" for i in range(5)]
+
+
+def night(day, *args):
+    with patch.object(sessions, "today", lambda: day):
+        return run("--delete", *args)
+
+
+def test_clock_a_run_far_in_the_past_costs_nobody_their_login():
+    """Everybody was here today. One run with the clock at 2025, then the right one."""
+    with store():
+        for sub in FIVE:
+            user(sub, str(TODAY))
+        saved("active1", date(2020, 1, 1))  # stored by hand, never refreshed: only the note speaks for it
+        night(date(2025, 6, 1))
+        for later in range(1, 40):
+            day = TODAY + timedelta(days=later)
+            with patch.object(sessions, "today", lambda: day):
+                sessions.touch("active0")
+            night(day)
+            assert all(there(s) for s in FIVE), later
+
+
+def test_clock_a_jump_ahead_costs_nobody_their_login():
+    """The clock says 2028 and one person calls a tool meanwhile."""
+    with store():
+        for sub in FIVE:
+            user(sub, str(TODAY))
+        wrong = date(2028, 12, 30)
+        for n in range(3):  # nobody notices for some nights
+            with patch.object(sessions, "today", lambda: wrong + timedelta(days=n)):
+                sessions.touch("active0")
+                saved("active0", wrong)
+            code, said = night(wrong + timedelta(days=n))
+            assert code == 2 and "refusing" in said and all(there(s) for s in FIVE), said
+        for later in range(1, 40):
+            day = TODAY + timedelta(days=later)
+            with patch.object(sessions, "today", lambda: day):
+                sessions.touch("daily")
+            assert night(day)[0] == 0 and all(there(s) for s in FIVE), later
+        assert sessions.used_on("active0") <= TODAY + timedelta(days=39), "a day in the future stays forever"
+
+
+def test_the_server_stopped_noting_costs_nobody_their_login():
+    """No note for over a year, though everybody's cookie was refreshed on their
+    calls. A new login then makes the store look alive."""
+    with store():
+        for sub in FIVE:
+            user(sub, "2025-10-01")
+            assert sessions.renew(sub, COOKIE, COOKIE + "; aws-waf-token=new") is not None
+            saved(sub, date(2026, 12, 20))
+        user("new", str(TODAY))
+        code, said = run()
+        assert code == 0 and "unused_12_months=0 but_file_newer=5" in said, said
+        code, said = run("--delete")
+        assert code == 0 and "deleted=0" in said and "but_file_newer=5" in said, said
+        assert "stopped noting" in said, "nobody is told that the notes are wrong"
+        assert all(there(s) for s in FIVE)
+
+
+def test_the_file_date_keeps_nobody_forever():
+    """The file is written on a login and on a refresh, and a refresh needs a
+    call by the person. So it is as old as the last use, and goes with it."""
+    with store():
+        user("gone", "2025-12-01")
+        saved("gone", date(2025, 12, 2))  # refreshed around midnight
+        user("ahead", "2025-06-01")
+        saved("ahead", date(2031, 1, 1))  # written while the clock was wrong
+        assert "deleted=2" in run("--delete")[1] and not there("gone") and not there("ahead")
+        user("copied", "2025-06-01")
+        saved("copied", date(2026, 3, 1))  # a restore without the old dates
+        assert "deleted=0" in run("--delete")[1] and there("copied")
+        steady(date(2027, 3, 2))
+        with patch.object(sessions, "today", lambda: date(2027, 3, 2)):
+            sessions.touch("daily")
+        assert "deleted=1" in night(date(2027, 3, 2))[1] and not there("copied"), "12 months later at the latest"
+
+
+def test_two_quiet_weeks_first():
+    with store():
+        user("over", "2025-01-01")
+        remote_login._runs_file().unlink()
+        for n in range(14):
+            day = TODAY + timedelta(days=n)
+            code, said = night(day)
+            assert code == 2 and "refusing" in said and there("over"), (n, said)
+        with patch.object(sessions, "today", lambda: TODAY + timedelta(days=14)):
+            sessions.touch("daily")
+        assert "deleted=1" in night(TODAY + timedelta(days=14))[1] and not there("over")
+        for broken in ("", "x", "2026-12-01", "2027-01-01 2026-01-01", "\0", "2026-12-01 2026-12-29 3"):
+            user("over", "2025-01-01")
+            remote_login._runs_file().write_text(broken)
+            assert run("--delete")[0] == 2 and there("over"), broken
 
 
 # -- somebody is at it -----------------------------------------------------------------------
@@ -414,9 +530,10 @@ def test_real_login_window_survives_the_cleanup():
         _connect(s, page)
         s.wait_browsers(0, 5)
         assert sessions.used_on("u1") == sessions.today(), "connecting was not noted"
+        steady(sessions.today())
         sessions.save("daily", COOKIE)
         sessions.touch("daily")
-        sessions._used_path("u1").write_text("2020-01-01")
+        sessions._used_path("u1").write_text("2020-01-01"), saved("u1", date(2020, 1, 1))
         from login_test_site import Skool
         Skool.slow = 4  # its old profile is signed in: stay on the way there
         page.evaluate("o => { eval('(' + o + ')')(); }", OPEN)
@@ -427,7 +544,7 @@ def test_real_login_window_survives_the_cleanup():
         page.wait_for_function("msgs.some(m => m.type === 'done')", timeout=30000)
         assert sessions.used_on("u1") == sessions.today()
         s.wait_browsers(0, 5)
-        sessions._used_path("u1").write_text("2020-01-01")
+        sessions._used_path("u1").write_text("2020-01-01"), saved("u1", date(2020, 1, 1))
         r = cleanup(s)
         assert r.returncode == 0 and "deleted=1" in r.stdout, r
         assert s.profiles() == 0 and sessions.load("u1") is None

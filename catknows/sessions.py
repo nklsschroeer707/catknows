@@ -231,6 +231,15 @@ def used_on(subject: str) -> date | None:
         return None
 
 
+def saved_on(subject: str) -> date | None:
+    """The day (UTC) the session file was last written: a login, or a refresh
+    during a call by the person. None: no session, or an impossible time."""
+    try:
+        return datetime.fromtimestamp(_path(subject).stat().st_mtime, timezone.utc).date()
+    except (OSError, ValueError, OverflowError):
+        return None
+
+
 def _mark_used(subject: str) -> None:
     """Whoever calls this holds the session's lock."""
     p = _used_path(subject)

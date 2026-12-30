@@ -8,6 +8,10 @@
 
 [Unit]
 Description=catknows: delete Skool logins unused for 12 months
+# Not before the clock is set: after a boot it can be off by years. Waits only
+# if a unit provides it, e.g. systemd-time-wait-sync.service or chrony-wait.service.
+Wants=time-sync.target
+After=time-sync.target
 
 [Service]
 Type=oneshot

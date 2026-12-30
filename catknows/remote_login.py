@@ -524,10 +524,45 @@ def disconnect(subject: str) -> bool:
 MAX_UNUSED = int(os.environ.get("CATKNOWS_UNUSED_MAX", "100"))
 
 
+# A wrong clock makes everybody look unused. So nothing goes before the cleanup
+# has run on for this many days, without a gap of more than a week and without
+# a day going backwards. That is the time to notice a jump.
+QUIET_DAYS = 14
+
+
+def _runs_file() -> Path:
+    """Two days, nobody's: since when the runs follow each other, and the last one."""
+    return sessions.store_dir() / "cleanup-runs"
+
+
+def _clock_is_steady(today: date) -> bool:
+    """Notes this run, and says whether the days before it fit."""
+    p = _runs_file()
+    try:
+        since, last = (date.fromisoformat(d) for d in p.read_text(encoding="utf-8").split())
+        if not (since <= last <= today <= last + timedelta(days=7)):
+            since = today
+    except (OSError, ValueError, OverflowError):
+        since = today
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(f"{since} {today}", encoding="utf-8")
+    os.replace(tmp, p)
+    return today - since >= timedelta(days=QUIET_DAYS)
+
+
 def _due(used: date | None, today: date) -> bool:
     """More than 12 calendar months ago. The anniversary itself still counts as
     within them: only the day is noted, not the hour. No value is never due."""
     return used is not None and (used.year + 1, used.month, used.day) < (today.year, today.month, today.day)
+
+
+def _file_newer(name: sessions.Stored, today: date) -> bool:
+    """The session file is younger than 12 months, so the note cannot be right:
+    the file is only written on a login or on a call by the person. For the
+    same reason it keeps nobody who is really gone. A day in the future says
+    nothing (the clock was ahead) and must not keep a login forever."""
+    saved = sessions.saved_on(name)
+    return saved is not None and saved <= today and not _due(saved, today)
 
 
 def forget_unused(delete: bool = False) -> int:
@@ -543,10 +578,15 @@ def forget_unused(delete: bool = False) -> int:
     names = sessions.stored()
     # A day in the future is as good as none: it would never come due.
     used = {n: d if (d := sessions.used_on(n)) and d <= today else None for n in names}
-    due = [n for n in names if _due(used[n], today)]
+    old = [n for n in names if _due(used[n], today)]
+    due = [n for n in old if not _file_newer(n, today)]
     undated = [n for n in names if used[n] is None]
     recent = sum(1 for d in used.values() if d and d >= today - timedelta(days=30))
-    print(f"sessions={len(names)} used_last_30d={recent} no_date={len(undated)} unused_12_months={len(due)}")
+    print(f"sessions={len(names)} used_last_30d={recent} no_date={len(undated)} "
+          f"unused_12_months={len(due)} but_file_newer={len(old) - len(due)}")
+    if len(old) > len(due):
+        print("but_file_newer: the last use is over 12 months ago, but the session was written since. "
+              "Kept. The server may have stopped noting the last use, look at its journal", file=sys.stderr)
     if not delete:
         print("dry run, nothing deleted")
     if not sessions.notes_last_use():
@@ -556,6 +596,7 @@ def forget_unused(delete: bool = False) -> int:
         return 2 if delete else 0
     if not delete:
         return 0
+    steady = bool(names) and _clock_is_steady(today)
     if len(due) > MAX_UNUSED:
         print(f"refusing: {len(due)} is above CATKNOWS_UNUSED_MAX={MAX_UNUSED}", file=sys.stderr)
         return 2
@@ -564,12 +605,16 @@ def forget_unused(delete: bool = False) -> int:
         print("refusing: no session was used in the last 30 days, so the dates cannot be right",
               file=sys.stderr)
         return 2
+    if due and not steady:
+        print(f"refusing: this cleanup has not yet run {QUIET_DAYS} days in a row, or the clock moved. "
+              "Check the clock; it goes on by itself", file=sys.stderr)
+        return 2
 
     n = dict.fromkeys(("deleted", "dated", "skipped", "failed"), 0)
     for name in due + undated:
         try:
             with sessions.locked(sessions._path(name).with_suffix(".lock"), 10):
-                n[_forget_if_unused(name, today)] += 1
+                n[_forget_if_unused(name, today, steady)] += 1
         except TimeoutError:
             n["skipped"] += 1  # a browser is on that profile: next night
         except OSError as e:
@@ -579,16 +624,18 @@ def forget_unused(delete: bool = False) -> int:
     return 1 if n["failed"] else 0
 
 
-def _forget_if_unused(name: sessions.Stored, today: date) -> str:
+def _forget_if_unused(name: sessions.Stored, today: date, steady: bool) -> str:
     """One login, under its session's lock. Looks again first: the person may
     have come back since the list was made."""
     used = sessions.used_on(name)
     if sessions.login_running(name) or sessions.stamp(name) is None:
         return "skipped"
+    if used is not None and used > today and not steady:
+        return "skipped"  # which of the two days is wrong shows in two weeks
     if used is None or used > today:
         sessions._mark_used(name)
         return "dated"
-    if not _due(used, today):
+    if not steady or not _due(used, today) or _file_newer(name, today):
         return "skipped"
     # Unlike disconnect() the profile first: if that fails, the session is still
     # listed and the next night tries again. No waiting here, so no deadlock

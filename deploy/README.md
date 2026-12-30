@@ -449,12 +449,21 @@ systemctl enable --now catknows-unused.timer
 * **Output:** counts, never who. `skipped`: a login window or a refresh was open,
   next night again. `failed` (exit code 1): could not be deleted, tried again
   every night, look at it when it stays.
-* **It refuses** (exit code 2, nothing deleted) when more than
-  `CATKNOWS_UNUSED_MAX` (100) would go at once, or when not a single session was
-  used in the last 30 days: then the clock is wrong or the server stopped noting
-  the last use (`last use of a session not noted` in the journal of
-  `catknows-mcp`). Twelve months after the first run many old sessions come due
-  in the same night.
+* **It refuses** (exit code 2, nothing deleted) when `CATKNOWS_NOTE_LAST_USE` is
+  off, when more than `CATKNOWS_UNUSED_MAX` (100) would go at once, when not a
+  single session was used in the last 30 days, or when something is due and the
+  cleanup has not yet run 14 days in a row (gaps of up to a week are fine). The
+  last one catches a clock that jumped: `cleanup-runs` next to the sessions holds
+  the first and the last day of the row, a jump starts it anew. Twelve months
+  after the first run many old sessions come due in the same night.
+* **`but_file_newer`**: the note says over 12 months, but the session file was
+  written since. It is written only on a login or a refresh, and a refresh needs a
+  call by the person, so the note is wrong. Kept. Look for `last use of a session
+  not noted` in the journal of `catknows-mcp`. Restoring sessions from a backup
+  without their file dates (`cp` without `-p`) looks the same and delays their end
+  by up to 12 months, once.
+* **The clock:** the service waits for `time-sync.target`. That works only with
+  `systemctl enable systemd-time-wait-sync` (systemd-timesyncd) or `chrony-wait`.
 * A person whose login was deleted is told by the tools to connect Skool again.
   Their catknows account stays.
 
