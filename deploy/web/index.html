@@ -172,7 +172,12 @@ header > .account { justify-self: end; }
   border: 1px solid var(--line); border-radius: 8px;
   padding: 8px 10px; font-family: var(--mono); font-size: 0.78rem;
 }
-.acct-input::placeholder { color: var(--muted); }
+.acct-panel label { margin-bottom: -4px; }
+.acct-panel form p { color: #CFC8C1; }
+/* What a stranger taps in here is at least a fingertip high. */
+#login-form .acct-input, #login-form .acct-btn { min-height: 44px; }
+.acct-panel > a.acct-btn { min-height: 44px; display: grid; place-items: center; }
+.acct-panel > .acct-links > a[data-popup] { display: inline-block; padding: 14px 0; }
 .acct-input:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .acct-err { color: #E36A6A; font-size: 0.74rem; display: none; }
 .acct-sep {
@@ -716,15 +721,19 @@ input, textarea { cursor: text; }
       <!-- default: not signed in; the script swaps this after /auth/status -->
       <!-- method=post: a submit without the script must not put the password in the URL -->
       <form id="login-form" method="post" action="/auth/password">
-        <input class="acct-input" type="email" name="email" placeholder="email"
+        <strong>Sign in to catknows</strong>
+        <label for="acct-email">Email</label>
+        <input class="acct-input" type="email" name="email" id="acct-email"
                required autocomplete="email">
-        <input class="acct-input" type="password" name="password" placeholder="password"
-               required autocomplete="current-password">
+        <label for="acct-password">catknows password</label>
+        <input class="acct-input" type="password" name="password" id="acct-password"
+               required autocomplete="current-password" aria-describedby="acct-which">
+        <p id="acct-which">Not your Skool password.</p>
         <button class="acct-btn" type="submit">Sign in</button>
         <div class="acct-err" id="login-err" role="alert"></div>
       </form>
       <div class="acct-sep">new here?</div>
-      <a class="acct-btn ghost" href="/auth/login?register=1" data-popup>Create account</a>
+      <a class="acct-btn ghost" href="/auth/login?register=1" data-popup>Create a catknows account</a>
       <div class="acct-links" style="margin-top:8px">
         <a href="/auth/login" data-popup>Forgot password?</a>
       </div>
