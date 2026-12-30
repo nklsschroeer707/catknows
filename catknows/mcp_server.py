@@ -1450,7 +1450,7 @@ def _about_one(community_slug: str, raw: bool = False) -> dict:
         "total_admins": md.get("totalAdmins"),
         "total_posts": md.get("totalPosts"),
         "num_courses": md.get("numCourses"),
-        "privacy": md.get("privacy"),  # NOT a visibility flag — public and private groups both return 1, and one group flipped 1->0 within hours (2026-08-16)
+        "privacy": md.get("privacy"),  # 1=private, 0=public (docs/API.md, measured 2026-09-18)
         "owner": owner.get("name") if isinstance(owner, dict) else owner,
         "created_by": md.get("createdBy"),
         "images": {"icon": md.get("logoUrl") or "", "favicon": md.get("faviconUrl") or "",

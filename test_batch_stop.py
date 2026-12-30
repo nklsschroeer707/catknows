@@ -30,9 +30,12 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import tempfile
 from argparse import Namespace
 from pathlib import Path
+
+os.environ["CATKNOWS_PAGE_DELAY"] = "0"  # read at import: no real pauses in here
 
 import catknows.__main__ as cli
 from catknows import mcp_server, snapshot
@@ -307,6 +310,18 @@ def test_cli_pull_goes_on_after_500_404_and_a_network_error():
             assert rc == 0 and "Done" in out, (status, rc, out)
             assert "stopped" not in err, err
             assert c.comment_calls == ["p0", "p1", "p2", "p3", "p4"], (status, c.comment_calls)
+
+
+def test_cli_pull_pauses_between_two_posts_with_comments():
+    slept, real = [], cli.time.sleep
+    cli.time.sleep = slept.append
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, _, err = _run_cli(_PullClient(4, {}), tmp)
+    finally:
+        cli.time.sleep = real
+    assert rc == 0, err
+    assert slept == [cli._INTER_PAGE_DELAY_S] * 3, slept  # none before the first
 
 
 def test_cli_pull_stops_before_the_loop_without_a_traceback():

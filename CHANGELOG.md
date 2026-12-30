@@ -10,7 +10,7 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
-## 2026-12-30
+## 2026-12-30 (0.3.1)
 
 ### Added
 - **`search_skool`**: search posts and lessons across all public Skool
@@ -21,22 +21,30 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   question: posts, replies and messages without an answer, join requests,
   members who cancel or whose monthly payment failed. At most five lines, then
   it asks which one first. It only reads, marks nothing as read, takes at most
-  7 tool calls for one community, and says what it could not read. It is part
-  of the `moderate-community` skill, and a ready-made prompt (`today`) in
-  clients that show MCP prompts. No new tool.
+  7 tool calls for one community, and says what it could not read, also when
+  older posts were not looked at. If you run no community, it looks at your
+  messages and replies. It is part of the `moderate-community` skill, and a
+  ready-made prompt (`today`) in clients that show MCP prompts. No new tool.
 - **When a member joined.** `list_members` and the member search return
   `joined_at`. Where Skool sends no date, the field is missing.
 - `list_chat_channels` names the community of a chat (`group_id`), and
-  `list_posts(unanswered=true)` marks your own posts (`mine`).
+  `list_posts(unanswered=true)` marks your own posts (`mine`) and says when
+  older posts were not read (`posts_read`), so an empty list no longer looks
+  like "nothing open".
 
 ### Changed
 - **A saved prompt that still sends `raw` gets a note.** The switch is gone
   since 0.3.0 and was ignored without a word. Now the answer says so
   (`ignored_argument`).
+- **Pulling a large community into a vault pauses between posts** (0.8 s, for
+  the tool and for `python -m catknows pull`). Without the pause Skool blocked
+  a pull after about 165 posts with comments.
+- **`pull_to_vault` says when you only got the first page of members**, as a
+  regular member does (`members_capped_by_role`).
 - The `moderate-community` skill changed, so your client asks you to approve
   it once more.
 
-## 2026-12-25
+## 2026-12-25 (on PyPI with 0.3.1)
 
 ### Fixed
 - **Course `privacy` 1 and 2 were described the wrong way round.** Skool

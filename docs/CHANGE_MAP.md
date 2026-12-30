@@ -106,7 +106,9 @@ that skill (approval is bound to the file's SHA-256).
 
 - The version stands in `catknows/__init__.py` (`__version__`),
   `pyproject.toml`, `packaging/skool-mcp-server/pyproject.toml` and
-  `server.json` (twice); all four places alike.
+  `server.json` (twice), plus `CATKNOWS_VERSION` in the `Dockerfile` and the
+  `catknows[mcp]>=` pin in `packaging/skool-mcp-server/pyproject.toml`; all
+  alike.
 - `CHANGELOG.md`: a dated section; the community changelog comment follows
   `BRAND.md`, not this file.
 - Publishing is `.github/workflows/publish.yml`, started by hand (PyPI

@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from pathlib import Path
 
 from . import SkoolClient, login, session_from_cookie
 from . import normalize, vault
+from .client import _INTER_PAGE_DELAY_S
 from .http import SkoolHTTPError, SkoolSecurityChallenge, turned_away
 
 
@@ -102,11 +104,14 @@ def _pull(args) -> int:
             group_id = gid
             break
 
-    written_posts = 0
+    written_posts = fetched_comments = 0
     for tree in trees:
         prec = normalize.post(tree)
         comment_recs = None
         if not args.no_comments and group_id and prec["comments"] > 0:
+            if fetched_comments:  # same pause as pull_to_vault, same reason
+                time.sleep(_INTER_PAGE_DELAY_S)
+            fetched_comments += 1
             try:
                 merged = client.comments(prec["skool_id"], group_id)
                 comment_recs = normalize.comments(merged)
