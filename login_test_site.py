@@ -77,8 +77,12 @@ def made_up_skool():
 
 def point_at(skool: str) -> None:
     """Send this process's login browsers to the made-up Skool."""
-    from catknows import remote_login
+    from catknows import remote_login, safe_proxy
 
+    # The login browser may reach public addresses only. This one, on this port,
+    # is let through for the tests; there is no setting that could do it.
+    at = urllib.parse.urlsplit(skool)
+    safe_proxy.TEST_ONLY_ALLOWED = frozenset({(at.hostname, at.port)})
     remote_login.SKOOL_HOME_URL, remote_login.SKOOL_LOGIN_URL = skool + "/", skool + "/login"
 
 

@@ -719,7 +719,7 @@ async def connect_ws(ws: WebSocket):
     """Frames out, gestures in, until the cookie shows up or the user leaves."""
     import asyncio
 
-    from .remote_login import LoginError, manager
+    from .remote_login import NO_SAFE_WAY_OUT, LoginError, manager
 
     # Authenticate before accepting: an unauthenticated socket must never get
     # far enough to start a browser.
@@ -804,11 +804,13 @@ async def connect_ws(ws: WebSocket):
         session = started
         frames = asyncio.ensure_future(pump_frames())
         valid = lambda: saved or sessions.login_open(subject, session.ticket)  # noqa: E731
-        while not reader.done() and not frames.done() and valid() and session.time_left > 0:
+        while not reader.done() and not frames.done() and valid() and session.online and session.time_left > 0:
             await asyncio.wait({reader, frames}, timeout=min(1, session.time_left),
                                return_when=asyncio.FIRST_COMPLETED)
         if not valid():
             await say_error(DISCONNECTED)
+        elif not session.online and not saved:
+            await say_error(NO_SAFE_WAY_OUT)
         elif session.time_left <= 0 and not saved:
             await say_error("This login was open for a while without finishing, so I closed it. "
                             "Start it again when you're ready.")

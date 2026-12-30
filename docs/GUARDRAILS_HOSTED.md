@@ -97,6 +97,13 @@ from, not a status report.
   user in `CATKNOWS_PROFILE_DIR`. It stays logged in to Skool, catknows does
   not encrypt it, and `refresh_cookie` uses it. Disconnecting has to delete
   the cookie and the profile; the public texts say so.
+- **The login browser has one way out: `catknows/safe_proxy.py`.** The proxy
+  looks names up itself and connects to public addresses only; nothing on this
+  machine or in its private networks is reachable from a page. `_open_profile`
+  is the only place on the hosted server that starts a browser: keep it so, and
+  never start one without `proxy.args`. Tests let their local site through with
+  `login_test_site.point_at()`; there is no setting for it, and there must not
+  be one. `test_login_network.py`.
 - **Logins unused for 12 months are deleted** (`forget_unused` in
   `remote_login.py`, nightly timer, PRIVACY §5). Only a tool call or a login
   notes a use (`sessions.touch`), never the server's own refresh. Drop that

@@ -35,6 +35,7 @@ from typing import Any
 
 from . import sessions
 from .auth import SKOOL_HOME_URL, SKOOL_LOGIN_URL, _cookies_to_session
+from .safe_proxy import SafeProxy
 
 log = logging.getLogger("catknows")
 
@@ -84,6 +85,11 @@ class LoginSession:
     @property
     def time_left(self) -> float:
         return min(SESSION_TTL - self.idle, self.started + MAX_AGE - time.monotonic())
+
+    @property
+    def online(self) -> bool:
+        """Is the browser's one way out still there? Without it it has none."""
+        return self.context.safe_proxy.running
 
     async def close(self) -> None:
         # Each step is independent: a dead browser must not leave Playwright
@@ -259,6 +265,8 @@ class LoginManager:
                     if shut:
                         await shut()
             _release(boot)
+            if "ERR_PROXY_CONNECTION_FAILED" in str(sys.exc_info()[1]):
+                raise LoginError(NO_SAFE_WAY_OUT) from None
             raise
 
     def get(self, subject: str) -> LoginSession | None:
@@ -407,8 +415,14 @@ async def _suppress(awaitable: Any) -> None:
 manager = LoginManager()
 
 
+NO_SAFE_WAY_OUT = ("The login window has no safe connection right now, so I closed it. "
+                   "Try again in a minute. If it stays like this, write me.")
+
+
 async def _open_profile(pw: Any, profile: Path) -> Any:
-    """Chromium on this profile, told to remember nothing that is typed.
+    """Chromium on this profile, told to remember nothing that is typed, and
+    with no way to the network but the proxy to public addresses (safe_proxy.py).
+    The one place where the hosted server starts a browser.
 
     The headless build has no password manager; a full Chromium does, and these
     settings switch it and form filling off there. The folder is private to the
@@ -426,15 +440,28 @@ async def _open_profile(pw: Any, profile: Path) -> Any:
     prefs.setdefault("profile", {})["password_manager_enabled"] = False
     prefs.setdefault("autofill", {}).update(profile_enabled=False, credit_card_enabled=False)
     prefs_file.write_text(json.dumps(prefs), encoding="utf-8")
-    return await pw.chromium.launch_persistent_context(
-        user_data_dir=str(profile),
-        headless=True,  # Xvfb is there, but headless screencasts fine
-        viewport=VIEWPORT,
-        device_scale_factor=SCALE,
-        args=["--disable-blink-features=AutomationControlled",
-              # device_scale_factor alone leaves the streamed picture at 1x
-              f"--force-device-scale-factor={SCALE}"],
-    )
+    try:
+        proxy = await SafeProxy().start()
+    except Exception as e:
+        log.error("no safe way out for the login browser: %s", type(e).__name__)
+        raise LoginError(NO_SAFE_WAY_OUT) from None
+    try:
+        ctx = await pw.chromium.launch_persistent_context(
+            user_data_dir=str(profile),
+            headless=True,  # Xvfb is there, but headless screencasts fine
+            viewport=VIEWPORT,
+            device_scale_factor=SCALE,
+            args=["--disable-blink-features=AutomationControlled",
+                  # device_scale_factor alone leaves the streamed picture at 1x
+                  f"--force-device-scale-factor={SCALE}",
+                  *proxy.args],
+        )
+    except BaseException:
+        proxy.close()
+        raise
+    ctx.on("close", proxy.close)
+    ctx.safe_proxy = proxy
+    return ctx
 
 
 # -- taking it all back ---------------------------------------------------------
