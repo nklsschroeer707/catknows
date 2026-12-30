@@ -836,17 +836,39 @@ button:focus-visible{{outline:2px solid var(--ink);outline-offset:3px}}
 button.ghost{{background:none;border:1px solid var(--line);color:var(--dim)}}
 button.ghost:hover{{background:none;border-color:var(--brand);color:var(--ink)}}
 button:disabled{{opacity:.5;cursor:default}}
-#stage{{margin-top:16px;border:1px solid var(--line);border-radius:10px;
-overflow:hidden;background:#0B0A09;display:none;position:relative}}
-#stage img{{display:block;width:100%;touch-action:none;cursor:default}}
-/* Invisible, but NOT display:none or visibility:hidden — a hidden field cannot
-   take focus, and focus is the whole point: it is what opens the on-screen
-   keyboard. 1px inside the stage, so focusing it never scrolls the page. */
-#kbd{{position:absolute;top:0;left:0;width:1px;height:1px;padding:0;border:0;
-background:transparent;color:transparent;caret-color:transparent;outline:none;
-font-size:16px;opacity:0}}
-#msg{{font-size:0.9rem;color:var(--dim);margin-top:12px;min-height:1.4em;
-font-family:var(--mono)}}
+.login-head{{display:flex;align-items:center;justify-content:space-between}}
+.login-head h2{{margin:0}}
+button.login-x{{background:none;color:var(--dim);font-size:1.5rem;font-weight:400;line-height:1;
+min-width:44px;min-height:44px;padding:0;margin-right:-12px}}
+button.login-x:hover{{background:none;color:var(--ink)}}
+button.login-x:focus{{outline:2px solid var(--ink);outline-offset:-3px}}
+.login-bar{{display:flex;align-items:center;justify-content:space-between;gap:12px;
+color:#CFC8C1;font-size:.82rem;line-height:1.4;margin-bottom:8px}}
+button.login-paste{{padding:7px 14px;font-size:.85rem;font-weight:400;color:var(--ink);
+border-color:var(--dim)}}
+/* The box takes the picture's shape, so a click on the box is a click on the
+   picture, and the whole login fits on one screen. */
+.login-stage{{position:relative;overflow:hidden;margin:0 auto;background:#060505;
+width:min(100%,calc(66dvh * var(--w,420) / var(--h,760)))}}
+.login-stage img{{display:block;width:100%;height:auto;aspect-ratio:var(--w,420) / var(--h,760);
+touch-action:none;user-select:none;-webkit-user-select:none;cursor:default}}
+.login-stage:focus-within{{outline:2px solid var(--brand);outline-offset:2px}}
+/* Invisible, but there: a hidden field cannot take focus, and focus is what
+   opens a phone's keyboard. */
+.login-stage input{{position:absolute;top:0;left:0;width:1px;height:1px;padding:0;border:0;
+opacity:0;font-size:16px}}
+[hidden]{{display:none!important}}
+.addr{{display:block;font-family:var(--mono);font-size:clamp(.8rem,3.6vw,1rem);color:var(--ink);
+background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;
+margin-bottom:12px;overflow-wrap:anywhere;user-select:all}}
+.say{{color:var(--ink);font-size:1.05rem;margin-bottom:12px}}
+.how{{margin:16px 0 0 1.1em;color:#CFC8C1;font-size:.92rem}}
+.how li{{margin-bottom:8px}}
+.how strong{{color:var(--ink)}}
+.step + .step{{margin-top:30px;padding-top:24px;border-top:1px solid var(--line)}}
+/* Deleting sits apart: next to the big button it was 0 pixels away. */
+.apart{{margin:40px 0 0}}
+.login-msg{{font-size:0.9rem;color:#CFC8C1;margin-top:10px;min-height:1.4em}}
 .ok{{color:#5DBE72}}.bad{{color:#E36A6A}}
 .foot{{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:28px;padding-top:18px;
 border-top:1px solid var(--line);font-family:var(--mono);font-size:0.78rem}}
@@ -867,7 +889,7 @@ text-overflow:ellipsis;white-space:nowrap}}
 @media (max-width:640px){{#panel{{position:static;max-width:none;margin-bottom:18px}}}}
 </style></head><body><div class="shell">
 <div class="brandbar"><a class="wordmark" href="/"><b>cat</b>knows<i>.</i></a>
-<a class="homelink" href="/">&larr; Back to catknows.app</a></div>
+<a class="homelink" href="/">&larr; Start page</a></div>
 {body}
 <div class="foot"><a href="/privacy">Privacy</a><a href="/dpa">Processing agreement</a>
 <a href="/legal">Legal</a><a href="/impressum">Imprint</a></div></div>{script}</body></html>"""
@@ -924,7 +946,6 @@ PAUSED_NOTE = (
 )
 
 FREE_NOTE = (
-    '<p class="ok">A Skool session is stored for your account.</p>'
     '<p>Free plan: <strong>{used} of {limit}</strong> requests used this month. '
     'They reset on {when}. Premium in my Skool community makes it unlimited: '
     '<a href="{plans}" target="_blank" rel="noopener">see the plans</a></p>'
@@ -940,164 +961,304 @@ def _page_connect(email: str, stored: bool, skool: str = "", cleared: bool = Tru
 
     when = escape(str((free or {}).get("resets_on_text") or say_date(resets_on(datetime.datetime.now(datetime.timezone.utc)))))
     limit = int((free or {}).get("limit") or FREE_LIMIT)
-    if stored and paused:
-        state = PAUSED_NOTE.format(url=COMMUNITY_URL, plans=PLANS_URL, limit=limit, when=when)
-    elif stored and free and cleared:
-        state = FREE_NOTE.format(used=int(free["used"]), limit=limit, when=when, plans=PLANS_URL)
-    elif not cleared:
+    used = int((free or {}).get("used") or 0)
+    confirm = "" if cleared else (
         # Since the manual gate came out (2026-08-14) this means one thing: the
         # address is not confirmed yet. Naming it beats letting them connect
         # Skool and meet an unexplained 401 at the first tool call.
-        state = ('<p>Confirm your email address to finish setting up your account — '
-                 'check your inbox for the link. You can connect Skool now either '
-                 'way.</p>')
-    elif stored:
-        state = ('<p class="ok">A Skool session is stored for your account. '
-                 'Connecting again replaces it.</p>')
+        '<div class="card"><p>Confirm your email address to finish setting up your account: '
+        'check your inbox for the link. You can connect Skool now either way.</p></div>')
+
+    # One big button per state: the next step. Everything else is .ghost.
+    if stored:
+        title = "Skool is connected"
+        # The free counter moves with the first answer, so the AI is set up by then.
+        body = (
+            f'<p class="ok" id="connected">&#10003; Connected{" as " + escape(skool) if skool else ""}</p>'
+            + confirm
+            + (f'<div class="card">{PAUSED_NOTE.format(url=COMMUNITY_URL, plans=PLANS_URL, limit=limit, when=when)}</div>'
+               if paused else "")
+            + NEXT_STEPS.format(state="paused" if paused else "ask" if used else "add")
+            + '<div class="card"><div id="before"><h2>Your Skool login</h2>'
+            + (FREE_NOTE.format(used=used, limit=limit, when=when, plans=PLANS_URL) if free and not paused else "")
+            + '<p>A different email at Skool than here is fine. Wrong Skool account? '
+              'Disconnect first, then log in again.</p>'
+              '<p><button class="ghost" id="go">Log in to Skool again</button></p>'
+              '<p class="apart"><button class="ghost" id="del">Disconnect Skool</button></p>'
+              '</div>' + LOGIN_LIVE + '</div>')
     else:
-        state = ('<p>No Skool session stored yet: the tools stay unavailable '
-                 'until you connect one.</p>')
+        title = "Connect Skool"
+        body = (
+            confirm
+            + '<div class="card"><div id="before">'
+              "<p>You type your password on Skool's own login page, in a browser on my server. "
+              "It passes through my server and is never stored. "
+              "I keep the login session, so your AI stays connected. Disconnect deletes it.</p>"
+              '<p><strong>Which AI do you use?</strong> Claude works, the free plan too. '
+              'ChatGPT needs a Business, Enterprise or Edu plan, and you add catknows in the browser, '
+              'not in the phone app.</p>'
+              '<p><button id="go">Log in to Skool</button></p></div>' + LOGIN_LIVE + '</div>')
+    body = (f'{_panel(email, stored, skool, cleared, paused)}<h1>{title}</h1>'
+            f'<div class="sub">Signed in as {escape(email or "your account")} &middot; '
+            f'<a href="/auth/logout">sign out</a></div>{body}')
+    return _SHELL.format(title=title, body=body, script=_CONNECT_SCRIPT)
 
-    # The wordmark and the way home live in the shell; this heading names the
-    # task the visitor came for.
-    body = f"""{_panel(email, stored, skool, cleared, paused)}
-<h1>Connect Skool</h1>
-<div class="sub">Signed in as {escape(email or 'your account')} &middot;
-<a href="/auth/logout">sign out</a></div>
 
-<div class="card">
-  {state}
-  <p>
-    A browser opens <strong>on the server</strong> and is streamed here. You log
-    in to Skool inside it: email and password, or Google/Apple. The connection is
-    secure and your password is never stored; what is kept is the session cookie
-    the login produces, encrypted.
-  </p>
-  <p>
-    <button id="go">Open Skool login</button>
-    {'<button class="ghost" id="del">Delete stored session</button>' if stored else ''}
-  </p>
-  <div id="stage"><img id="screen" alt="Skool login, streamed from the server">
-    <!-- Mobile browsers raise the on-screen keyboard only for an editable
-         element, so a focused <img> gets no keyboard at all. This one is the
-         real focus target on touch; it stays off-screen and never shows text. -->
-    <input id="kbd" autocomplete="off" autocapitalize="off" autocorrect="off"
-           spellcheck="false" aria-hidden="true" tabindex="-1"></div>
-  <div id="msg"></div>
+LOGIN_LIVE = """
+<div id="live" hidden>
+  <div class="login-head"><h2>Log in to Skool</h2>
+    <button class="login-x" id="leave" aria-label="Cancel the login">&times;</button></div>
+  <div class="login-bar"><span>Pick a field, then type or paste. On a keyboard, Esc
+    leads out of the picture to &times;.</span><button class="ghost login-paste" id="paste">Paste</button></div>
+  <div id="stage" class="login-stage" hidden>
+    <img id="screen" alt="Live picture of Skool's login page">
+    <input id="kbd" type="text" aria-label="Typing goes to Skool. Escape leads out."
+           autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+  </div>
+</div>
+<div id="msg" class="login-msg" role="status"></div>"""
+
+# Menu names: deploy/web/content/skool-mcp/claude.md and chatgpt.md, with sources.
+NEXT_STEPS = """
+<div class="card" id="next" data-state="{state}">
+  <div class="step"><h2>Next: add catknows to your AI</h2>
+    <code class="addr" id="address">https://mcp.catknows.app/mcp</code>
+    <button class="ghost" id="copy-address">Copy the address</button>
+    <ul class="how">
+      <li><strong>Claude:</strong> open
+        <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Connectors</a>
+        on a computer, click &ldquo;+ Add&rdquo;, then &ldquo;Add custom connector&rdquo;, and paste.</li>
+      <li><strong>ChatGPT</strong> (Business, Enterprise or Edu, in the browser): open
+        <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener">Plugins</a>,
+        click the plus, then &ldquo;Add custom MCP server&rdquo;, and paste.</li>
+      <li>It asks you to log in: use your catknows account, not your Skool password.
+        <a href="/skool-mcp">Every click, and other AI apps</a></li>
+    </ul></div>
+  <div class="step"><h2>Then ask your first question</h2>
+    <p class="say" id="question">What needs me on Skool today?</p>
+    <button class="ghost" id="copy-question">Copy the question</button></div>
+  <div id="copied" class="login-msg" role="status"></div>
 </div>"""
 
-    script = """<script>
-(function(){
-var go=document.getElementById('go'), del=document.getElementById('del'),
-    stage=document.getElementById('stage'), img=document.getElementById('screen'),
-    msg=document.getElementById('msg'), ws=null, size=null;
+_CONNECT_SCRIPT = r"""<script>
+(function () {
+/* login-window:begin
+   The streamed Skool login: picture out, clicks and typing in. The same block
+   is in deploy/web/index.html and catknows/dashboard.py; test_login_window.py
+   fails when only one of them changes. */
+function loginWindow(el, onDone) {
+  var ws = null, size = null;
+  /* A finger means an on-screen keyboard: that opens with the first tap on a
+     field, not before there is a picture to tap. */
+  var touch = window.matchMedia('(pointer: coarse)').matches;
 
-function say(t,cls){ msg.textContent=t; msg.className=cls||''; }
+  function say(t, cls) { el.msg.textContent = t; el.msg.className = 'login-msg ' + (cls || ''); }
+  function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+  function show(live) { el.live.hidden = !live; el.before.hidden = live; el.stage.hidden = true; }
 
-// Coarse pointer means an on-screen keyboard, which behaves differently enough
-// from a physical one to be worth branching on.
-var touch=window.matchMedia&&window.matchMedia('(pointer:coarse)').matches;
-
-// The stream is scaled to fit; clicks must be mapped back to browser pixels.
-function at(e){
-  var r=img.getBoundingClientRect();
-  var t=(e.touches&&e.touches[0])||e;
-  return { x:(t.clientX-r.left)/r.width*size.width,
-           y:(t.clientY-r.top)/r.height*size.height };
-}
-function send(m){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(m)); }
-
-go.onclick=function(){
-  go.disabled=true; say('Starting a browser on the server…');
-  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/connect/ws');
-
-  ws.onmessage=function(ev){
-    var m=JSON.parse(ev.data);
-    if(m.type==='ready'){ size={width:m.width,height:m.height}; stage.style.display='block';
-      // Focus the keyboard target, not the image. On a touch device that would
-      // pop the on-screen keyboard over the stream before there is a field to
-      // type into, so there the first tap does it instead.
-      say(touch?'Log in to Skool above. Tap a field to type.'
-               :'Log in to Skool in the window above.');
-      if(!touch) focusKbd(); }
-    else if(m.type==='frame'){ img.src='data:image/jpeg;base64,'+m.data; }
-    else if(m.type==='done'){
-      var who=m.skool?' as '+m.skool:'';
-      if(m.mismatch){
-        // Not an error: worth a look, because it's how you notice you signed
-        // into the wrong Skool account.
-        // Still a success: green and reload, like the plain case. Uncoloured it
-        // read as a failure and onclose overwrote it with "Stream closed."
-        say('Connected'+who+'. Your Skool session is stored, encrypted. Your '
-            +'Skool email differs from your catknows email, which is fine. Wrong '
-            +'Skool account? Delete the session and connect again.','ok');
-        stage.style.display='none'; setTimeout(function(){location.reload();},6000);
-      } else {
-        say('Connected'+who+'. Your Skool session is stored, encrypted.','ok');
-        stage.style.display='none'; setTimeout(function(){location.reload();},1400);
-      }
-    }
-    else if(m.type==='error'){ say(m.message,'bad'); go.disabled=false; }
-  };
-  ws.onclose=function(){ if(!msg.className) say('Stream closed.'); go.disabled=false; };
-  ws.onerror=function(){ say('Connection failed.','bad'); go.disabled=false; };
-};
-
-// Pointer and touch both map to the same mouse events server-side.
-// Focus goes to the hidden input, never to the image: on a phone that is what
-// raises the keyboard, and on a desktop it receives keydown just the same.
-img.addEventListener('pointerdown',function(e){ e.preventDefault(); focusKbd();
-  var p=at(e); send({type:'mousePressed',x:p.x,y:p.y}); });
-img.addEventListener('pointerup',function(e){ e.preventDefault();
-  var p=at(e); send({type:'mouseReleased',x:p.x,y:p.y}); });
-img.addEventListener('pointermove',function(e){ if(e.buttons){ var p=at(e);
-  send({type:'mouseMoved',x:p.x,y:p.y}); } });
-img.addEventListener('wheel',function(e){ e.preventDefault(); var p=at(e);
-  send({type:'scroll',x:p.x,y:p.y,deltaX:e.deltaX,deltaY:e.deltaY}); },{passive:false});
-
-// Typing goes through the hidden <input>, for one reason: a mobile browser
-// opens its on-screen keyboard only for an editable element. A focused <img>
-// with a tabIndex gets no keyboard at all, so touch users could not type here.
-var kbd=document.getElementById('kbd');
-function focusKbd(){ try{ kbd.focus({preventScroll:true}); }catch(_){ kbd.focus(); } }
-
-// Desktop path, unchanged: real keys carry codes, and Enter/Tab/Backspace are
-// only expressible as key events. Printable characters are left to `input`
-// below, so they are not sent twice.
-kbd.addEventListener('keydown',function(e){
-  if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey) return;
-  e.preventDefault();
-  send({type:'keyDown',key:e.key,code:e.code,keyCode:e.keyCode,
-        text:e.key.length===1?e.key:''});
-});
-kbd.addEventListener('keyup',function(e){
-  if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey) return;
-  e.preventDefault();
-  send({type:'keyUp',key:e.key,code:e.code,keyCode:e.keyCode});
-});
-
-// Touch path: on-screen keyboards, autocorrect and IMEs report finished text
-// here and often skip key events entirely. Backspace on a soft keyboard arrives
-// as deleteContentBackward, which has no printable text — send it as a key.
-kbd.addEventListener('input',function(e){
-  var t=kbd.value; kbd.value='';           // keep the field empty, always
-  if(e.inputType==='deleteContentBackward'){
-    send({type:'keyDown',key:'Backspace',code:'Backspace',keyCode:8,text:''});
-    send({type:'keyUp',key:'Backspace',code:'Backspace',keyCode:8});
-    return;
+  /* Picture and box are the same size (CSS), so the box is the picture. A
+     mouse reports the corner of the pixel it is on: aim for its middle. */
+  function mid(v) { return v % 1 ? v : v + 0.5; }
+  function at(e) {
+    var r = el.img.getBoundingClientRect();
+    return { x: (mid(e.clientX) - r.left) / r.width * size.width,
+             y: (mid(e.clientY) - r.top) / r.height * size.height };
   }
-  if(t) send({type:'insertText',text:t});
+  function focusField() { el.kbd.focus({ preventScroll: true }); }
+
+  function end(text, cls) {
+    ws = null;
+    show(false);
+    el.img.removeAttribute('src');
+    say(text, cls);
+  }
+
+  function start() {
+    var sock = ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') +
+                                  location.host + '/connect/ws');
+    show(true);
+    say('Opening Skool. This can take a few seconds.');
+    el.leave.focus();
+    function lost(text) {
+      if (ws !== sock) return; /* already over, or started again */
+      end(text, 'bad');
+      el.start.focus();
+    }
+    sock.onmessage = function (ev) {
+      if (ws !== sock) return;
+      var m = JSON.parse(ev.data);
+      if (m.type === 'ready') {
+        size = { width: m.width, height: m.height };
+        el.stage.style.setProperty('--w', m.width);
+        el.stage.style.setProperty('--h', m.height);
+        el.stage.hidden = false;
+        el.live.scrollIntoView({ block: 'center' });
+        say('This is Skool. Log in as you always do.');
+        if (!touch) focusField();
+      } else if (m.type === 'frame') {
+        el.img.src = 'data:image/jpeg;base64,' + m.data;
+      } else if (m.type === 'done') {
+        end('Connected' + (m.skool ? ' as ' + m.skool : '') + '. One moment, here comes the next step.', 'ok');
+        el.before.hidden = true;
+        onDone();
+      } else if (m.type === 'error') {
+        lost(m.message);
+      }
+    };
+    sock.onclose = sock.onerror = function () { lost('The login closed. You can start it again.'); };
+  }
+
+  /* The server ends its browser on "bye" and frees the place for the next one. */
+  function stop() {
+    if (!ws) return;
+    var sock = ws;
+    send({ type: 'bye' });
+    end('Login stopped. Start again when you are ready.');
+    sock.close();
+  }
+
+  /* Pointer and touch map to the same mouse events. Focus goes to the input
+     field, never to the picture: only a field raises a phone's keyboard, and
+     only a field can be pasted into. */
+  el.img.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); focusField();
+    var p = at(e); send({ type: 'mousePressed', x: p.x, y: p.y });
+  });
+  el.img.addEventListener('pointerup', function (e) {
+    e.preventDefault();
+    var p = at(e); send({ type: 'mouseReleased', x: p.x, y: p.y });
+  });
+  el.img.addEventListener('pointermove', function (e) {
+    if (e.buttons) { var p = at(e); send({ type: 'mouseMoved', x: p.x, y: p.y }); }
+  });
+  el.img.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    var p = at(e);
+    send({ type: 'scroll', x: p.x, y: p.y, deltaX: e.deltaX, deltaY: e.deltaY });
+  }, { passive: false });
+
+  /* Only keys without text go as keys. Everything else is left to the browser:
+     letters arrive as text below, Ctrl+V pastes, AltGr and accents work. */
+  var KEYS = /^(Enter|Tab|Backspace|Delete|Home|End|PageUp|PageDown|Arrow(Up|Down|Left|Right))$/;
+  function key(e) {
+    if (e.isComposing || !KEYS.test(e.key)) return;
+    e.preventDefault();
+    send({ type: e.type === 'keydown' ? 'keyDown' : 'keyUp', key: e.key, code: e.code, keyCode: e.keyCode,
+           modifiers: (e.altKey ? 1 : 0) + (e.ctrlKey ? 2 : 0) + (e.metaKey ? 4 : 0) + (e.shiftKey ? 8 : 0) });
+  }
+  el.kbd.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { /* the way out for the keyboard: Tab belongs to Skool here */
+      e.preventDefault(); e.stopPropagation();
+      el.leave.focus();
+      return;
+    }
+    key(e);
+  });
+  el.kbd.addEventListener('keyup', key);
+
+  /* Letters, pasted text, on-screen keyboards. The field is emptied at once:
+     what is typed here exists nowhere on this page. */
+  function flush() {
+    var t = el.kbd.value;
+    el.kbd.value = '';
+    if (t) send({ type: 'insertText', text: t });
+  }
+  el.kbd.addEventListener('input', function (e) {
+    if (e.isComposing && !touch) return; /* an accent in the making */
+    if (e.inputType === 'deleteContentBackward') { /* backspace on a phone */
+      el.kbd.value = '';
+      ['keyDown', 'keyUp'].forEach(function (type) {
+        send({ type: type, key: 'Backspace', code: 'Backspace', keyCode: 8 });
+      });
+      return;
+    }
+    flush();
+  });
+  el.kbd.addEventListener('compositionend', flush);
+
+  /* For phones: a picture has no long-press menu to paste from. */
+  el.paste.addEventListener('click', function () {
+    focusField();
+    var no = function () {
+      say('Your browser keeps the clipboard closed. Tap the field in the picture, then press Ctrl+V (Cmd+V on a Mac) ' +
+          'or paste from your phone keyboard.');
+    };
+    if (!navigator.clipboard || !navigator.clipboard.readText) { no(); return; }
+    navigator.clipboard.readText().then(function (t) {
+      t = t.replace(/[^\S ]+/g, ' ').trim(); /* a copied line break would be typed too */
+      if (t) send({ type: 'insertText', text: t });
+    }, no);
+  });
+
+  el.start.addEventListener('click', start);
+  return { stop: stop, say: say, live: function () { return !!ws; } };
+}
+/* login-window:end */
+
+var $ = function (id) { return document.getElementById(id); };
+var skool = loginWindow({
+  before: $('before'), live: $('live'), stage: $('stage'), img: $('screen'), kbd: $('kbd'),
+  paste: $('paste'), leave: $('leave'), start: $('go'), msg: $('msg')
+}, function () {
+  /* The page itself says "Connected" and the next step, now and after a reload. */
+  history.replaceState(null, '', '/connect');
+  location.reload();
+});
+function leave() { skool.stop(); $('go').focus(); }
+$('leave').onclick = leave;
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && skool.live()) leave();
 });
 
-if(del) del.onclick=function(){
-  if(!confirm('Delete the stored Skool session? The tools stop working until you connect again.')) return;
-  fetch('/session/delete',{method:'POST'}).then(function(r){return r.json();})
-    .then(function(j){ if(j.error) say(j.error,'bad'); else location.reload(); })
-    .catch(function(){ say('Could not reach the server. Nothing was deleted.','bad'); });
+/* The next step is the one big button. #ask keeps the place over a reload, and
+   nothing has to be stored for it. */
+var next = $('next');
+if (next) {
+  var place = function () {
+    var state = next.getAttribute('data-state');
+    if (state === 'add' && location.hash === '#ask') state = 'ask';
+    $('copy-address').className = state === 'add' ? '' : 'ghost';
+    $('copy-question').className = state === 'ask' ? '' : 'ghost';
+  };
+  var copy = function (from, said, then) {
+    var no = function () {
+      var r = document.createRange();
+      r.selectNodeContents(from);
+      var s = window.getSelection();
+      s.removeAllRanges(); s.addRange(r);
+      $('copied').textContent = 'Selected. Press Ctrl+C (Cmd+C on a Mac) to copy it.';
+    };
+    if (!navigator.clipboard) { no(); return; }
+    navigator.clipboard.writeText(from.textContent.trim()).then(function () {
+      $('copied').textContent = said;
+      if (then) then();
+    }, no);
+  };
+  $('copy-address').onclick = function () {
+    copy($('address'), 'Address copied. Paste it into your AI, then come back for the question.', function () {
+      history.replaceState(null, '', '#ask');
+      place();
+    });
+  };
+  $('copy-question').onclick = function () {
+    copy($('question'), 'Question copied. Paste it into a new chat. In ChatGPT, type @ and pick catknows first.');
+  };
+  place();
+}
+
+var del = $('del');
+if (del) del.onclick = function () {
+  if (!confirm('Disconnect Skool and delete the stored session? The tools stop working until you connect again.')) return;
+  fetch('/session/delete', { method: 'POST' }).then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (j.error) { skool.say(j.error, 'bad'); return; }
+      history.replaceState(null, '', '/connect');
+      location.reload();
+    })
+    .catch(function () { skool.say('Could not reach the server. Nothing was deleted.', 'bad'); });
 };
 })();
 </script>"""
-    return _SHELL.format(title="Connect Skool", body=body, script=script)
 
 
 # -- app -----------------------------------------------------------------------

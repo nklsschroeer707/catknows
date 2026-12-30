@@ -290,10 +290,12 @@ class LoginManager:
             # Enter, Tab and friends. Passing both covers either case.
             await s.cdp.send("Input.dispatchKeyEvent", {
                 "type": kind,
-                "text": msg.get("text", ""),
+                # Without the carriage return Enter never sends a form.
+                "text": "\r" if kind == "keyDown" and msg.get("key") == "Enter" else msg.get("text", ""),
                 "key": msg.get("key", ""),
                 "code": msg.get("code", ""),
                 "windowsVirtualKeyCode": int(msg.get("keyCode", 0) or 0),
+                "modifiers": int(msg.get("modifiers", 0) or 0) & 15,  # Shift+Tab goes back
             })
         elif kind == "scroll":
             await s.cdp.send("Input.dispatchMouseEvent", {

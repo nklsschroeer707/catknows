@@ -82,51 +82,11 @@ body {
   line-height: 1.55;
 }
 
-/* -- the background clip: plays once, then holds its last frame ----------- */
-/* Two stacked copies. The clip drifts brighter from start to end, so it has no
-   frame that matches its own first one — no cut can hide that. Instead the
-   second copy fades in over the last second while the first fades out, and
-   they swap roles forever. */
-.bg-video {
-  position: fixed; inset: 0; width: 100%; height: 100%;
-  object-fit: cover; z-index: -2;
-  opacity: 0; transition: opacity 900ms linear;
-  will-change: opacity;
-}
-.bg-video.on { opacity: 1; }
-.bg-video {
-  /* Phones crop to the cat and the desk lamp glow, pushing the clip's own
-     chat window off-frame — the copy sits there. Wide screens re-centre. */
-  object-position: 50% 88%;
-}
-@media (min-width: 980px) { .bg-video { object-position: center; } }
-/* Two layers: an overall dim, plus a heavier wash on the side the copy sits
-   on, so the headline stays readable over the clip's own chat window. */
-.bg-veil {
-  position: fixed; inset: 0; z-index: -1;
-  background:
-    linear-gradient(to bottom, rgba(15, 14, 12, 0.96) 0%, rgba(15, 14, 12, 0.93) 55%,
-      rgba(15, 14, 12, 0.7) 78%, rgba(15, 14, 12, 0.92) 100%);
-}
-@media (min-width: 980px) {
-  .bg-veil {
-    background:
-      linear-gradient(to right, rgba(15, 14, 12, 0.93) 0%, rgba(15, 14, 12, 0.88) 42%,
-        rgba(15, 14, 12, 0.28) 64%, rgba(15, 14, 12, 0.12) 100%),
-      linear-gradient(to bottom, rgba(15, 14, 12, 0.6) 0%, rgba(15, 14, 12, 0.1) 18%,
-        rgba(15, 14, 12, 0.1) 80%, rgba(15, 14, 12, 0.7) 100%);
-  }
-}
 /* The hero is one full screen, header to footer. It used to be body itself;
    since the questions section below, body is taller than a screen, and
    `.shell { flex: 1 }` only fills free space — so the screen is fenced here,
    or the hero collapses to its natural height the moment the page scrolls. */
-.fold { min-height: 100dvh; display: flex; flex-direction: column; flex: none;
-  /* main::before reaches 14% past main on the right; on a phone that is past
-     the screen and made the page scroll sideways (422px at 390). clip, not
-     hidden: hidden would turn the fold into a scroll box. Wide screens never
-     reach the edge, so they look the same. */
-  overflow-x: clip; }
+.fold { min-height: 100dvh; display: flex; flex-direction: column; flex: none; }
 /* Header and footer span the real viewport corners; only the middle column
    is capped. The middle stays clear for the animated background to come. */
 .shell {
@@ -230,16 +190,6 @@ main {
   flex: 1; display: flex; flex-direction: column; justify-content: center;
   padding: 12px 0 10px; position: relative;
 }
-/* A soft pool of ground under the copy. The side-wide veil alone leaves the
-   brightest patches of clip at ~2.3:1 behind the smaller type; this lifts
-   every line clear of 4.5:1 without dimming the whole frame. */
-main::before {
-  content: ""; position: absolute; z-index: -1;
-  inset: -8% -14% -8% -40%;
-  background: radial-gradient(ellipse 68% 62% at 42% 50%,
-    rgba(15, 14, 12, 0.9) 0%, rgba(15, 14, 12, 0.74) 48%, rgba(15, 14, 12, 0) 100%);
-}
-
 .whisker, .snout {
   fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round;
 }
@@ -279,8 +229,6 @@ h1 em { font-style: normal; color: var(--brand); }
   letter-spacing: 0.18em; color: var(--dim);
 }
 
-/* The hero paragraph. Sits on --ink dropped in weight for the same reason the
-   steps do: over the clip, --dim measures 2.3:1 on the brightest frames. */
 .lede {
   font-size: clamp(0.92rem, 3.4vw, 1.02rem);
   line-height: 1.65; color: #CFC8C1;
@@ -303,13 +251,10 @@ h1 em { font-style: normal; color: var(--brand); }
   content: counter(step);
   flex: 0 0 20px; height: 20px; border-radius: 50%;
   display: grid; place-items: center;
-  /* Solid ground under the numeral: pink on video alone never clears 4.5:1. */
   background: #2A1119; color: #FF8FAF;
   font-size: 0.68rem; font-weight: 600;
 }
 .steps li > span { color: var(--ink); }
-/* Over the clip, --dim is not enough: the brightest patch of video behind the
-   copy leaves it at 2.3:1. These sit on --ink instead, dropped in weight. */
 .steps, .kicker { color: #CFC8C1; }
 
 .copy {
@@ -358,8 +303,6 @@ h1 em { font-style: normal; color: var(--brand); }
 .paused .cta { margin-top: 12px; }
 .paused-more { display: inline-block; margin: 12px 0 0 16px; font-size: 0.88rem; color: #CFC8C1; }
 
-/* Its own scrim: the clip runs bright right here (desk lamp, keyboard glow),
-   and small mono type at 0.66rem needs the full 4.5:1. */
 /* Three sentences, three slots. They sit side by side when there is room and
    stack whole — a sentence never breaks mid-thought. */
 .fineprint {
@@ -371,31 +314,7 @@ h1 em { font-style: normal; color: var(--brand); }
   max-width: 108ch; margin: 0 auto;
   padding: 10px clamp(18px, 2vw, 30px);
 }
-/* Above the scrim, which sits at 0. Without this the flat backdrop below would
-   paint straight over the sentences. */
-.fineprint > span { text-wrap: balance; position: relative; z-index: 1; }
-.fineprint::before {
-  /* Two things were wrong here at once, and each hid the other.
-     1. z-index:-1 — `.fineprint` is only `position: relative`, so it opens no
-        stacking context and the negative index escaped to the root, landing
-        beside the -2 video instead of over it.
-     2. Even at z-index:0 the scrim was an island: `max-width: 108ch` on the
-        parent capped it at ~684px and the horizontal mask faded another 6% off
-        each end. The desk's neon strip is wider than that and ran straight
-        through the sentences either way.
-     So: full bleed, no horizontal mask. Measured after the fix by screenshotting
-     this area with the video shown and hidden — 13% of pixels changed before,
-     which is what "the clip bleeds through" looks like in numbers. */
-  content: ""; position: absolute; z-index: 0;
-  top: -6px; bottom: -6px; left: 50%; right: auto;
-  width: 100vw; transform: translateX(-50%);
-  /* Flat across the middle, soft only at top and bottom — vertically there is
-     no text to protect, so the fade cannot expose anything. A horizontal fade
-     can, and did. */
-  background: linear-gradient(
-    to bottom, rgba(15, 14, 12, 0.72), rgba(15, 14, 12, 0.95) 32%,
-    rgba(15, 14, 12, 0.95) 68%, rgba(15, 14, 12, 0.72));
-}
+.fineprint > span { text-wrap: balance; }
 .fineprint a { color: #B4ADA6; }
 .fineprint a:hover { color: var(--ink); }
 
@@ -421,8 +340,6 @@ footer .unofficial { color: var(--brand); }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
 
 /* -- below the fold: what can you ask it? --------------------------------- */
-/* Opaque ground: the fixed clip and veil sit at z-index -2/-1, so this simply
-   slides over them on scroll. The clip's CSS and loop script stay untouched. */
 .ask { background: var(--bg); padding: 58px 22px 64px; }
 /* 640px was right when this was one column of questions. The proof cards and
    the two run-it-yourself cards are side-by-side blocks and go thin and tall
@@ -624,44 +541,66 @@ footer .unofficial { color: var(--brand); }
 
 /* -- the streamed Skool login, in a modal on this page -------------------- */
 .modal {
-  position: fixed; inset: 0; z-index: 50;
+  /* The dialog is the dim ground, the card sits on it. A click on the ground
+     does nothing: it used to throw a half-typed login away. */
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  max-width: none; max-height: none; border: 0; color: inherit;
   background: rgba(6, 5, 5, 0.74);
   display: flex; align-items: center; justify-content: center;
-  padding: 18px;
+  padding: 18px; overscroll-behavior: contain;
 }
-.modal[hidden] { display: none; }
+.modal:not([open]) { display: none; }
+.modal::backdrop { background: none; overflow: hidden; overscroll-behavior: contain; }
 .modal-card {
   background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-  /* Narrow while it is only the explainer; widens once the stream is up. */
   width: min(560px, 100%); max-height: 94dvh; overflow: auto;
-  padding: 16px 18px;
+  padding: 12px 18px 14px;
 }
-.modal-card:has(#sstage:not([hidden])) { width: min(920px, 100%); }
-.modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 .modal-head strong { font-family: var(--serif); font-weight: 900; font-size: 1.15rem; }
 .modal-x {
-  background: none; border: 0; color: var(--dim);
-  font-size: 1.5rem; line-height: 1; cursor: pointer; padding: 2px 8px;
+  background: none; border: 0; border-radius: 8px; color: var(--dim);
+  font-size: 1.5rem; line-height: 1; min-width: 40px; min-height: 40px; margin-right: -10px;
 }
 .modal-x:hover, .modal-x:focus-visible { color: var(--ink); }
-.modal-note { color: var(--dim); font-size: 0.82rem; margin-bottom: 12px; max-width: 70ch; }
-.modal-note strong { color: var(--ink); }
-#sstage { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #060505; }
-#sstage[hidden] { display: none; }
-/* The streamed frame is ~1280x800; cap its height so the card never needs a
-   scrollbar — the rest of the card is ~180px, so 68dvh leaves room. */
-#sstage img {
-  display: block; width: 100%; max-height: 68dvh;
-  object-fit: contain; touch-action: none;
+.modal-x:focus, .login-paste:focus-visible, #sstart:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.modal-note { color: #CFC8C1; font-size: 0.86rem; margin-bottom: 12px; max-width: 70ch; }
+.login-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  color: #CFC8C1; font-size: 0.78rem; line-height: 1.4; margin-bottom: 8px;
 }
-.modal-msg { font-family: var(--mono); font-size: 0.76rem; color: var(--dim); margin-top: 10px; min-height: 1.3em; }
-.modal-msg.ok { color: #5DBE72; }
-.modal-msg.bad { color: #E36A6A; }
-/* .acct-btn is sized for the narrow account popover; in the wide modal it
-   only needs to be as big as its label. */
-#sstart { width: auto; display: inline-block; padding: 7px 14px; font-size: 0.8rem; }
+.login-paste {
+  font: inherit; font-size: 0.82rem; color: var(--ink); background: none;
+  border: 1px solid var(--dim); border-radius: 8px; padding: 7px 14px; min-height: 36px;
+}
+/* The box takes the picture's shape, so a click on the box is a click on the
+   picture. Letterboxing it in a wider box moved x = 60 to 152 (2026-12-30). */
+.login-stage {
+  position: relative; overflow: hidden; margin: 0 auto; background: #060505;
+  width: min(100%, calc(66dvh * var(--w, 420) / var(--h, 760)));
+}
+.login-stage[hidden] { display: none; }
+.login-stage img {
+  display: block; width: 100%; height: auto; aspect-ratio: var(--w, 420) / var(--h, 760);
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: default;
+}
+.login-stage:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* Invisible, but there: a hidden field cannot take focus, and focus is what
+   opens a phone's keyboard. */
+.login-stage input {
+  position: absolute; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0;
+  opacity: 0; font-size: 16px; /* smaller makes iPhones zoom in */
+}
+.login-msg { font-size: 0.82rem; color: #CFC8C1; margin-top: 8px; min-height: 1.4em; }
+.login-msg.ok { color: #5DBE72; }
+.login-msg.bad { color: #E36A6A; }
+/* .acct-btn is sized for the narrow account popover. */
+#sstart { width: auto; display: inline-block; padding: 11px 20px; font-size: 0.92rem; }
 
-/* -- wide screens: the copy sits inboard, the clip's chat keeps the right --- */
+/* Connected already: buying is not the next step, so it steps back. */
+.cta.later { background: none; border: 1px solid var(--dim); color: var(--ink); box-shadow: none; }
+
+/* -- wide screens: the copy sits inboard ------------------------------------ */
 @media (min-width: 980px) {
   .shell { max-width: none; padding-left: 0; padding-right: 0; }
   main {
@@ -718,15 +657,6 @@ input, textarea { cursor: text; }
 </head>
 <body>
 
-<!-- Ping-pong loop: forward then reversed, so the seam is invisible and it runs
-     forever. Muted + playsinline is what allows autoplay at all. src sits
-     directly on the tag: iOS Safari is flaky about autoplay with <source>
-     children — the narrow phone cut is swapped in by script below. -->
-<video class="bg-video" id="bgv-a" src="/media/header-loop.mp4" poster="/media/header-poster.jpg"
-       autoplay muted playsinline preload="auto" aria-hidden="true"></video>
-<video class="bg-video" id="bgv-b" src="/media/header-loop.mp4"
-       muted playsinline preload="auto" aria-hidden="true"></video>
-<div class="bg-veil" aria-hidden="true"></div>
 <div class="fold">
 
 <header>
@@ -810,9 +740,6 @@ input, textarea { cursor: text; }
   <h1>Still paying $99 a month to read Skool? <em>This Skool MCP starts free.</em></h1>
   <p class="lede">catknows is the unofficial Skool MCP server, open source. It connects your Skool login to Claude, ChatGPT or any AI that speaks MCP, so you just ask. <a href="/skool-mcp">What a Skool MCP is and how it works</a></p>
 
-  <!-- The typed demo is gone: the background clip now shows a real catknows
-       conversation, so a second mock chat only competed with it. -->
-
   <!-- The three steps and the copyable MCP link are back on the first screen
        (Niklas 2026-11-14, as in 675fbee): the visitor who already knows what
        catknows is should not have to scroll for the one thing they came for.
@@ -824,7 +751,7 @@ input, textarea { cursor: text; }
       <span>Add it to your AI</span>
       <button type="button" class="copy" id="copy-mcp"
               data-url="https://mcp.catknows.app/mcp">
-        <code>mcp.catknows.app/mcp</code>
+        <code>https://mcp.catknows.app/mcp</code>
         <span class="copy-state" id="copy-state" aria-live="polite">copy</span>
       </button>
     </li>
@@ -836,7 +763,8 @@ input, textarea { cursor: text; }
   <p class="price-line">25 free requests a month on my server, then $7 a month. Free on your own computer.</p>
   <!-- Only AI apps with a measured connection (vault gemini-dcr, 17.11.2026).
        Add one when its first real connection shows up, not before. -->
-  <p class="works-line">Works with Claude, ChatGPT, Gemini and Meta AI.</p>
+  <p class="works-line">Works with Claude, ChatGPT, Gemini and Meta AI.
+     ChatGPT needs a Business, Enterprise or Edu plan, in the browser.</p>
 </main>
 
 </div>
@@ -905,7 +833,8 @@ input, textarea { cursor: text; }
       </ul>
     </details>
     <p class="ask-note">It sees only what your own Skool login sees.
-       Anything it writes waits for your yes.</p>
+       Writes are draft first: the server refuses to send before a draft exists.
+       Your AI app is what asks you, so keep its approval prompt on.</p>
   </div>
 </section>
 
@@ -1005,11 +934,11 @@ input, textarea { cursor: text; }
     <a class="cta" href="https://www.skool.com/cat-knows-1423/about" target="_blank" rel="noopener">Get Premium on Skool</a>
 
     <div class="pwcard">
-      <h3>Your Skool password stays with Skool</h3>
+      <h3>Your Skool password is never stored</h3>
       <ul class="pwlist">
-        <li>You type it on Skool&rsquo;s own login page.</li>
-        <li>I keep only the encrypted session, never the password.</li>
-        <li>You can delete that session at any time, in your account menu.</li>
+        <li>You type it on Skool&rsquo;s own login page, in a browser on my server.</li>
+        <li>It passes through my server and is never stored.</li>
+        <li>I keep the login session, so your AI stays connected. Disconnect deletes it.</li>
         <li>Open source, <a href="https://github.com/nklsschroeer707/catknows/blob/main/LICENSE" target="_blank" rel="noopener">MIT licensed</a>: you can read every line.</li>
       </ul>
     </div>
@@ -1017,25 +946,35 @@ input, textarea { cursor: text; }
   </div>
 </section>
 
-<!-- The streamed Skool login, without leaving this page. Same protocol as
-     /connect, which stays available as the fallback. -->
-<div class="modal" id="skool-modal" hidden>
-  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="skool-title">
+<!-- The streamed Skool login, without leaving this page. The same window as on
+     /connect. A <dialog>: the page behind it is out of reach while it is open. -->
+<dialog class="modal" id="skool-modal" aria-labelledby="skool-title">
+  <div class="modal-card">
     <div class="modal-head">
       <strong id="skool-title">Connect Skool</strong>
-      <button class="modal-x" id="skool-close" aria-label="Close">&times;</button>
+      <button class="modal-x" id="skool-close" type="button" aria-label="Close the login">&times;</button>
     </div>
-    <p class="modal-note">
-      A browser opens <strong>on the server</strong> and is streamed here. You log
-      in to Skool inside it: email and password, or Google/Apple. The connection
-      is secure and your password is never stored. What is kept is only the
-      session cookie the login produces, encrypted.
-    </p>
-    <p><button class="acct-btn" id="sstart" type="button">Open the streamed login</button></p>
-    <div id="sstage" hidden><img id="sscreen" alt="Skool login, streamed from the server" tabindex="0"></div>
-    <div id="smsg" class="modal-msg"></div>
+    <div id="sbefore">
+      <p class="modal-note">You type your password on Skool's own login page, in a
+        browser on my server. It passes through my server and is never stored.
+        I keep the login session, so your AI stays connected. Disconnect deletes it.</p>
+      <p class="modal-note">ChatGPT needs a Business, Enterprise or Edu plan, and you add catknows in the browser, not in the phone app.</p>
+      <p><button class="acct-btn" id="sstart" type="button">Log in to Skool</button></p>
+    </div>
+    <div id="slive" hidden>
+      <div class="login-bar">
+        <span>Pick a field, then type or paste. On a keyboard, Esc leads out of the picture to &times;.</span>
+        <button class="login-paste" id="spaste" type="button">Paste</button>
+      </div>
+      <div id="sstage" class="login-stage" hidden>
+        <img id="sscreen" alt="Live picture of Skool's login page">
+        <input id="skbd" type="text" aria-label="Typing goes to Skool. Escape leads out."
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      </div>
+    </div>
+    <div id="smsg" class="login-msg" role="status"></div>
   </div>
-</div>
+</dialog>
 
 <script>
 (function () {
@@ -1046,68 +985,6 @@ input, textarea { cursor: text; }
   if (window.name === 'catknows-auth' && window.opener) {
     try { window.opener.location.reload(); } catch (e) {}
     window.close();
-  }
-
-  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  /* Cross-faded loop across two <video> elements. The clip ends brighter than
-     it starts, so restarting it in place jumps; instead the idle copy starts
-     underneath and the pair swap opacity over the last second.
-     reduced motion: no playback at all, just the first frame. */
-  var vids = [document.getElementById('bgv-a'), document.getElementById('bgv-b')];
-  if (vids[0] && vids[1]) {
-    var FADE = 0.9; /* seconds — matches the CSS transition */
-
-    /* Phones get the lighter cut. Set before play: swapping src mid-playback
-       restarts the clip. A <source media=…> would not work — that attribute
-       is honoured for <picture>, not for <video>. */
-    if (window.matchMedia('(max-width: 820px)').matches) {
-      vids[0].src = '/media/header-loop-mobile.mp4';
-      vids[1].src = '/media/header-loop-mobile.mp4';
-    }
-
-    vids[0].classList.add('on');
-
-    if (reduce) {
-      vids[0].removeAttribute('autoplay');
-      vids[0].pause();
-      vids[1].remove();
-    } else {
-      var live = 0;
-      var play = function (v) {
-        v.muted = true; /* property, not just attribute — old Safari quirk */
-        var p = v.play();
-        if (p && p.catch) p.catch(function () {});
-      };
-
-      /* One timeupdate handler for both: whoever is live and near the end
-         hands over. timeupdate fires ~4x a second, which is enough. */
-      var handover = function () {
-        var cur = vids[live];
-        if (cur.paused || !cur.duration) return;
-        if (cur.currentTime < cur.duration - FADE) return;
-        var next = vids[1 - live];
-        if (!next.paused) return; /* already handed over */
-        next.currentTime = 0;
-        play(next);
-        next.classList.add('on');
-        cur.classList.remove('on');
-        live = 1 - live;
-        /* Park the old one once it is invisible, ready for its next turn. */
-        setTimeout(function () { cur.pause(); cur.currentTime = 0; }, FADE * 1000);
-      };
-      vids[0].addEventListener('timeupdate', handover);
-      vids[1].addEventListener('timeupdate', handover);
-
-      vids[0].addEventListener('loadedmetadata', function () { play(vids[0]); });
-      play(vids[0]);
-
-      var once = function () {
-        if (vids[live].paused) play(vids[live]);
-        document.removeEventListener('touchstart', once);
-      };
-      document.addEventListener('touchstart', once, { passive: true });
-    }
   }
 
   /* -- copy the MCP endpoint ----------------------------------------------
@@ -1200,9 +1077,16 @@ input, textarea { cursor: text; }
           a.setAttribute('data-connect-skool', '');
           a.textContent = 'Connect Skool';
         } else {
-          a.style.display = 'none'; /* all set: step 3 is right above */
+          a.setAttribute('href', '/connect'); /* step 3 and the first question */
+          a.textContent = 'Next: add it to your AI';
         }
       });
+      if (st.skool_connected && !st.paused) {
+        document.querySelector('.ways .cta').classList.add('later');
+        document.querySelectorAll('.steps li > span:first-child').forEach(function (s, i) {
+          if (i < 2) s.textContent = ['Account created', 'Skool connected'][i] + ' \u2713';
+        });
+      }
       var dot = document.getElementById('acct-dot');
       var panel = document.getElementById('acct-panel');
       var who = '<div class="who">' + esc(st.email) + '</div>';
@@ -1280,104 +1164,181 @@ input, textarea { cursor: text; }
     }
   });
 
-  /* -- Skool: the streamed login, in a modal on this page -------------------
-     Same wire protocol as /connect (ready / frame / done / error out,
-     mouse+key gestures in). /connect stays as the fallback page. */
-  var modal = document.getElementById('skool-modal');
-  var sstage = document.getElementById('sstage');
-  var simg = document.getElementById('sscreen');
-  var smsg = document.getElementById('smsg');
-  var sstart = document.getElementById('sstart');
-  var sws = null, ssize = null;
+  /* -- Skool: the streamed login, in a dialog on this page ------------------ */
+  /* login-window:begin
+     The streamed Skool login: picture out, clicks and typing in. The same block
+     is in deploy/web/index.html and catknows/dashboard.py; test_login_window.py
+     fails when only one of them changes. */
+  function loginWindow(el, onDone) {
+    var ws = null, size = null;
+    /* A finger means an on-screen keyboard: that opens with the first tap on a
+       field, not before there is a picture to tap. */
+    var touch = window.matchMedia('(pointer: coarse)').matches;
 
-  function ssay(t, cls) { smsg.textContent = t; smsg.className = 'modal-msg ' + (cls || ''); }
-  function ssend(m) { if (sws && sws.readyState === 1) sws.send(JSON.stringify(m)); }
-  function sat(e) {
-    var r = simg.getBoundingClientRect();
-    var t = (e.touches && e.touches[0]) || e;
-    return { x: (t.clientX - r.left) / r.width * ssize.width,
-             y: (t.clientY - r.top) / r.height * ssize.height };
-  }
-  function openSkool() {
-    document.getElementById('account').open = false;
-    modal.hidden = false;
-    sstage.hidden = true;
-    sstart.disabled = false;
-    ssay('');
-  }
-  function closeSkool() {
-    if (sws) { try { ssend({ type: 'bye' }); sws.close(); } catch (e) {} sws = null; }
-    modal.hidden = true;
-    sstage.hidden = true;
-  }
+    function say(t, cls) { el.msg.textContent = t; el.msg.className = 'login-msg ' + (cls || ''); }
+    function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+    function show(live) { el.live.hidden = !live; el.before.hidden = live; el.stage.hidden = true; }
 
-  sstart.addEventListener('click', function () {
-    sstart.disabled = true;
-    ssay('Starting a browser on the server…');
-    sws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') +
-                        location.host + '/connect/ws');
-    sws.onmessage = function (ev) {
-      var m = JSON.parse(ev.data);
-      if (m.type === 'ready') {
-        ssize = { width: m.width, height: m.height };
-        sstage.hidden = false;
-        ssay('Log in to Skool in the window above.');
-        simg.focus();
-      } else if (m.type === 'frame') {
-        simg.src = 'data:image/jpeg;base64,' + m.data;
-      } else if (m.type === 'done') {
-        sstage.hidden = true;
-        var who = m.skool ? ' as ' + m.skool : '';
-        // A different email at Skool than at catknows is normal, so this is a
-        // success either way: green, then reload so the page shows the next
-        // step. Left uncoloured it read as a failure, and onclose overwrote it
-        // with "Stream closed." (Karen, 17.11.2026).
-        if (m.mismatch) {
-          ssay('Connected' + who + '. Your Skool session is stored, encrypted. ' +
-               'Your Skool email differs from your catknows email, which is fine. ' +
-               'Wrong Skool account? Disconnect and connect again.', 'ok');
-          setTimeout(function () { location.reload(); }, 6000);
-        } else {
-          ssay('Connected' + who + '. Your Skool session is stored, encrypted.', 'ok');
-          setTimeout(function () { location.reload(); }, 1400);
-        }
-      } else if (m.type === 'error') {
-        ssay(m.message, 'bad');
-        sstart.disabled = false;
+    /* Picture and box are the same size (CSS), so the box is the picture. A
+       mouse reports the corner of the pixel it is on: aim for its middle. */
+    function mid(v) { return v % 1 ? v : v + 0.5; }
+    function at(e) {
+      var r = el.img.getBoundingClientRect();
+      return { x: (mid(e.clientX) - r.left) / r.width * size.width,
+               y: (mid(e.clientY) - r.top) / r.height * size.height };
+    }
+    function focusField() { el.kbd.focus({ preventScroll: true }); }
+
+    function end(text, cls) {
+      ws = null;
+      show(false);
+      el.img.removeAttribute('src');
+      say(text, cls);
+    }
+
+    function start() {
+      var sock = ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') +
+                                    location.host + '/connect/ws');
+      show(true);
+      say('Opening Skool. This can take a few seconds.');
+      el.leave.focus();
+      function lost(text) {
+        if (ws !== sock) return; /* already over, or started again */
+        end(text, 'bad');
+        el.start.focus();
       }
-    };
-    sws.onclose = function () {
-      if (!/ok|bad/.test(smsg.className)) ssay('Stream closed.');
-      sstart.disabled = false;
-    };
-    sws.onerror = function () { ssay('Connection failed.', 'bad'); sstart.disabled = false; };
-  });
+      sock.onmessage = function (ev) {
+        if (ws !== sock) return;
+        var m = JSON.parse(ev.data);
+        if (m.type === 'ready') {
+          size = { width: m.width, height: m.height };
+          el.stage.style.setProperty('--w', m.width);
+          el.stage.style.setProperty('--h', m.height);
+          el.stage.hidden = false;
+          el.live.scrollIntoView({ block: 'center' });
+          say('This is Skool. Log in as you always do.');
+          if (!touch) focusField();
+        } else if (m.type === 'frame') {
+          el.img.src = 'data:image/jpeg;base64,' + m.data;
+        } else if (m.type === 'done') {
+          end('Connected' + (m.skool ? ' as ' + m.skool : '') + '. One moment, here comes the next step.', 'ok');
+          el.before.hidden = true;
+          onDone();
+        } else if (m.type === 'error') {
+          lost(m.message);
+        }
+      };
+      sock.onclose = sock.onerror = function () { lost('The login closed. You can start it again.'); };
+    }
 
-  /* pointer and touch both map to the same mouse events server-side */
-  simg.addEventListener('pointerdown', function (e) {
-    e.preventDefault(); simg.focus();
-    var p = sat(e); ssend({ type: 'mousePressed', x: p.x, y: p.y });
-  });
-  simg.addEventListener('pointerup', function (e) {
-    e.preventDefault();
-    var p = sat(e); ssend({ type: 'mouseReleased', x: p.x, y: p.y });
-  });
-  simg.addEventListener('pointermove', function (e) {
-    if (e.buttons) { var p = sat(e); ssend({ type: 'mouseMoved', x: p.x, y: p.y }); }
-  });
-  simg.addEventListener('wheel', function (e) {
-    e.preventDefault();
-    var p = sat(e);
-    ssend({ type: 'scroll', x: p.x, y: p.y, deltaX: e.deltaX, deltaY: e.deltaY });
-  }, { passive: false });
-  simg.addEventListener('keydown', function (e) {
-    e.preventDefault();
-    ssend({ type: 'keyDown', key: e.key, code: e.code, keyCode: e.keyCode,
-            text: e.key.length === 1 ? e.key : '' });
-  });
-  simg.addEventListener('keyup', function (e) {
-    e.preventDefault();
-    ssend({ type: 'keyUp', key: e.key, code: e.code, keyCode: e.keyCode });
+    /* The server ends its browser on "bye" and frees the place for the next one. */
+    function stop() {
+      if (!ws) return;
+      var sock = ws;
+      send({ type: 'bye' });
+      end('Login stopped. Start again when you are ready.');
+      sock.close();
+    }
+
+    /* Pointer and touch map to the same mouse events. Focus goes to the input
+       field, never to the picture: only a field raises a phone's keyboard, and
+       only a field can be pasted into. */
+    el.img.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); focusField();
+      var p = at(e); send({ type: 'mousePressed', x: p.x, y: p.y });
+    });
+    el.img.addEventListener('pointerup', function (e) {
+      e.preventDefault();
+      var p = at(e); send({ type: 'mouseReleased', x: p.x, y: p.y });
+    });
+    el.img.addEventListener('pointermove', function (e) {
+      if (e.buttons) { var p = at(e); send({ type: 'mouseMoved', x: p.x, y: p.y }); }
+    });
+    el.img.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      var p = at(e);
+      send({ type: 'scroll', x: p.x, y: p.y, deltaX: e.deltaX, deltaY: e.deltaY });
+    }, { passive: false });
+
+    /* Only keys without text go as keys. Everything else is left to the browser:
+       letters arrive as text below, Ctrl+V pastes, AltGr and accents work. */
+    var KEYS = /^(Enter|Tab|Backspace|Delete|Home|End|PageUp|PageDown|Arrow(Up|Down|Left|Right))$/;
+    function key(e) {
+      if (e.isComposing || !KEYS.test(e.key)) return;
+      e.preventDefault();
+      send({ type: e.type === 'keydown' ? 'keyDown' : 'keyUp', key: e.key, code: e.code, keyCode: e.keyCode,
+             modifiers: (e.altKey ? 1 : 0) + (e.ctrlKey ? 2 : 0) + (e.metaKey ? 4 : 0) + (e.shiftKey ? 8 : 0) });
+    }
+    el.kbd.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { /* the way out for the keyboard: Tab belongs to Skool here */
+        e.preventDefault(); e.stopPropagation();
+        el.leave.focus();
+        return;
+      }
+      key(e);
+    });
+    el.kbd.addEventListener('keyup', key);
+
+    /* Letters, pasted text, on-screen keyboards. The field is emptied at once:
+       what is typed here exists nowhere on this page. */
+    function flush() {
+      var t = el.kbd.value;
+      el.kbd.value = '';
+      if (t) send({ type: 'insertText', text: t });
+    }
+    el.kbd.addEventListener('input', function (e) {
+      if (e.isComposing && !touch) return; /* an accent in the making */
+      if (e.inputType === 'deleteContentBackward') { /* backspace on a phone */
+        el.kbd.value = '';
+        ['keyDown', 'keyUp'].forEach(function (type) {
+          send({ type: type, key: 'Backspace', code: 'Backspace', keyCode: 8 });
+        });
+        return;
+      }
+      flush();
+    });
+    el.kbd.addEventListener('compositionend', flush);
+
+    /* For phones: a picture has no long-press menu to paste from. */
+    el.paste.addEventListener('click', function () {
+      focusField();
+      var no = function () {
+        say('Your browser keeps the clipboard closed. Tap the field in the picture, then press Ctrl+V (Cmd+V on a Mac) ' +
+            'or paste from your phone keyboard.');
+      };
+      if (!navigator.clipboard || !navigator.clipboard.readText) { no(); return; }
+      navigator.clipboard.readText().then(function (t) {
+        t = t.replace(/[^\S ]+/g, ' ').trim(); /* a copied line break would be typed too */
+        if (t) send({ type: 'insertText', text: t });
+      }, no);
+    });
+
+    el.start.addEventListener('click', start);
+    return { stop: stop, say: say, live: function () { return !!ws; } };
+  }
+  /* login-window:end */
+
+  var $ = function (id) { return document.getElementById(id); };
+  var modal = $('skool-modal'), opener = null;
+  var skool = loginWindow({
+    before: $('sbefore'), live: $('slive'), stage: $('sstage'), img: $('sscreen'), kbd: $('skbd'),
+    paste: $('spaste'), leave: $('skool-close'), start: $('sstart'), msg: $('smsg')
+  }, function () { location.href = '/connect'; });
+
+  function openSkool(from) {
+    var account = $('account');
+    /* The menu closes behind the window, so a button in it cannot take focus back. */
+    opener = account.contains(from) ? account.querySelector('summary') : from;
+    account.open = false;
+    skool.say('');
+    modal.showModal();
+    $('sstart').focus();
+  }
+  /* Two ways out, both on purpose: the X, and Esc outside the picture. */
+  $('skool-close').addEventListener('click', function () { modal.close(); });
+  modal.addEventListener('close', function () {
+    skool.stop();
+    if (opener) opener.focus();
   });
 
   /* the popover's buttons are injected after the status call → delegate */
@@ -1385,17 +1346,12 @@ input, textarea { cursor: text; }
     var t = e.target.closest && e.target.closest('[data-connect-skool],[data-disconnect-skool]');
     if (!t) return;
     e.preventDefault();
-    if (t.hasAttribute('data-connect-skool')) { openSkool(); return; }
+    if (t.hasAttribute('data-connect-skool')) { openSkool(t); return; }
     if (!confirm('Delete the stored Skool session? The tools stop working until you connect again.')) return;
     fetch('/session/delete', { method: 'POST', credentials: 'same-origin' })
       .then(function (r) { return r.json(); })
       .then(function (j) { if (j.error) alert(j.error); else location.reload(); })
       .catch(function () { alert('Could not reach the server. Nothing was deleted.'); });
-  });
-  document.getElementById('skool-close').addEventListener('click', closeSkool);
-  modal.addEventListener('click', function (e) { if (e.target === modal) closeSkool(); });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !modal.hidden) closeSkool();
   });
 })();
 </script>
