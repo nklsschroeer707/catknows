@@ -56,6 +56,8 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   `get_course_tree` asked up to two more pages after Skool had blocked it or
   the login had gone stale. Now only "action not permitted" leads to the
   classroom page, so open courses of communities you have not joined still work.
+- **A block on the very first page is called a block.** The error used to ask
+  whether the community slug is correct.
 
 ## 2026-12-25 (on PyPI with 0.3.1)
 

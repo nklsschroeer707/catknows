@@ -101,6 +101,8 @@ set:
 
 Without a provider nothing changes: the HTML page, the cached id, the one
 re-discovery after a 404.
+If Skool refuses the HTML page itself (401, 403, 429), the
+error says so (`.reason`, §7.1) and nothing more goes out.
 
 ---
 

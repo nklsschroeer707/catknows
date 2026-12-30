@@ -423,6 +423,12 @@ class SkoolHTTP:
         if failed is not None:
             error, cause = _network_error(url, failed)
             raise error from cause
+        # Turned away: say why, and send nothing after it, id in the page or not.
+        if resp.status_code in (401, 403):
+            raise _auth_rejected(resp.status_code, url, resp.text)
+        if resp.status_code == 429:
+            raise SkoolHTTPError(
+                f"HTTP 429 on {url}: {_answer_excerpt(urlsplit(url).path, resp.text, 300)}", 429)
         self._build_id = _extract_build_id(resp.text)
         if not self._build_id:
             raise SkoolHTTPError(
