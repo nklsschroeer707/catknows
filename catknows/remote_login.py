@@ -4,8 +4,8 @@ Skool's ``auth_token`` is httpOnly and its WAF challenge only solves in a real
 browser, so there is no OAuth redirect to borrow (plan §2a). Instead the server
 opens Skool's *own* login page in a real Chromium here, streams it to the user,
 and takes the cookie out of the jar afterwards. The user types their password
-into Skool's page — Google/Apple SSO works for the same reason — and never into
-anything of ours.
+into Skool's page (Google/Apple SSO works for the same reason). The keystrokes
+do pass through this process on their way there. They are never stored or logged.
 
 The transport is CDP screencast over a WebSocket: Chromium already encodes JPEG
 frames for us (``Page.startScreencast``) and already accepts synthetic input

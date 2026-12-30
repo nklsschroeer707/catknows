@@ -34,7 +34,7 @@ WEB = ROOT / "deploy" / "web"
 
 SOURCES = [ROOT / "README.md", ROOT / "llms-install.md", ROOT / "server.json",
            ROOT / "glama.json", ROOT / "docs" / "GUARDRAILS_HOSTED.md", ROOT / "deploy" / "FAQ.md", ROOT / "deploy" / "README.md",
-           WEB / "faq.html", WEB / "llms.txt", WEB / "site_meta.py",
+           WEB / "index.html", WEB / "faq.html", WEB / "llms.txt", WEB / "site_meta.py",
            *WEB.glob("build-*.py"),
            *(ROOT / "packaging").rglob("*.md"), *(ROOT / "examples").rglob("*.md"),
            *(WEB / "content").rglob("*.md"), *(WEB / "tool-notes").rglob("*.md"),

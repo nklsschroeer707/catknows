@@ -514,9 +514,8 @@ def _subject() -> str:
 _NO_SESSION = (
     "No Skool session stored for you yet. Open "
     "https://catknows.app/connect and log in to Skool there. A "
-    "browser runs on the server and is streamed to you, so your "
-    "password goes to Skool and the session cookie never passes "
-    "through this chat."
+    "browser runs on the server and is streamed to you: you type your "
+    "password on Skool's own page, not in this chat, and it is never stored."
 )
 
 
