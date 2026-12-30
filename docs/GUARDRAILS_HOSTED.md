@@ -79,6 +79,11 @@ from, not a status report.
   `CATKNOWS_OAUTH_ISSUER` is set (`catknows/auth_oauth.py`, `_auth_kwargs()`;
   self-check `python -m catknows.auth_oauth`). Every request carries a JWT
   our realm signed for this server. Local stdio runs are unaffected.
+- **A dashboard login ends in the browser it started in.** `/auth/login` sets a
+  short-lived cookie, `/auth/callback` compares it before it uses up the state
+  or redeems the code (`test_login_binding.py`). Anybody else gets a page with
+  a way to sign in. Everything that changes something on the dashboard also
+  refuses other origins.
 - **Per-user sessions** (`catknows/sessions.py`) are stored encrypted, one
   file per OAuth subject, only with `CATKNOWS_SESSION_DIR` and
   `CATKNOWS_SESSION_KEY` set. Users log in through the streamed Skool page

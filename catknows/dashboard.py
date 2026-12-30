@@ -10,7 +10,7 @@ Folding them together would mean one app with two auth models.
 What it serves:
     GET  /                  the landing page and the connect button
     GET  /auth/login        start the Keycloak code flow (PKCE)
-    GET  /auth/callback     finish it, set the session cookie
+    GET  /auth/callback     finish it in the browser that started it, set the session cookie
     POST /auth/logout       drop the cookie
     GET  /connect           the streamed-login screen
     WS   /connect/ws        CDP screencast out, user input in
@@ -140,6 +140,20 @@ def _require(request) -> dict:
 
 # -- OAuth code flow -----------------------------------------------------------
 
+# How long a started login may take, for the state here and for the cookie.
+LOGIN_TTL = 600
+_BROWSER_ID = re.compile(r"[A-Za-z0-9_-]{43}")
+
+
+def _secure() -> bool:
+    return not _base_url().startswith("http://localhost")
+
+
+def _login_cookie() -> str:
+    """Name of the cookie that ties a login to the browser it started in.
+    __Host-: no other subdomain can set it. Browsers accept that over https only."""
+    return "__Host-catknows_login" if _secure() else "catknows_login"
+
 
 async def login(request):
     """Redirect to Keycloak with PKCE. State and verifier stay here."""
@@ -151,7 +165,12 @@ async def login(request):
         hashlib.sha256(verifier.encode()).digest()
     ).decode().rstrip("=")
     state = secrets.token_urlsafe(24)
-    _pending[state] = {"verifier": verifier, "exp": time.time() + 600}
+    # One value per browser, not per login: tabs side by side all finish, and
+    # there is never more than this one cookie.
+    browser = request.cookies.get(_login_cookie()) or ""
+    if not _BROWSER_ID.fullmatch(browser):
+        browser = secrets.token_urlsafe(32)
+    _pending[state] = {"verifier": verifier, "browser": browser, "exp": time.time() + LOGIN_TTL}
     _sweep()
 
     cid, _ = _client()
@@ -171,7 +190,10 @@ async def login(request):
     # form — same parameters, different endpoint. The landing page's
     # "Get started" goes here so a stranger isn't greeted by a password field.
     endpoint = "registrations" if request.query_params.get("register") else "auth"
-    return RedirectResponse(f"{_oidc(endpoint)}?{q}", status_code=302)
+    resp = RedirectResponse(f"{_oidc(endpoint)}?{q}", status_code=302)
+    resp.set_cookie(_login_cookie(), browser, max_age=LOGIN_TTL, httponly=True,
+                    samesite="lax", secure=_secure(), path="/")
+    return resp
 
 
 RETRY_COOKIE = "catknows_relogin"
@@ -201,7 +223,7 @@ def _login_finished_elsewhere(request):
         ))
     resp = RedirectResponse("/auth/login", status_code=302)
     resp.set_cookie(RETRY_COOKIE, "1", max_age=120, httponly=True, samesite="lax",
-                    secure=not _base_url().startswith("http://localhost"), path="/")
+                    secure=_secure(), path="/")
     return resp
 
 
@@ -214,13 +236,14 @@ async def callback(request):
 
     state = request.query_params.get("state", "")
     code = request.query_params.get("code", "")
-    pending = _pending.pop(state, None)
-    if not pending or pending["exp"] < time.time():
-        # Also the CSRF check: a callback we didn't initiate has no state here.
-        return HTMLResponse(
-            _page_error("That login link expired or didn't come from here. Try again."),
-            status_code=400,
-        )
+    pending = _pending.get(state)
+    # The CSRF check: this browser must be the one that started this login. It
+    # comes before the pop, so a call from elsewhere leaves the state alone.
+    # Bytes, because compare_digest refuses text beyond ASCII.
+    if (not pending or pending["exp"] < time.time() or not secrets.compare_digest(
+            pending["browser"].encode(), request.cookies.get(_login_cookie(), "").encode())):
+        return HTMLResponse(_PAGE_LOGIN_ELSEWHERE, status_code=400)
+    del _pending[state]
 
     cid, secret = _client()
     form = {
@@ -266,7 +289,7 @@ async def callback(request):
     resp.set_cookie(
         COOKIE, sid,
         max_age=COOKIE_TTL, httponly=True, samesite="lax",
-        secure=not _base_url().startswith("http://localhost"),
+        secure=_secure(),
         path="/",
     )
     return resp
@@ -334,6 +357,11 @@ def _verify_access_token(token: str) -> dict | None:
 
 
 async def logout(request):
+    # A link, so it has to work as a GET. Only a click on our own page or a
+    # typed address counts; browsers without Sec-Fetch-Site are let through.
+    if (_foreign_origin(request)
+            or request.headers.get("sec-fetch-site") in ("cross-site", "same-site")):
+        return RedirectResponse("/", status_code=302)
     if sid := request.cookies.get(COOKIE):
         _logins.pop(sid, None)
     resp = RedirectResponse("/", status_code=302)
@@ -399,8 +427,7 @@ async def password_login(request):
     these attempts like any others."""
     # Same-origin only: a cross-site form must not be able to sign a browser
     # into an account of its choosing (login CSRF).
-    origin = request.headers.get("origin")
-    if origin is not None and origin != _base_url():
+    if _foreign_origin(request):
         return JSONResponse({"ok": False, "error": "Wrong origin."}, status_code=403)
 
     form = await request.form()
@@ -458,7 +485,7 @@ async def password_login(request):
     resp.set_cookie(
         COOKIE, sid,
         max_age=COOKIE_TTL, httponly=True, samesite="lax",
-        secure=not _base_url().startswith("http://localhost"),
+        secure=_secure(),
         path="/",
     )
     return resp
@@ -921,6 +948,19 @@ def _page_error(msg: str) -> str:
         body=f'<h1>That didn\'t work</h1><div class="card">'
              f'<p>{escape(msg)}</p><p><a href="/">Back to the start</a></p></div>',
     )
+
+
+# Expired, unknown or started in another browser: one page, so it does not tell
+# which logins exist. Typical: the confirmation mail opened on the phone.
+_PAGE_LOGIN_ELSEWHERE = _SHELL.format(
+    title="Sign in again", script="",
+    body='<h1>Please sign in once more</h1><div class="card">'
+         '<p>This login was started in another browser or on another device, or '
+         'more than 10 minutes ago. For your safety it only works in the browser '
+         'it was started in.</p><p>Nothing is wrong with your account. If you just '
+         'confirmed your email, that is done.</p>'
+         '<p><a href="/auth/login">Sign in here</a></p></div>',
+)
 
 
 def _panel(email: str, stored: bool, skool: str, cleared: bool, paused: bool = False) -> str:
@@ -1423,9 +1463,12 @@ def _self_check() -> None:
 
     out = asyncio.run(callback(QReq(state="never-issued", code="x")))
     assert out.status_code == 400, out.status_code
-    # ...and a replayed state is gone after first use.
-    _pending[state] = {"verifier": verifier, "exp": time.time() + 60}
+    # ...and so is one from another browser. A replayed state is gone after first use.
     asyncio.run(callback(QReq(state=state, code="bogus")))
+    assert state in _pending, "another browser must not use up the state"
+    mine = QReq(state=state, code="bogus")
+    mine.cookies = {_login_cookie(): _pending[state]["browser"]}
+    asyncio.run(callback(mine))
     assert state not in _pending, "state must be single-use"
 
     # An unverifiable id_token yields no session.
