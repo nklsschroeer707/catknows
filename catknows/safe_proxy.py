@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import errno
 import ipaddress
 import logging
 import os
@@ -66,16 +67,17 @@ def is_public(address: str) -> bool:
 
 
 def _is_this_machine(ip) -> bool:
-    """The server's own public address: connections to it stay inside, past the
-    firewall. The kernel answers with the same address as sender; no packet is
-    sent."""
+    """Any of the server's own addresses: connections to them stay inside, past
+    the firewall. Only an address of this machine can be bound, so the kernel
+    knows them all, second ones too. No packet is sent. Anything but a clear
+    "not mine" counts as mine."""
     family = socket.AF_INET6 if ip.version == 6 else socket.AF_INET
-    with socket.socket(family, socket.SOCK_DGRAM) as s:
-        try:
-            s.connect((str(ip), 9))
-            return ipaddress.ip_address(s.getsockname()[0]) == ip
-        except OSError:
-            return False  # no route: the connection will fail by itself
+    try:
+        with socket.socket(family, socket.SOCK_DGRAM) as s:
+            s.bind((str(ip), 0))
+    except OSError as e:
+        return e.errno != errno.EADDRNOTAVAIL
+    return True
 
 
 async def _connect(host: str, port: int):

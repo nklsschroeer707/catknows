@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import errno
+import ipaddress
 import os
 import re
 import socket
@@ -261,8 +263,20 @@ def test_which_addresses_are_public():
     for yes in ("1.1.1.1", "8.8.8.8", "::ffff:8.8.8.8", "2606:4700:4700::1111", "2a01:4f8::1"):
         assert safe_proxy.is_public(yes), yes
     # The server's own public address: the kernel would answer with it as sender.
-    with patch.object(safe_proxy.socket.socket, "getsockname", lambda s: ("8.8.8.8", 1)):
-        assert not safe_proxy.is_public("8.8.8.8") and safe_proxy.is_public("1.1.1.1")
+    # The server's own public addresses, second ones too: what can be bound is ours.
+    mine = {"8.8.8.8", "8.8.4.4", "2600::1"}
+
+    def bind(_, address):
+        if address[0] == "9.9.9.9":
+            raise OSError(errno.EACCES, "no clear answer")
+        if address[0] not in mine:
+            raise OSError(errno.EADDRNOTAVAIL, "not here")
+
+    with patch.object(safe_proxy.socket.socket, "bind", bind):
+        for no in (*mine, "9.9.9.9"):
+            assert not safe_proxy.is_public(no), no
+        assert safe_proxy.is_public("1.1.1.1") and safe_proxy.is_public("2606:4700::1111")
+    assert safe_proxy._is_this_machine(ipaddress.ip_address("127.0.0.1"))
 
 
 def test_the_address_checked_is_the_address_used():
