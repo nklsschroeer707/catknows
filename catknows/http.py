@@ -219,6 +219,9 @@ _NOT_PERMITTED_MARKER = "action not permitted"
 _WAF_BLOCK_MARKER = "request blocked"
 
 
+_URL_SHOWN = 200
+
+
 def _auth_rejected(code: int, url: str, body: str = "") -> SkoolHTTPError:
     """The 401/403 error. Three very different causes share these codes.
 
@@ -230,7 +233,12 @@ def _auth_rejected(code: int, url: str, body: str = "") -> SkoolHTTPError:
     community. Telling a user to re-login for that sends them in circles, so
     the body decides which advice we give. The third is CloudFront's block after
     a burst of reads: waiting helps, a new login does not.
+
+    The advice stands at the end of the text, so a long address is cut here
+    (masked first, as everywhere) and the text stays short enough to be shown whole.
     """
+    shown = _answer_excerpt("", url, _URL_SHOWN + 1)
+    url = shown if len(shown) <= _URL_SHOWN else shown[:_URL_SHOWN] + "…"
     if _NOT_PERMITTED_MARKER in body.lower():
         return SkoolHTTPError(
             f"HTTP {code} on {url} — Skool says \"action not permitted\". The "
