@@ -499,11 +499,13 @@ never reach the counter. The dry run counts nobody.
   before it are deleted on every count, at most once a day from any hosted
   tool call and at start (PRIVACY.md §2.8). By hand:
   `sudo -u catknows /opt/catknows/.venv/bin/python -m catknows.quota purge`.
-* **Deleting an account** (by email, PRIVACY.md §6): first, while the session is
-  still stored, `sudo -u catknows env $(grep -E '^CATKNOWS_SESSION_(DIR|KEY)=' /etc/catknows/env | xargs)
+* **Deleting an account** (by email, PRIVACY.md §6): first `sudo -u catknows env $(grep -E '^CATKNOWS_(SESSION_DIR|SESSION_KEY|PROFILE_DIR|QUOTA_DB)=' /etc/catknows/env | xargs)
   /opt/catknows/.venv/bin/python -m catknows.quota forget-account <keycloak id>`,
-  then delete the account in Keycloak. Unconfirmed accounts that the prune
-  timer deletes never have a row: tool calls need a confirmed email.
+  which deletes the free-request rows, the stored Skool session and the browser
+  profile. Then delete the account in Keycloak. Not the other way round, and only
+  once it printed "Skool login deleted" or "was not stored". Unconfirmed accounts that the prune
+  timer deletes have none of this: connecting Skool and tool calls need a
+  confirmed email.
 * **Backups:** the file holds Skool ids. If `/var/lib/catknows` is backed up,
   keep those copies no longer than three months, or leave
   `free-requests.sqlite*` out (losing it only resets this month's counts).

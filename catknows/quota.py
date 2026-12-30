@@ -396,21 +396,27 @@ NO_ID = (
 
 
 def main(argv: list[str] | None = None) -> int:
-    """python -m catknows.quota purge | forget-account <subject> (as the service user)."""
+    """python -m catknows.quota purge | forget-account <subject> (as the service user).
+
+    forget-account is the step before an account is deleted in Keycloak: its
+    free-request rows, its stored Skool session and its browser profile."""
     argv = sys.argv[1:] if argv is None else argv
     if argv == ["purge"]:
         print(f"deleted {purge()} old rows")
         return 0
     if len(argv) == 2 and argv[0] == "forget-account":
-        from . import billing, sessions
+        from . import billing, remote_login, sessions
 
-        cookie = sessions.load(argv[1]) if sessions.enabled() else None
+        if not sessions.enabled():
+            print("CATKNOWS_SESSION_DIR is not set, nothing deleted", file=sys.stderr)
+            return 2
+        cookie = sessions.load(argv[1])
         sid = billing.skool_user_id(cookie) if cookie else ""
-        if not sid:
-            print("no stored Skool session for that account (nothing to match), deleted 0 rows")
-            return 1
-        print(f"deleted {forget(sid)} rows")
-        return 0
+        # The row first: only the stored session says which Skool account it is.
+        rows = forget(sid) if sid else 0
+        gone = remote_login.disconnect(argv[1])  # raises when something is left
+        print(f"deleted {rows} rows, Skool login {'deleted' if gone else 'was not stored'}")
+        return 0 if sid else 1
     print("usage: python -m catknows.quota purge | forget-account <keycloak subject>", file=sys.stderr)
     return 2
 
