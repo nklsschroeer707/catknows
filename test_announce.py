@@ -88,8 +88,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "👉 Everyone gets 25 free requests a month." in out
 
     # Test mail: one address, progress file untouched.
-    rc, out = run(["--text", str(text), "--test-to", "niklas@famiwy.de"], b, state)
-    assert rc == 0 and [s[0] for s in b.sent] == ["niklas@famiwy.de"] and "niklas" not in out
+    rc, out = run(["--text", str(text), "--test-to", "me@gmail.com"], b, state)
+    assert rc == 0 and [s[0] for s in b.sent] == ["me@gmail.com"] and "me@gmail" not in out
     subject, body = b.sent[0][1], b.sent[0][2]
     assert subject == "catknows hosted: 25 free requests a month, starting tomorrow"
     assert body == TEXT.split("\n", 2)[2], "body exactly as in the file"

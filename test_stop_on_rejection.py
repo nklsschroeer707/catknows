@@ -15,8 +15,10 @@ and carried on:
   3. the ``send_dm`` tool: any failed channel lookup became "Unknown channel".
      Now 401/403/429 and a network error are raised as they are.
 
-Plus the two read fallbacks that stay on 401/403 by decision (categories via
-api, course tree with a slug) never fall back after a 429.
+Plus the two read fallbacks to another page (categories via api, course tree
+with a slug): only after "action not permitted", where the session is fine and
+the page shows what is public. After Skool's block page, a stale session or a
+429 there is one request and no second.
 
 Everything here runs against fakes: no network, no Skool, no pytest.
 
@@ -30,7 +32,7 @@ os.environ["CATKNOWS_ALLOW_WRITE"] = "1"  # send_dm only registers in WRITE mode
 import catknows.client as cl
 from catknows import mcp_server
 from catknows.client import SkoolClient
-from catknows.http import SkoolHTTPError
+from catknows.http import SkoolHTTP, SkoolHTTPError
 
 cl._INTER_PAGE_DELAY_S = 0
 
@@ -233,6 +235,91 @@ def test_categories_never_fall_back_after_429_on_the_labels():
     http = LabelsRateLimited(err)
     _raises(lambda: _client(http).post_categories("some-group", via_api=True), err)
     assert not any(v == "NEXT" for v, _ in http.calls), http.calls
+
+
+# -- 5. ... and after a 401/403 only for "action not permitted" -----------------
+
+BLOCK = "<HTML><BODY><H1>403 ERROR</H1>\nRequest blocked.\n</BODY></HTML>"
+GATE = '{"error":"action not permitted"}'
+# (status, body, reason, falls back). The transport is a fake, the code that
+# reads the answer is the real one.
+REFUSALS = (
+    (403, BLOCK, "blocked", False),
+    (401, "", "stale", False),
+    (403, "", "stale", False),
+    (403, '{"error":"forbidden"}', "stale", False),
+    (429, "slow down", "", False),
+    (401, GATE, "not_permitted", True),
+    (403, GATE, "not_permitted", True),
+)
+
+
+def _refusing(status, body, only):
+    """A real SkoolHTTP. Paths ending in `only` are refused, all else is served."""
+    urls = []
+
+    def get(url, headers=None, timeout=None):
+        urls.append(url.split("?")[0].split(".skool.com")[1])
+        if urls[-1].endswith(only):
+            return type("R", (), {"status_code": status, "text": body})()
+        return type("R", (), {"status_code": 200, "text": (
+            '{"id":"' + "g" * 32 + '","pageProps":{'
+            '"allCourses":[{"id":"c1","name":"abc"}],'
+            '"course":{"course":{"id":"c1"},"children":[]},'
+            '"currentGroup":{"labels":[{"id":"l1","metadata":{"displayName":"News"}}]}}}')})()
+
+    session = type("S", (), {"cookie_header": "c=1", "auth_token": "t", "waf_token": "w"})()
+    http = SkoolHTTP(session)
+    http._http = type("T", (), {"get": staticmethod(get)})()
+    http._build_id = "b1"
+    return http, urls
+
+
+def test_only_not_permitted_leads_to_the_page():
+    for only, first, call, read in (
+            ("/courses/c1", ["/courses/c1"],
+             lambda c: c.course_tree("c1", "some-group"), {"course": {"id": "c1"}, "children": []}),
+            ("/labels", ["/groups/some-group", f"/groups/{'g' * 32}/labels"],
+             lambda c: c.post_categories("some-group", via_api=True),
+             [{"id": "l1", "name": "News", "posts": None}])):
+        for status, body, reason, falls_back in REFUSALS:
+            http, urls = _refusing(status, body, only)
+            try:
+                got = call(_client(http))
+            except SkoolHTTPError as e:
+                assert not falls_back, (only, status, body, e)
+                assert (e.status, e.reason) == (status, reason), (e.status, e.reason)
+                assert urls == first, f"{only}: asked on after {status} {reason}: {urls}"
+            else:
+                assert falls_back and got == read, (only, status, body, got)
+                assert urls[:len(first)] == first and len(urls) > len(first), urls
+
+
+def test_the_text_of_the_error_decides_nothing():
+    """Same words, no mark on the error: no second request."""
+    err = SkoolHTTPError('Skool says "action not permitted"', 401)
+    http = RecordingHTTP(err)
+    _raises(lambda: _client(http).course_tree("c1", "some-group"), err)
+    assert http.calls == [("GET", "/courses/c1")], http.calls
+
+
+def test_a_block_inside_the_fallback_ends_it():
+    """api2 says "not permitted", then the classroom page is blocked: stop there."""
+    http, urls = _refusing(401, GATE, "/courses/c1")
+    serve = http._http.get
+
+    def get(url, headers=None, timeout=None):
+        got = serve(url)
+        return type("R", (), {"status_code": 403, "text": BLOCK})() if "classroom" in url else got
+
+    http._http = type("T", (), {"get": staticmethod(get)})()
+    try:
+        _client(http).course_tree("c1", "some-group")
+    except SkoolHTTPError as e:
+        assert e.reason == "blocked", e
+    else:
+        raise AssertionError("the block must surface")
+    assert len(urls) == 2, urls
 
 
 if __name__ == "__main__":

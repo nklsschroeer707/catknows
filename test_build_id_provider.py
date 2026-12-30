@@ -346,6 +346,34 @@ def test_without_provider_a_missing_build_id_in_the_page_still_raises():
         raise AssertionError("no buildId in the page must raise, as before")
 
 
+def test_a_refused_page_says_so_and_ends_it():
+    """The HTML page itself is refused: one request, and the advice fits the cause."""
+    block = "<HTML><BODY><H1>403 ERROR</H1>\nRequest blocked.\n</BODY></HTML>"
+    for status, body, reason, must in (
+            (403, block, "blocked", "wait a few minutes"),
+            (403, "", "stale", "gone stale"),
+            (401, "", "stale", "gone stale"),
+            (401, "action not permitted", "not_permitted", "isn't in that community"),
+            (429, "slow down", "", "HTTP 429"),
+            # A page that carries an id is refused all the same: nothing goes out after it.
+            (403, HTML_WITH_ID, "stale", "gone stale"),
+            (429, HTML_WITH_ID, "", "HTTP 429")):
+        h = _client(lambda url: (status, body))
+        try:
+            h.get_next("/x.json?group=x", "x")
+        except SkoolHTTPError as e:
+            assert (e.status, e.reason) == (status, reason), (status, body, e.status, e.reason)
+            assert must in str(e) and "slug correct" not in str(e), e
+        else:
+            raise AssertionError(f"a refused page must raise: {status}")
+        assert h._http.urls == [HTML_URL] and h._build_id == "", (h._http.urls, h._build_id)
+
+
+def test_a_404_page_still_gives_the_build_id():
+    h = _client(lambda url: (404, HTML_WITH_ID))
+    assert h.build_id("x") == NEW
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

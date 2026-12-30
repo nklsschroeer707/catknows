@@ -497,14 +497,11 @@ class SkoolClient:
         ``via_api=True`` reads ``GET /groups/{gid}/labels``
         (``metadata.display_name``, ``metadata.posts``), Skool's own
         ``getGroupLabels``, at the price of two requests (group id, labels).
-        Only if Skool answers the labels with 401, 403 or 404 does it fall back
-        to the feed page; any other error is raised, 429 included (no request
-        follows a rate limit). Both ways return the same shape.
-
-        That fallback sends one more request AFTER a 401 or 403. A caller that
-        must stop on 401/403 must not use ``via_api=True``; the default reads
-        only the feed page and raises its errors as they come. A 401/403/429 on
-        the group-id lookup is raised either way (`group_id_for`).
+        Only if Skool answers the labels with "action not permitted" or 404
+        does it fall back to the feed page. Any other error is raised and ends
+        it: a block, a stale session, a 429 (docs/GUARDRAILS.md section 6). Both
+        ways return the same shape. A 401/403/429 on the group-id lookup is
+        raised in any case (`group_id_for`).
         """
         if not via_api:
             return self._post_categories_via_page(community_slug)
@@ -512,7 +509,7 @@ class SkoolClient:
         try:
             data = self.http.get_api2(f"/groups/{gid}/labels")
         except SkoolHTTPError as e:
-            if e.status not in (401, 403, 404):
+            if e.reason != "not_permitted" and e.status != 404:
                 raise
             return self._post_categories_via_page(community_slug)
         return [{"id": lb.get("id", ""),
@@ -1988,17 +1985,15 @@ class SkoolClient:
 
         So: api2 first (it is the only door for our own drafts and the write
         path), the page as the fallback. ``community_slug`` enables that
-        fallback; without it a non-member just gets the 401. Only 401 and 403
-        fall back; any other error is raised, 429 included (no request follows
-        a rate limit).
-
-        That fallback sends one more request AFTER a 401 or 403. A caller that
-        must stop on 401/403 must not pass ``community_slug``.
+        fallback; without it a non-member just gets the 401. Only "action not
+        permitted" falls back: there the session is fine. Any other error is
+        raised and ends it: a block, a stale session (the page needs the same
+        session), a 429 (docs/GUARDRAILS.md section 6).
         """
         try:
             tree = self.http.get_api2(f"/courses/{_id_segment(course_id, 'course_id')}")
         except SkoolHTTPError as e:
-            if not community_slug or e.status not in (401, 403):
+            if not community_slug or e.reason != "not_permitted":
                 raise
             tree = self._course_tree_via_page(community_slug, course_id)
             if tree is None:
@@ -2419,9 +2414,9 @@ class SkoolClient:
             clean = audit.redact_value(said, code)
             if clean == said:
                 raise
-            status = e.status
+            status, reason = e.status, e.reason
         # Raised outside the handler, with no cause: the first error holds the key.
-        raise SkoolHTTPError(clean, status) from None
+        raise SkoolHTTPError(clean, status, reason) from None
 
     # -- community rules and level names (docs/API.md §1.11) -------------------
     # Plain GETs, no query. Read from the page code, answer shape not run live, so
@@ -3368,7 +3363,8 @@ class SkoolClient:
                 if place == old:
                     raise
                 raise SkoolHTTPError(f"{e} The category was moved part of the way and now "
-                                     f"stands at place {place}.", e.status) from None
+                                     f"stands at place {place}.", e.status,
+                                     e.reason) from None
         return answer
 
     @staticmethod

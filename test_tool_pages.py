@@ -142,6 +142,9 @@ for md in sorted((WEB / "content").rglob("*.md")):
         ok(int(m[1]) in tool_ok, f"{rel}: says {m[0]!r}, the code has {sorted(tool_ok)}")
     for m in re.finditer(r"\b(\d+) (?:only )?read(?:ing)?\b", src):
         ok(int(m[1]) in read_ok, f"{rel}: says {m[0]!r}, the code has {sorted(read_ok)} reading tools")
+    # The write switch exists only on your own install, so these mean its counts.
+    for m in re.finditer(r"\bwith it (?:all )?(\d+)\b", src):
+        ok(int(m[1]) == c["all"], f"{rel}: says {m[0]!r}, your own install has {c['all']}")
     for m in re.finditer(r"\b(\d+) writ(?:e|ing)\b", src):
         ok(int(m[1]) == c["write"], f"{rel}: says {m[0]!r}, the code has {c['write']} writing tools")
 ok(f"So the hosted server has {h['all']} tools, {h['read']} of them without the write switch." in text,
