@@ -15,6 +15,7 @@ What must hold:
 * what is typed into the login browser is stored nowhere in the profile.
 
 Made-up Skool, real Chromium (login_test_site.py). Run: python test_disconnect_profile.py
+It takes about 130 s on an idle machine: a limit of 120 s kills a green run.
 """
 
 from __future__ import annotations
@@ -526,7 +527,17 @@ print("fresh" if fresh else "none")
 
 
 def _refresh(s):
-    """The MCP server's side: another process with the same folders."""
+    """The MCP server's side: another process with the same folders.
+
+    A login lets go of the profile only after its browser is gone (Playwright
+    has to stop first; 0.7 to 1.2 s on a machine with 24 busy loops). A refresh
+    in that moment answers None and leaves the stored cookie as it is, which is
+    right, but not what is asked here. So wait for the lock, not for a time.
+    """
+    t = time.monotonic()
+    while list((s.tmp / "profiles").glob("*.lock")):
+        assert time.monotonic() - t < 20, "the login never let go of the profile"
+        time.sleep(0.02)
     return subprocess.Popen([sys.executable, "-c", REFRESH, s.skool, str(ROOT)],
                             env={**os.environ, **s.env, "PYTHONPATH": str(ROOT)}, stdout=subprocess.PIPE)
 
