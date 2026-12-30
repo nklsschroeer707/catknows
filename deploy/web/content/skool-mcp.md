@@ -218,7 +218,7 @@ Test writing in a private community first. These posts and DMs go out as you.
 
 As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md Zeilen Nr. 3, 4, 8 ($15 bis $299/Monat), 20.12.2026; Gegenprüfung Punkt 1 --> VIP is for people who want to chip in so everyone else doesn't have to.
 
-Made your catknows account before 18 November 2026, 9am Berlin time? Then hosted is free for you. <!-- Quelle: deploy/web/faq.html Abschnitt „I signed up early“, 20.12.2026 --> If you cancel, hosted keeps working until your paid period ends. Then the tools pause and you get one email. Your account and your Skool connection stay, and nothing gets deleted.
+Made your catknows account before 18 November 2026, 9am Berlin time? Then hosted is free for you. <!-- Quelle: deploy/web/faq.html Abschnitt „I signed up early“, 20.12.2026 --> If you cancel, hosted keeps working until your paid period ends. After that you are on the free plan with 25 requests a month, and you get one email. <!-- Quelle: catknows/billing.py (State.refused, MAIL_BODY) + quota.py, gelesen 30.12.2026 --> Your account and your Skool connection stay, and nothing gets deleted.
 
 ## Is a Skool MCP safe?
 

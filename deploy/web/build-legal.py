@@ -113,6 +113,12 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 .foot a:hover { color: var(--ink); text-decoration: underline; }
 """
 
+# Only on the FAQ: its first list is the jump list, one fingertip per line.
+FAQ_STYLE = """.card > p + ul:first-of-type { list-style: none; margin-left: 0; }
+.card > p + ul:first-of-type li { margin-bottom: 0; }
+.card > p + ul:first-of-type a { display: inline-block; padding: 10px 0; min-height: 44px; }
+"""
+
 # The landing page's mark, copied verbatim from index.html minus the animation
 # hooks (--len/--delay drive the draw, which these pages don't run).
 MARK = """<a class="mark" href="/" aria-label="catknows home">
@@ -190,8 +196,13 @@ def _table(rows: list[str]) -> str:
     return "".join(out)
 
 
-def convert(md: str) -> str:
-    """Markdown subset -> HTML. Blocks are decided line by line."""
+def _slug(heading: str) -> str:
+    """The anchor GitHub gives the same heading, so one link works in both places."""
+    return re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
+
+
+def convert(md: str, ids: bool = False) -> str:
+    """Markdown subset -> HTML. Blocks are decided line by line. ids: headings get anchors."""
     lines = md.split("\n")
     out: list[str] = []
     i = 0
@@ -254,7 +265,8 @@ def convert(md: str) -> str:
             if level == 1:  # the document title is already in the page header
                 i += 1
                 continue
-            out.append(f"<h{level}>{_inline(text)}</h{level}>")
+            anchor = f' id="{_slug(text)}"' if ids else ""
+            out.append(f"<h{level}{anchor}>{_inline(text)}</h{level}>")
             i += 1
             continue
 
@@ -340,7 +352,7 @@ def page(title: str, subtitle: str, body: str, out: str, description: str = "") 
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>catknows. {html.escape(title)}</title>
 {head_meta(title, description, out)}
-<style>{STYLE}</style>
+<style>{STYLE}{FAQ_STYLE if out == "faq.html" else ""}</style>
 </head>
 <body>
 <div class="container">
@@ -370,7 +382,7 @@ def main() -> int:
         assert len(description) <= 155, f"{out}: description is {len(description)} > 155 characters"
         md = (DEPLOY / src).read_text(encoding="utf-8")
         (HERE / out).write_text(
-            page(title, subtitle, convert(md), out, description), encoding="utf-8"
+            page(title, subtitle, convert(md, ids=out == "faq.html"), out, description), encoding="utf-8"
         )
         print(f"{src} -> deploy/web/{out}")
 

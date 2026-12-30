@@ -415,11 +415,10 @@ footer .unofficial { color: var(--brand); }
 .jobs > li:hover button::after, .jobs button.done::after { opacity: 1; }
 .jobs button.done::after { color: var(--ok); }
 .jobs button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 8px; }
-/* What paid Skool tools sell this as, struck through (2026-11-16, catknows community tone). */
+/* What the question replaces. Was struck through until 2026-12-30: read as "not available". */
 .job-was {
-  margin: 10px 13px 0; font-family: var(--mono); font-size: 0.66rem; letter-spacing: .06em;
-  color: #C9C3BD; text-decoration: line-through; text-decoration-color: var(--brand);
-  text-decoration-thickness: 2px;
+  margin: 10px 13px 0; font-family: var(--mono); font-size: 0.76rem;
+  color: #C9C3BD;
 }
 /* The result, set apart from the question so the two never read as one block. */
 .job-out {
@@ -807,7 +806,7 @@ input, textarea { cursor: text; }
      was making the hero block long enough to fight the headline. -->
 <p class="fineprint">
   <span>Hosted in Germany. I do not store your Skool data.</span>
-  <span>Disconnect any time, and your Skool login is deleted. I <a href="/faq">never store your password</a>.</span>
+  <span>Disconnect any time, and your Skool login is deleted. I <a href="/faq#where-does-my-password-go">never store your password</a>.</span>
 </p>
 
 <a class="more" href="#ask">MORE &darr;</a>
@@ -830,7 +829,7 @@ input, textarea { cursor: text; }
 <!-- Below the fold. A section after the footer is odd markup, but the footer
      is the hero screen's bottom edge and that screen is measured to the pixel;
      moving it under this section would change what every visitor sees first. -->
-<!-- 2. Three questions with their result, the rest folded away. Click copies
+<!-- 2. Four questions with their result, the rest folded away. Click copies
      the question (same handler for .jobs and .prompts). -->
 <section class="ask" id="ask" aria-labelledby="ask-title">
   <div class="ask-shell">
@@ -840,29 +839,33 @@ input, textarea { cursor: text; }
        Your AI makes them when you ask. Tap a question to copy it.</p>
     <ol class="jobs">
       <li>
-        <p class="job-was">churn alerts</p>
+        <p class="job-was">Instead of churn alerts</p>
         <button type="button" data-state="copy">Who pays me but has gone quiet since last month?</button>
         <p class="job-out">You get the names. Say hi before they leave.</p>
       </li>
       <li>
-        <p class="job-was">niche research</p>
+        <p class="job-was">Instead of niche research</p>
         <button type="button" data-state="copy">Show me the top Skool communities about [my topic]. What do they charge?</button>
         <p class="job-out">You get names, sizes and prices. You see where you fit.</p>
       </li>
       <li>
-        <p class="job-was">affiliate picks</p>
+        <p class="job-was">Instead of affiliate picks</p>
         <button type="button" data-state="copy">Which communities in [category] earn the most and grow the fastest?</button>
         <p class="job-out">You get the top earners. You promote the ones that fit you.</p>
+      </li>
+      <li>
+        <p class="job-was">Instead of scrolling</p>
+        <button type="button" data-state="copy">What did I miss in my Skool communities this week?</button>
+        <p class="job-out">Works without a community of your own, in the ones you joined.</p>
       </li>
     </ol>
     <details class="more-q">
       <summary>More questions</summary>
       <ul class="prompts">
-        <li><button type="button" data-state="copy">Sort my members into fans, lurkers and people about to leave.</button></li>
-        <li><button type="button" data-state="copy">Build me a dashboard: members, MRR, churn, top posts.</button></li>
+        <li><button type="button" data-state="copy">Sort my members into active, quiet and about to leave.</button></li>
+        <li><button type="button" data-state="copy">Build me a dashboard: members, monthly income, who left, top posts.</button></li>
         <li><button type="button" data-state="copy">Read the join answers. Who could buy my coaching?</button></li>
         <li><button type="button" data-state="copy">I am number [12] in my category. What do the five above me do differently?</button></li>
-        <li><button type="button" data-state="copy">What did I miss in my Skool communities this week?</button></li>
         <li><button type="button" data-state="copy">Which questions were asked twice and never answered?</button></li>
       </ul>
     </details>
