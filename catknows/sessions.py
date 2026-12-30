@@ -204,6 +204,15 @@ def close_login(subject: str, ticket: str) -> None:
 # refreshes the cookie, and does not when a refresh fails or there is no browser
 # profile. So the day (UTC, nothing finer) stands in a file of its own, written
 # when the person calls a tool or connects, never by a refresh.
+#
+# Off until the operator sets CATKNOWS_NOTE_LAST_USE=1: the privacy policy has
+# to name this day before it is stored (deploy/README.md, "Logins unused for 12
+# months"). Off: _mark_used(), the only writer, writes nothing, and
+# remote_login.forget_unused() refuses to delete.
+
+
+def notes_last_use() -> bool:
+    return os.environ.get("CATKNOWS_NOTE_LAST_USE", "").strip().lower() in ("1", "true", "yes", "on")
 
 
 def _used_path(subject: str) -> Path:
@@ -225,6 +234,10 @@ def used_on(subject: str) -> date | None:
 def _mark_used(subject: str) -> None:
     """Whoever calls this holds the session's lock."""
     p = _used_path(subject)
+    if not notes_last_use():
+        # A day from before the switch went off is wrong from now on.
+        p.unlink(missing_ok=True)
+        return
     p.touch(0o600)
     p.write_text(today().isoformat(), encoding="utf-8")
 
@@ -233,7 +246,9 @@ def touch(subject: str) -> None:
     """The person is using their session. Called on every tool call, writes once
     a day. Never raises: a tool call must not fail over this note."""
     try:
-        if used_on(subject) == today():
+        if not notes_last_use() and not _used_path(subject).exists():
+            return
+        if notes_last_use() and used_on(subject) == today():
             return
         with locked(_path(subject).with_suffix(".lock"), 1):
             if _path(subject).exists():  # disconnected meanwhile: leave nothing behind

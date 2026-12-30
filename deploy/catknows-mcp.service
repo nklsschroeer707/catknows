@@ -30,6 +30,9 @@ Environment=CATKNOWS_PROFILE_DIR=/var/lib/catknows/skool-profile
 # without a verified user is refused. Both live in the env file because one
 # without the other is a broken server; see deploy/README.md §5.
 #   CATKNOWS_SESSION_DIR=/var/lib/catknows/sessions
+# Day of the last use, for deleting logins unused for 12 months. Off unless set,
+# and only to be set once the privacy policy names it (deploy/README.md §8):
+#   CATKNOWS_NOTE_LAST_USE=1
 # Playwright downloads browsers per-user by default; pin it somewhere the
 # service user owns and the deploy script can pre-seed.
 Environment=PLAYWRIGHT_BROWSERS_PATH=/var/lib/catknows/browsers

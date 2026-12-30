@@ -1,6 +1,7 @@
 # Nightly cleanup of Skool logins nobody has used for 12 months: the stored
 # session and the browser profile (PRIVACY.md §5). See forget_unused() in
 # catknows/remote_login.py for the exact rule, deploy/README.md for the setup.
+# Needs CATKNOWS_NOTE_LAST_USE=1 in /etc/catknows/env and refuses without it.
 #   sudo cp deploy/catknows-unused.service deploy/catknows-unused.timer /etc/systemd/system/
 #   sudo systemctl daemon-reload && sudo systemctl enable --now catknows-unused.timer
 #   journalctl -u catknows-unused     # counts per run, never who
@@ -13,7 +14,7 @@ Type=oneshot
 # The files belong to the service user.
 User=catknows
 Group=catknows
-# CATKNOWS_SESSION_DIR stands in there. The profile folder as in the other two units.
+# CATKNOWS_SESSION_DIR and CATKNOWS_NOTE_LAST_USE stand in there. The profile folder as in the other two units.
 Environment=CATKNOWS_PROFILE_DIR=/var/lib/catknows/skool-profile
 EnvironmentFile=/etc/catknows/env
 ExecStart=/opt/catknows/.venv/bin/python -m catknows.sessions forget-unused --delete

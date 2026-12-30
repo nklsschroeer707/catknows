@@ -411,22 +411,32 @@ account.
 ### Logins unused for 12 months
 
 PRIVACY.md §5 promises that a stored Skool session goes 12 months after its last
-use. A nightly timer keeps that promise: it deletes the stored session together
-with the browser profile. "Use" is a tool call or a login. The server notes the
-day (UTC) in `<hash>.used` next to the session; its own cookie refresh does not
-count. A session without a readable day starts its 12 months with the first run
-of the timer, so nobody is deleted too early. For sessions stored before this was
-deployed that means later than 12 months after their real last use.
+use. A nightly timer can keep that promise: it deletes the stored session together
+with the browser profile. It needs to know the last use, and **both are off until
+you switch them on**.
 
-Once, after the deploy that brings `deploy/catknows-unused.*`:
+**The switch:** `CATKNOWS_NOTE_LAST_USE=1` in `/etc/catknows/env`. Then the server
+notes the day (UTC) of the last tool call or login in `<hash>.used` next to the
+session; its own cookie refresh does not count. Without the switch no such file is
+written, on no way, and `forget-unused --delete` refuses (exit code 2) and changes
+nothing. Notes from an earlier time with the switch on go with the next tool call,
+and always when somebody disconnects or their account is deleted.
+
+**Privacy policy first.** It has to name this day before it is stored. So: publish
+the text (and the mail its §8 asks for), then the switch, then the timer.
+
+A session without a readable day starts its 12 months with the first run of the
+timer, so nobody is deleted too early. For sessions stored before that it means
+later than 12 months after their real last use.
 
 ```bash
-# 1. The usual update (see "Updating"), with both restarts: the MCP server and
-#    the dashboard have to note the last use before anything is deleted by it.
-#    sessions.py changed, so the billing receiver needs its install run too.
+# 1. The new privacy policy is live. Then the switch, for both services:
+#    the MCP server and the dashboard note the last use.
+echo 'CATKNOWS_NOTE_LAST_USE=1' >> /etc/catknows/env
+systemctl restart catknows-mcp catknows-dashboard
 
 # 2. Dry run: counts only, writes nothing
-sudo -u catknows env $(grep -E '^CATKNOWS_(SESSION_DIR|PROFILE_DIR)=' /etc/catknows/env | xargs) \
+sudo -u catknows env $(grep -E '^CATKNOWS_(SESSION_DIR|PROFILE_DIR|NOTE_LAST_USE)=' /etc/catknows/env | xargs) \
   /opt/catknows/.venv/bin/catknows-session forget-unused
 
 # 3. The timer (it passes --delete). Its first run dates the existing sessions.

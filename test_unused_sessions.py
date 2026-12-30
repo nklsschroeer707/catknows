@@ -5,7 +5,9 @@ What must hold:
   the 12 months today, a running login or refresh is left alone;
 * a refresh by the server is no use by the person, a tool call or a login is;
 * without --delete nothing is written, and nothing said names anyone;
-* what could not be deleted is tried again the next night.
+* what could not be deleted is tried again the next night;
+* all of it only with CATKNOWS_NOTE_LAST_USE=1. Without the switch no day is
+  noted anywhere and the cleanup refuses to delete.
 
 Made-up users; one test drives a real Chromium. Run: python test_unused_sessions.py
 """
@@ -32,10 +34,11 @@ TODAY = date(2026, 12, 30)
 
 
 @contextlib.contextmanager
-def store(today=TODAY):
+def store(today=TODAY, switch="1"):
     """Empty folders and a fixed day. "daily" was here yesterday, so the dates look alive."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, \
-            patch.dict(os.environ, env_for(d)), patch.object(sessions, "today", lambda: today):
+            patch.dict(os.environ, {**env_for(d), "CATKNOWS_NOTE_LAST_USE": switch}), \
+            patch.object(sessions, "today", lambda: today):
         user("daily", str(date.fromordinal(today.toordinal() - 1)))
         yield Path(d)
 
@@ -159,7 +162,8 @@ def test_says_nobody():
 
 
 def test_empty_or_missing_store():
-    with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, env_for(d)):
+    with tempfile.TemporaryDirectory() as d, \
+            patch.dict(os.environ, {**env_for(d), "CATKNOWS_NOTE_LAST_USE": "1"}):
         assert run("--delete") == (0, "sessions=0 used_last_30d=0 no_date=0 unused_12_months=0\n"
                                       "deleted=0 dated=0 skipped=0 failed=0\n")
         assert not list(Path(d).iterdir()), "created something"
@@ -310,6 +314,91 @@ def test_note_is_private():
         assert p.read_text() == "2026-12-30" and p.stat().st_mode & 0o777 == 0o600
 
 
+# -- switched off, as the server is delivered ------------------------------------------------------
+
+def notes(d):
+    return [p.name for p in Path(d).rglob("*.used")]
+
+
+def test_off_by_default_and_only_a_clear_yes_switches_it_on():
+    with store():
+        os.environ.pop("CATKNOWS_NOTE_LAST_USE")
+        assert sessions.notes_last_use() is False
+        for text, on in (("", False), ("0", False), ("off", False), ("no", False), ("false", False),
+                         (" ", False), ("maybe", False), ("1", True), (" On ", True), ("true", True)):
+            os.environ["CATKNOWS_NOTE_LAST_USE"] = text
+            assert sessions.notes_last_use() is on, text
+
+
+def test_off_notes_nothing_on_any_way():
+    """Tool call, login, refresh, every command: no day anywhere, everything else works."""
+    from catknows import mcp_server as m, quota
+
+    me = "11111111-1111-4111-8111-111111111111"
+    with store(switch="") as d:
+        sessions._used_path("daily").unlink()
+
+        async def fresh(_profile):
+            return "auth_token=x.y.z"
+
+        for sub in (me, "new"):
+            assert sessions.save_login(sub, sessions.open_login(sub), COOKIE, "Ada") is True
+        remote_login.manager.profile_dir(me).mkdir(parents=True)
+        (remote_login.manager.profile_dir(me) / "Cookies").write_text("signed in")
+        assert not notes(d), "the login noted a day"
+        with patch.object(remote_login, "_refresh", fresh), patch.object(m, "_subject", lambda: me), \
+                patch.object(m, "_REFRESH_AGE_S", -1.0):
+            m._refresh_last_try.clear()
+            m._get_client(free_request=False)
+            assert sessions.load(me) == "auth_token=x.y.z", "the refresh did not run"
+            m._get_client(free_request=False)
+        m._forget_client(me)
+        assert not notes(d), "a tool call or the refresh noted a day"
+        with patch("getpass.getpass", lambda _: COOKIE), contextlib.redirect_stdout(io.StringIO()):
+            assert sessions._cli(["store", "by-hand"]) == 0
+            assert sessions._cli(["list"]) == 0
+        run(), run("--delete")
+        assert not notes(d), "a command noted a day"
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            assert sessions._cli(["delete", "by-hand"]) == 0
+            quota.main(["forget-account", me])
+        assert not notes(d) and sessions.stamp(me) is None
+
+
+def test_off_the_cleanup_refuses_and_writes_nothing():
+    with store() as d:
+        user("over", "2025-01-01"), user("undated")
+        before = files(d)
+        os.environ.pop("CATKNOWS_NOTE_LAST_USE")
+        code, said = run("--delete")
+        assert code == 2 and "refusing" in said and "CATKNOWS_NOTE_LAST_USE" in said, said
+        assert files(d) == before, "it wrote or deleted something"
+        code, said = run()
+        assert code == 0 and "unused_12_months=1" in said and "CATKNOWS_NOTE_LAST_USE" in said, said
+        assert files(d) == before
+
+
+def test_off_takes_old_notes_along():
+    """Noted while the switch was on: gone with the login, and never left to
+    grow old beside somebody who is still here."""
+    from catknows import quota
+
+    me = "11111111-1111-4111-8111-111111111111"
+    with store() as d:
+        for sub in ("a", "b", me, "caller", "again"):
+            user(sub, "2026-01-01")
+        sessions._used_path("daily").unlink()
+        os.environ.pop("CATKNOWS_NOTE_LAST_USE")
+        assert remote_login.disconnect("a") is True and not sessions._used_path("a").exists()
+        assert sessions.delete("b") is True and not sessions._used_path("b").exists()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            quota.main(["forget-account", me])
+        assert not sessions._used_path(me).exists()
+        sessions.touch("caller")
+        sessions.save_login("again", sessions.open_login("again"), COOKIE)
+        assert not notes(d), "an outdated day stayed"
+
+
 # -- for real: another process, a real browser ---------------------------------------------------
 
 def test_real_login_window_survives_the_cleanup():
@@ -320,7 +409,8 @@ def test_real_login_window_survives_the_cleanup():
                               env={**os.environ, **s.env, "PYTHONPATH": str(ROOT)},
                               capture_output=True, text=True, timeout=60)
 
-    with site() as s, visitor(s) as page, patch.dict(os.environ, s.env):
+    with patch.dict(os.environ, {"CATKNOWS_NOTE_LAST_USE": "1"}), \
+            site() as s, visitor(s) as page, patch.dict(os.environ, s.env):
         _connect(s, page)
         s.wait_browsers(0, 5)
         assert sessions.used_on("u1") == sessions.today(), "connecting was not noted"

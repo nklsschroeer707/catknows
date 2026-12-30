@@ -533,6 +533,7 @@ def _due(used: date | None, today: date) -> bool:
 def forget_unused(delete: bool = False) -> int:
     """Skool logins nobody has used for 12 months (PRIVACY.md §5): cookie and
     browser profile. Without ``delete`` it only counts and writes nothing.
+    Refuses to delete while the last use is not noted (sessions.notes_last_use).
     Returns the exit code. Prints counts, never who.
 
     A session without a readable day (stored before the day was noted, broken
@@ -548,6 +549,12 @@ def forget_unused(delete: bool = False) -> int:
     print(f"sessions={len(names)} used_last_30d={recent} no_date={len(undated)} unused_12_months={len(due)}")
     if not delete:
         print("dry run, nothing deleted")
+    if not sessions.notes_last_use():
+        # Whoever is active right now would look unused.
+        print(("refusing: " if delete else "") + "CATKNOWS_NOTE_LAST_USE is not 1, so the last use is "
+              "not noted and nothing may be deleted by it", file=sys.stderr)
+        return 2 if delete else 0
+    if not delete:
         return 0
     if len(due) > MAX_UNUSED:
         print(f"refusing: {len(due)} is above CATKNOWS_UNUSED_MAX={MAX_UNUSED}", file=sys.stderr)
