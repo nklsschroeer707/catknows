@@ -85,15 +85,15 @@ Unlimited is $7 a month or $77 a year. You pay inside
 checkout on catknows.app and I never see your card.
 
 Use the same Skool account there that you connected to catknows. That is how
-the server knows it is you: when you join or upgrade in the community it checks within
-minutes, otherwise within six hours.
+the server knows it is you: when you join or upgrade in the community it usually checks within
+minutes, and within six hours at the latest.
 
 ### What happens after 25 requests?
 
 Your AI tells you the free requests for this month are used and gives you the
 link to the [plans in the catknows community](https://www.skool.com/cat-knows-1423/plans). Nothing
-gets deleted. Next month you have 25 again, or you upgrade and it works again
-within the hour. Your catknows page shows how many you have used.
+gets deleted. Next month you have 25 again, or you upgrade and it works again,
+usually within minutes. Your catknows page shows how many you have used.
 
 ### I signed up early
 
@@ -105,7 +105,7 @@ hosted stays free and unlimited for you. No upgrade needed.
 Hosted keeps working until your paid period ends. After that you are on the
 free plan with 25 requests a month, and you get one email. Your account, your
 login and your connected Skool session stay, nothing gets deleted. Upgrade again
-and it is unlimited again within the hour.
+and it is unlimited again, usually within minutes.
 
 ### What is VIP then?
 
@@ -120,9 +120,10 @@ No. That would defeat the point of having built this.
 
 ### Where does my password go?
 
-To Skool, nowhere else. Connecting opens a real browser on the server,
-streamed to your screen, showing Skool’s own login page. What I keep is the
-session cookie that login produces, encrypted at rest.
+Into Skool’s own login page. Connecting opens a real browser on my server,
+streamed to your screen, and you type it in there over an encrypted connection.
+The password is never stored. What I keep is the session cookie that login
+produces, encrypted at rest.
 
 ### What is stored on the server?
 

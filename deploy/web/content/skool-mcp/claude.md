@@ -121,6 +121,6 @@ What each tool does is on the [tools page](/tools), and more questions like this
 
 Using ChatGPT too? The [ChatGPT guide](/skool-mcp/chatgpt) works differently, mostly because of plans. Working in an editor? See [Cursor](/skool-mcp/cursor).
 
-Your Skool password goes to Skool and nowhere else. <!-- Quelle: deploy/web/faq.html „Where does my password go? To Skool, nowhere else.“ -->
+Your Skool login is secure, and your password is never stored. <!-- Quelle: catknows/remote_login.py (Login im Browser auf dem Server, Tasten nur durchgereicht), gelesen 30.12.2026 -->
 
 [Create my account](/auth/login?register=1)

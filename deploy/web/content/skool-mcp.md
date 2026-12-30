@@ -4,11 +4,11 @@ title: "Skool MCP: does Skool have one? Setup, tools, price"
 description: "What a Skool MCP is, whether Skool has one, and how to connect Skool to Claude or ChatGPT. Open source, free to self-host, 25 free requests hosted."
 h1: "Skool MCP: connect your Skool community to your AI"
 label: Skool MCP
-updated: 2026-12-21
+updated: 2026-12-30
 schema: article
 faq:
   - q: "Does Skool have an MCP server?"
-    a: "Not an official one. Skool has no public API, so every Skool MCP server is built outside Skool. catknows is an independent, open-source one that works through your own Skool login."
+    a: "Yes, since December 2026, for finding communities. Skool's own server searches communities and courses and reads About pages. For your own members, posts and DMs there is catknows, an independent, open-source one that works through your own Skool login."
   - q: "Is there a Skool MCP for Claude?"
     a: "Yes. Add https://mcp.catknows.app/mcp as a custom connector in Claude, or install catknows on your computer with pip install skool-mcp-server and register it in Claude Desktop or Claude Code."
   - q: "Can I use a Skool MCP with ChatGPT?"
@@ -25,7 +25,7 @@ faq:
     a: "No. catknows is independent and unofficial, not affiliated with Skool. It only sees what your own Skool login sees."
 ---
 
-Skool has no official MCP server and no public API, so every Skool MCP server is built outside Skool. catknows is one, and I built it. You connect your own Skool login once, then ask Claude, ChatGPT or any AI that speaks MCP about your members, posts, comments and DMs. Free on your own computer. On my server in Germany you get 25 free requests a month, and unlimited is $7 a month. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), gelesen 20.12.2026; Antwort Titelfrage nach Gegenprüfung Punkt 8 -->
+A Skool MCP lets your AI work with Skool. Skool's own one, new since December 2026, finds communities and courses. <!-- Quelle: registry.modelcontextprotocol.io com.skool/catalog, 09.12.2026, gelesen 30.12.2026 --> catknows is the one for running your community, and I built it. You connect your own Skool login once, then ask Claude, ChatGPT or any AI that speaks MCP about your members, posts, comments and DMs. Free on your own computer. On my server in Germany you get 25 free requests a month, and unlimited is $7 a month. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), gelesen 20.12.2026; Antwort Titelfrage nach Gegenprüfung Punkt 8 -->
 
 Some paid Skool tools charge $99 a month or more. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md, Zeile Nr. 4 ($99 Standard, $299 Premium), 20.12.2026; bewusst ohne Gleichsetzung der Daten (Gegenprüfung Punkt 2) --> Hosted catknows starts free and is $7 a month for unlimited. Self-hosted is free.
 
@@ -39,7 +39,9 @@ Skool shows members, posts and DMs on separate pages. Your AI can look at all th
 
 ## Does Skool have an MCP server?
 
-No. Skool has no official MCP server. <!-- Quelle: werkzeuge/catknows docs/API.md Kopf + README.md (origin/main e7c761c), Stand 20.12.2026 --> catknows is independent and unofficial, not affiliated with Skool. It talks to the same private endpoints skool.com's own website uses, through your own logged-in session. So it sees what you see when you log in to Skool, and nothing more.
+Yes, since December 2026. It's listed in the MCP Registry as `com.skool/catalog`, and it searches Skool's communities and courses and reads About pages. <!-- Quelle: registry.modelcontextprotocol.io com.skool/catalog, 09.12.2026, gelesen 30.12.2026 --> So use that one to find a community to join.
+
+To work with your own members, posts, comments and DMs, use catknows. It is independent and unofficial, not affiliated with Skool. It talks to the same private endpoints skool.com's own website uses, through your own logged-in session. So it sees what you see when you log in to Skool, and nothing more.
 
 You can check everything yourself:
 

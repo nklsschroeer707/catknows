@@ -98,6 +98,6 @@ OpenAI warns to only connect servers you trust. <!-- Quelle: developers.openai.c
 
 Want to run catknows for free on your own computer instead? That works with Claude Desktop, Claude Code or an editor, see the [free open-source guide](/skool-mcp/free-open-source).
 
-Your Skool password goes to Skool and nowhere else. <!-- Quelle: deploy/web/faq.html „Where does my password go? To Skool, nowhere else.“ -->
+Your Skool login is secure, and your password is never stored. <!-- Quelle: catknows/remote_login.py (Login im Browser auf dem Server, Tasten nur durchgereicht), gelesen 30.12.2026 -->
 
 [Create my account](/auth/login?register=1)
