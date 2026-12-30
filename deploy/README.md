@@ -503,9 +503,12 @@ never reach the counter. The dry run counts nobody.
   /opt/catknows/.venv/bin/python -m catknows.quota forget-account <keycloak id>`,
   which deletes the free-request rows, the stored Skool session and the browser
   profile. Then delete the account in Keycloak. Not the other way round, and only
-  once it printed "Skool login deleted" or "was not stored". Unconfirmed accounts that the prune
-  timer deletes have none of this: connecting Skool and tool calls need a
-  confirmed email.
+  once it printed "Skool login deleted" or "was not stored". "Was not stored"
+  means nobody connected Skool under this id: compare the id once more, a wrong
+  one looks the same. "NOT fully deleted": the browser was still in use, run it
+  again. Exit code 1 without that word only says that no free-request row could
+  be matched. Unconfirmed accounts that the prune timer deletes have none of
+  this: connecting Skool and tool calls need a confirmed email.
 * **Backups:** the file holds Skool ids. If `/var/lib/catknows` is backed up,
   keep those copies no longer than three months, or leave
   `free-requests.sqlite*` out (losing it only resets this month's counts).

@@ -30,8 +30,8 @@ name, no arguments, no content. Rows older than the current month and the two
 before it are deleted on every count (allowed or not) and, independent of
 any free request, at most once a day from any hosted tool call and at server
 start (purge_if_due), so a row lives about three months at most. Deleting an
-account: `python -m catknows.quota forget-account <subject>` before its
-session goes (deploy/README.md). Disconnecting Skool does not delete the row:
+account: `python -m catknows.quota forget-account <subject>`, which takes the
+stored session and the browser profile along (deploy/README.md). Disconnecting Skool does not delete the row:
 that would hand out a fresh 25 for every reconnect.
 
 Where: one SQLite file (CATKNOWS_QUOTA_DB, default
@@ -52,6 +52,7 @@ Nothing here raises into a tool call.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import sqlite3
@@ -69,6 +70,7 @@ NOTICE_FROM = 20  # from the 20th request on, each result says how many are left
 KEEP_MONTHS = 3  # current month and the two before it
 _BUSY_MS = 5000
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+_ACCOUNT = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")  # a Keycloak account id
 _MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August",
            "September", "October", "November", "December")
 
@@ -395,28 +397,56 @@ NO_ID = (
 )
 
 
-def main(argv: list[str] | None = None) -> int:
-    """python -m catknows.quota purge | forget-account <subject> (as the service user).
+def forget_account(subject: str) -> int:
+    """The step before an account is deleted in Keycloak: its free-request rows,
+    its stored Skool session and its browser profile. Returns the exit code:
+    0 all gone, 1 look at the message, 2 refused and nothing touched."""
+    from . import billing, remote_login, sessions
 
-    forget-account is the step before an account is deleted in Keycloak: its
-    free-request rows, its stored Skool session and its browser profile."""
+    # The files are named after a hash of the id. With an email address or half
+    # an id it would find nothing, say so, and the real login would stay.
+    if not _ACCOUNT.fullmatch(subject):
+        print("that is not a Keycloak account id (36 characters, small letters), nothing deleted",
+              file=sys.stderr)
+        return 2
+    if not sessions.enabled():
+        print("CATKNOWS_SESSION_DIR is not set, nothing deleted", file=sys.stderr)
+        return 2
+    # Only the stored session says which Skool account the rows belong to. So
+    # they go first: if that fails, the session is still there to try again.
+    try:
+        stored = sessions.stamp(subject) is not None
+        cookie = sessions.load(subject)
+        sid = billing.skool_user_id(cookie) if cookie else ""
+        rows = forget(sid) if sid else 0
+    except Exception as e:
+        print(f"nothing of the Skool login deleted, try again: {type(e).__name__}", file=sys.stderr)
+        return 1
+    try:
+        gone = remote_login.disconnect(subject)  # raises when something is left
+    except Exception as e:
+        print(f"deleted {rows} rows, but the Skool login is NOT fully deleted, run it again: "
+              f"{type(e).__name__}", file=sys.stderr)
+        return 1
+    if sid:
+        # A tool call that was running just now may have counted once more.
+        with contextlib.suppress(Exception):
+            rows += forget(sid)
+    print(f"deleted {rows} rows, Skool login {'deleted' if gone else 'was not stored'}")
+    if stored and not sid:
+        print("the stored session did not say which Skool account it was: its free-request rows, "
+              "if any, stay until they age out", file=sys.stderr)
+    return 0 if sid else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    """python -m catknows.quota purge | forget-account <subject> (as the service user)."""
     argv = sys.argv[1:] if argv is None else argv
     if argv == ["purge"]:
         print(f"deleted {purge()} old rows")
         return 0
     if len(argv) == 2 and argv[0] == "forget-account":
-        from . import billing, remote_login, sessions
-
-        if not sessions.enabled():
-            print("CATKNOWS_SESSION_DIR is not set, nothing deleted", file=sys.stderr)
-            return 2
-        cookie = sessions.load(argv[1])
-        sid = billing.skool_user_id(cookie) if cookie else ""
-        # The row first: only the stored session says which Skool account it is.
-        rows = forget(sid) if sid else 0
-        gone = remote_login.disconnect(argv[1])  # raises when something is left
-        print(f"deleted {rows} rows, Skool login {'deleted' if gone else 'was not stored'}")
-        return 0 if sid else 1
+        return forget_account(argv[1])
     print("usage: python -m catknows.quota purge | forget-account <keycloak subject>", file=sys.stderr)
     return 2
 
