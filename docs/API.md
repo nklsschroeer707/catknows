@@ -159,6 +159,7 @@ for pagination. Each user:
   "createdAt": "2024-...", "updatedAt": "...",
   "member": {                          // membership in THIS community
     "id": "member-uuid", "role": "admin", "groupId": "group-uuid",
+    "approvedAt": "2026-...",          // when they joined -> `joined_at`; can be missing (then no date, not createdAt)
     "metadata": { }                    // ⚠ NO usable "points" here — see spData below
   },
   "metadata": {

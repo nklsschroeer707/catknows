@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import mimetypes
+import re
 from pathlib import Path
 from typing import Any
 
@@ -87,6 +88,15 @@ def catalog() -> list[dict[str, Any]]:
                         "frontmatter": frontmatter,
                         "resources": manifest})
     return entries
+
+
+def section(skill: str, heading: str) -> str:
+    """One `### heading` section of a SKILL.md, up to the next heading of its level or above."""
+    text = (SKILLS_DIR / skill / "SKILL.md").read_text(encoding="utf-8")
+    found = re.search(rf"^### {re.escape(heading)}\n.*?(?=^#{{1,3}} |\Z)", text, re.M | re.S)
+    if not found:
+        raise ValueError(f"{skill}/SKILL.md has no section {heading!r}")
+    return found.group(0).strip()
 
 
 def extension():

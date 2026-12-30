@@ -40,6 +40,13 @@ Run every test at the end:
 11. A test file `test_<topic>.py` for the new behaviour (offline, no pytest).
 12. `CHANGELOG.md`: a user-facing entry.
 
+## Remove an argument
+
+Pydantic drops an unknown argument without a word. Keep it in the signature,
+add it to `_HIDDEN_ARGS` (and `_INSTEAD`, what to use now): the answer then
+says it was ignored. A saved prompt that names it goes into
+`test_recipe_calls.py`. Checks: `test_retired_args.py`, `test_recipe_calls.py`.
+
 ## Rename or remove a tool
 
 Outside callers and saved prompts break silently
@@ -82,13 +89,16 @@ that skill (approval is bound to the file's SHA-256).
   is public (nothing private, no names of other tools, tone per `BRAND.md`).
 - A new or renamed skill: also `INSTRUCTIONS` (`ms` ~58) and README "Skills
   that come with it".
+- The section "Today" of `moderate-community` is also the text of the MCP
+  prompt `today`; `test_today_round.py` runs the calls written in it (at most
+  7, reads only).
 - Checks: `test_skills_ext.py` (served bytes, manifest),
-  `test_server_discover.py` (skill catalog budget 1,400 characters, 1,275
-  used at 0.3.0).
+  `test_server_discover.py` (skill catalog budget 1,400 characters, 1,316
+  used).
 
 ## INSTRUCTIONS
 
-- `ms` ~58: at most 800 characters (797 used at 0.3.0), the essentials in the
+- `ms` ~58: at most 800 characters (799 used), the essentials in the
   first 512; nothing may depend on it (some clients ignore it).
 - Check: `test_server_discover.py` (both doors, both bounds).
 

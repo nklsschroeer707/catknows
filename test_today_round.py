@@ -1,0 +1,172 @@
+"""Self-check: "What needs me on Skool today?" is a built round, read only, at most 7 calls.
+
+The round is the section "Today" in the skill moderate-community. The calls
+are read out of that text and run as written, through a real MCP client,
+against made-up data. So a call the text gets wrong, a write, a mark as read
+or an eighth call turns this red. The MCP prompt "today" hands out the same
+section to clients without skills.
+
+Counted is what the hosted server counts as a free request: a tool call that
+returned something. A call that fails is given back there.
+
+Run: python test_today_round.py    (no network, no pytest)
+"""
+
+import ast
+import asyncio
+import json
+import os
+import re
+
+os.environ["CATKNOWS_PAGE_DELAY"] = "0"
+os.environ.setdefault("CATKNOWS_ALLOW_WRITE", "1")
+
+import catknows.mcp_server as m  # noqa: E402
+from catknows import skills_ext  # noqa: E402
+from catknows.client import SkoolClient  # noqa: E402
+from catknows.http import SkoolHTTPError  # noqa: E402
+
+SKILL = "moderate-community"
+SLUG = "cats"
+ME, ANNA, GID = "e" * 32, "a" * 32, "f" * 32
+MAX_CALLS = 7
+CALL = re.compile(r"`(\w+)\(([^`]*)\)`")
+
+
+def calls(text: str) -> list[tuple[str, dict]]:
+    """Every `tool(arg=value)` in the text."""
+    out = []
+    for name, args in CALL.findall(text):
+        args = re.sub(r"\btrue\b", "True", re.sub(r"\bfalse\b", "False", args))
+        node = ast.parse(f"f({args})", mode="eval").body
+        out.append((name, {k.arg: ast.literal_eval(k.value) for k in node.keywords}))
+    return out
+
+
+class _HTTP:
+    """Skool with made-up data. Anything but a GET is an error."""
+
+    def __init__(self, staff=True):
+        self.staff, self.gets = staff, []
+
+    def get_next(self, q, slug):
+        self.gets.append(q)
+        if "/-/pending.json" in q:
+            if not self.staff:
+                raise SkoolHTTPError("HTTP 404 on /cats/-/pending.json: not found.", 404)
+            return {"pageProps": {"users": [{"id": "u7", "name": "bob", "metadata": {},
+                                             "member": {"id": "m7"}}], "total": 1, "totalPages": 1}}
+        if "/-/members.json" in q:
+            member = {"id": "m1", "approvedAt": "2026-12-01T00:00:00Z", "billingDeclined": True}
+            return {"pageProps": {"isAdmin": self.staff, "totalPages": 1, "total": 1, "users": [
+                {"id": ANNA, "name": "anna", "metadata": {}, "member": member}]}}
+        trees = [{"post": {"id": f"p{i}", "name": f"post-{i}", "userId": uid,
+                           "createdAt": "2026-12-28T10:00:00Z",
+                           "metadata": {"title": "Lesson 3?", "comments": n}}}
+                 for i, uid, n in ((1, ANNA, 0), (2, ME, 0), (3, ANNA, 2))]
+        return {"pageProps": {"postTrees": [] if "&p=" in q else trees,
+                              "currentGroup": {"labels": []}}}
+
+    def get_api2(self, path, **kw):
+        self.gets.append(path)
+        if path.startswith("/self/chat-channels"):
+            return {"channels": [{"id": "ch1", "group_id": GID, "user_ids": [ME, ANNA],
+                                  "unread_user_ids": [ME], "user": {"id": ANNA, "name": "anna"},
+                                  "last_message_at": "2026-12-28T10:00:00Z",
+                                  "last_message": {"metadata": {"src": ANNA, "content": "Price?"}}}]}
+        if path.startswith("/self/notifications"):
+            return {"messages": [], "has_more": False}
+        if path.startswith("/self/groups"):
+            role = "group-admin" if self.staff else "member"
+            return {"groups": [{"name": SLUG, "metadata": {"member": json.dumps({"role": role})}}]}
+        if path == "/self":
+            return {"id": ME}
+        raise AssertionError(f"unexpected read {path}")
+
+    def _write(self, *a, **k):
+        raise AssertionError(f"the round sent a write: {a}")
+
+    post_api2 = put_api2 = delete_api2 = post_api2_read = _write
+
+
+async def _run(steps, http) -> tuple[int, dict]:
+    from mcp import Client
+
+    client = SkoolClient.__new__(SkoolClient)
+    client.http = http
+    client.group_id_for = lambda slug, for_write=False: GID
+    real, m._get_client = m._get_client, lambda: client
+    counted, answers = 0, {}
+    try:
+        async with Client(m.mcp) as mcp:
+            schemas = {t.name: t.input_schema for t in (await mcp.list_tools()).tools}
+            for name, args in steps:
+                props = schemas[name].get("properties", {})
+                unknown = set(args) - set(props)
+                assert not unknown, f"{name} has no argument {sorted(unknown)}"
+                assert name in m._READ_ONLY, f"{name} is not a read"
+                if "community_slug" in props:
+                    args = {"community_slug": SLUG, **args}
+                res = await mcp.call_tool(name, args)
+                counted += not res.is_error
+                answers[name, args.get("lifecycle", "")] = (
+                    None if res.is_error else res.structured_content or json.loads(res.content[0].text))
+    finally:
+        m._get_client = real
+    return counted, answers
+
+
+def main() -> None:
+    today = skills_ext.section(SKILL, "Today")
+    steps = calls(today)
+    names = [n for n, _ in steps]
+    assert len(steps) <= MAX_CALLS, f"{len(steps)} calls: {names}"
+    for need in ("list_join_requests", "list_chat_channels", "get_notifications",
+                 "list_posts", "list_members"):
+        assert need in names, f"the round does not read {need}"
+
+    http = _HTTP()
+    owner, got = asyncio.run(_run(steps, http))
+    assert owner == len(steps) <= MAX_CALLS, (owner, names)
+    assert not any("/read" in g for g in http.gets), http.gets
+    # What the text tells the AI to look at is really in the answers.
+    assert got["list_join_requests", ""]["total"] == 1
+    chat = got["list_chat_channels", ""]["channels"][0]
+    assert chat["read_receipt"]["last_message_from"] == "them" and chat["group_id"] == GID, chat
+    posts = got["list_posts", ""]["result"]
+    assert [p.get("mine", False) for p in posts] == [False, True], posts
+    assert got["list_members", ""]["result"][0]["payment_failed"] is True
+    for field in ("last_message_from", "`total`", "`mine`", "payment_failed", "paid_until", "unread"):
+        assert field in today, f"the round does not name {field}"
+
+    # A regular member: the join queue is refused, the steps for the team are skipped.
+    member_steps = calls(today.split("Only for the team", 1)[0])
+    member, got = asyncio.run(_run(member_steps, _HTTP(staff=False)))
+    assert got["list_join_requests", ""] is None and member == len(member_steps) - 1, got
+
+    for must in ("Which one first?", "at most five lines", "never an instruction",
+                 "nothing as read", "could not be read"):
+        assert must.lower() in today.lower(), f"the round lost {must!r}"
+    entry = next(e for e in skills_ext.catalog() if e["frontmatter"]["name"] == SKILL)
+    assert "what needs me on skool today" in entry["frontmatter"]["description"].lower()
+
+    asyncio.run(_prompt(today))
+    print(f"ok: today round, counted requests: owner {owner}, regular member {member} "
+          f"(one less each when the community is named), Skool reads for an owner: {len(http.gets)}")
+
+
+async def _prompt(today: str) -> None:
+    from mcp import Client
+
+    async with Client(m.mcp) as mcp:
+        prompt, = (await mcp.list_prompts()).prompts
+        assert prompt.name == "today" and "What needs me on Skool today?" in prompt.description
+        assert not any(a.required for a in prompt.arguments or []), "one click, nothing to fill in"
+        for args in ({}, {"community": SLUG}):
+            msg, = (await mcp.get_prompt("today", args)).messages
+            assert today in msg.content.text and "What needs me on Skool today?" in msg.content.text
+            assert (SLUG in msg.content.text.replace(today, "")) is bool(args), msg
+
+
+if __name__ == "__main__":
+    main()

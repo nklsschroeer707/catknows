@@ -314,7 +314,7 @@ request; nothing to install. Other clients get the same files as resources
 
 | For | Skill | What it covers |
 |---|---|---|
-| Owners and moderators | `moderate-community` | posts, replies, DMs with you approving each text; join requests, members waiting for an answer, welcomes, pinning and cleanup |
+| Owners and moderators | `moderate-community` | "What needs me on Skool today?"; posts, replies, DMs with you approving each text; join requests, members waiting for an answer, welcomes, pinning and cleanup |
 | | `community-checkup` | growth, activity, money, rank; who is active, new, leaving |
 | | `build-a-course` | build, edit, copy and publish classroom courses |
 | Any member | `understand-a-course` | read a course you have access to, then a summary, answers, a quiz or a study plan |
