@@ -376,7 +376,7 @@ class Markdown:
             out.append(f'<tr><th scope="row">{self.inline(row[0])}</th>')
             for c in row[1:]:
                 cls, word, path = marks[c]
-                out.append(f'<td><span class="mark {cls}"><svg viewBox="0 0 24 24" '
+                out.append(f'<td><span class="tick {cls}"><svg viewBox="0 0 24 24" '
                            f'aria-hidden="true"><path d="{path}"/></svg>'
                            f'<span class="sr">{word}</span></span></td>')
             out.append("</tr>")
@@ -647,12 +647,12 @@ PAGE_STYLE = build_legal.STYLE + """
 .cmp tbody tr:last-child > :last-child { border-bottom: 1px solid rgba(255, 92, 138, 0.35);
                                          border-radius: 0 0 10px 10px; }
 @media (max-width: 350px) { .cmp thead th:last-child { font-size: 0.8rem; } }
-.mark { display: inline-flex; align-items: center; justify-content: center;
+.tick { display: inline-flex; align-items: center; justify-content: center;
         width: 30px; height: 30px; border-radius: 50%; }
-.mark svg { width: 18px; height: 18px; fill: none; stroke: currentColor;
+.tick svg { width: 18px; height: 18px; fill: none; stroke: currentColor;
             stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.mark.yes { color: #6EE7A0; background: rgba(74, 222, 128, 0.16); }
-.mark.no { color: #8F8983; }
+.tick.yes { color: #6EE7A0; background: rgba(74, 222, 128, 0.16); }
+.tick.no { color: #8F8983; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden;
       clip-path: inset(50%); white-space: nowrap; }
 """

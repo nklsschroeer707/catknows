@@ -514,6 +514,14 @@ with tempfile.TemporaryDirectory() as d:
 # -- what is on disk is what the build makes -------------------------------------
 ok(bp.main(["--check"]) == 0, "deploy/web is out of date: run python3 deploy/web/build-pages.py")
 
+# -- the logo's class belongs to the logo --------------------------------------
+# 30.12.2026: the comparison table reused ".mark" and shrank the logo to 18px on
+# every generated page.
+for f in sorted((WEB / "pages").rglob("*.html")):
+    html = f.read_text()
+    ok(html.count(".mark svg {") == 1, f"{f.name}: .mark svg is styled twice, the logo shrinks")
+    ok('<span class="mark' not in html, f"{f.name}: .mark used for something other than the logo")
+
 # -- lastmod follows the content, not the calendar or git ---------------------------
 _Lastmod = bp.site_meta.Lastmod
 with mock.patch.object(bp.site_meta, "Lastmod", lambda path: _Lastmod(path, today="2099-01-01")):
