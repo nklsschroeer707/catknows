@@ -4,11 +4,9 @@ Nothing here touches Skool. The client talks to a stand-in that records every
 call, and the HTTP layer (for the audit test) to a stand-in transport.
 
 The three calls (basis https://api2.skool.com). Source: Skool's own page code
-(build 1794436674711), read from the plan notes `vertraege.md` (rows
-createCalendarEventV2, updateCalendarEventV2, deleteCalendarEventV2) and
-`quellen/skool-re-funktionskarte-kalender-2026-11-12.md` (§1 endpoints, §2 fields
-and limits, §3 location types, §5 recurrence, §6 series scope). Create, read,
-update and delete were run live on 2026-12-10 (docs/API.md §5.11).
+(build 1794436674711), read on 2026-11-12: endpoints, fields and limits, location
+types, recurrence, series scope. Create, read, update and delete were run live on
+2026-12-10 (docs/API.md §5.11).
 
     createCalendarEventV2   POST   /calendar-events
         query: none

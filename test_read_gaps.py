@@ -24,7 +24,7 @@ from catknows.http import SkoolHTTPError
 SLUG = "some-group"
 GID = "g" * 32
 MID = "m" * 32
-PRICE = "4dae3c1af81a47c890cd3dfb77d7cc1a"
+PRICE = "0123456789abcdef0123456789abcdef"  # invented
 
 PAYER = {"id": "u1", "name": "example-member", "firstName": "Example", "lastName": "Member",
          "metadata": {"spData": '{"pts":7,"lv":2}'},

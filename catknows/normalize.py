@@ -1401,8 +1401,7 @@ if __name__ == "__main__":
                           {"option": "Nein", "votes": 1}], pp
     assert post({"post": {"id": "p0", "metadata": {}}})["poll"] is None
 
-    # Post attachment, trimmed verbatim from the live detail page of
-    # catnose/afd79108… (17.08.). The trap: the OUTER key is camelCase
+    # Post attachment, trimmed verbatim from a live detail page (17.08.). The trap: the OUTER key is camelCase
     # (attachmentsData) while the fields INSIDE the JSON string stay
     # snake_case — assuming one casing for both drops every file.
     ap = post({"post": {"id": "p8", "metadata": {

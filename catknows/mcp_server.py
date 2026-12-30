@@ -449,8 +449,8 @@ _skool_ids: dict[str, str] = {}  # subject -> connected Skool user id (paid chec
 
 # WAF-token refresh (hosted): a stored session's aws-waf-token ages while the
 # year-long login stays valid, and a stale token degrades members.json into
-# 202-challenges/403s (measured 2026-08-15 — the likely cause of Dan's
-# skoolers 403). Sessions older than this get a silent headless re-visit of
+# 202-challenges/403s (measured 2026-08-15, the likely cause of a
+# member's 403). Sessions older than this get a silent headless re-visit of
 # the user's persisted Chromium profile before a client is built from them.
 _REFRESH_AGE_S = float(os.environ.get("CATKNOWS_SESSION_REFRESH_AGE", str(4 * 3600)))
 _REFRESH_RETRY_S = 900  # a failed refresh isn't retried for 15 min
@@ -1685,9 +1685,7 @@ def get_community_report(community_slug: str, charts: str = "") -> dict:
                 state["denied"] = True  # no later owner section asks Skool either
             out[name] = {"not_available": str(e)}
         except Exception as e:  # noqa: BLE001 - one source must not sink the report
-            text = str(e)
-            if (admin and isinstance(e, SkoolHTTPError) and e.status in (401, 403)
-                    and "not permitted" in text.lower()):
+            if admin and isinstance(e, SkoolHTTPError) and e.reason == "not_permitted":
                 state["denied"] = True
                 out[name] = {"not_available": "owners and admins only"}
             elif turned_away(e):
@@ -1696,7 +1694,7 @@ def get_community_report(community_slug: str, charts: str = "") -> dict:
                 out[name] = {"error": _error_text(e)}
                 out["stopped"] = state["stopped"]
             else:
-                out[name] = {"error": f"{type(e).__name__}: {text[:200]}"}
+                out[name] = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
 
     def about():
         data = client.community_about(community_slug)
