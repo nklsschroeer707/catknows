@@ -211,7 +211,7 @@ take one call, and answers are shorter. 35 tools without the write switch,
   CONFIRMED". `list_members(inactive_days=365)` lists who has not been active
   for a year. Run live on one member on 2026-12-21. Whether Skool emails a
   removed member is not known yet.
-  Thanks to Lau Brizuela, who asked for it.
+  Thanks to the member who asked for it.
 
 ## 2026-12-21 (0.2.3)
 
@@ -326,7 +326,7 @@ take one call, and answers are shorter. 35 tools without the write switch,
   `update_calendar_event` take `cover_image`, the path of a local picture (at
   most 20 MB, best 1460 x 752 px). The draft shows the file; the picture is
   uploaded only on `confirm=true`. `get_calendar` lists each event's
-  `cover_image`. Reported by Daner Bervari.
+  `cover_image`. Reported by a member.
 - **`get_calendar` shows the ids the other calendar tools need:** `event_id`
   and, for a series, `occurrence_id`.
 
@@ -380,7 +380,7 @@ take one call, and answers are shorter. 35 tools without the write switch,
   for anything that is not a course; that answer was mistaken for a network
   failure, and after a network failure nothing is sent. An empty 4xx now keeps
   its status. Run against Skool on 2026-11-23: a draft page was created,
-  updated, read back and deleted. Reported by Lau Brizuela.
+  updated, read back and deleted. Reported by a member.
 
 ## 2026-11-13
 
@@ -525,7 +525,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
   your level and how many points you still need for the next one, plus the
   community's level names, the share of members on each level and what a
   level unlocks. Skool shows only the top 10, so that is all there is.
-  Owners and admins have no rank on the board. Asked for by Dan.
+  Owners and admins have no rank on the board. Asked for by a member.
 
 ### Fixed
 - **"No access" is reported again for private communities.** Skool
@@ -540,7 +540,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
   next 200, until no marker comes back. A member with 300 posts or 210
   followers is now readable in full. `get_follows` reads everyone by default
   (it stopped at 200 before, without saying so). The marker only appears when
-  something was actually held back. Reported by Dan.
+  something was actually held back. Reported by a member.
 
 ## 2026-09-22
 
@@ -550,7 +550,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
   created in the community, and only those. Searching for the name finds
   more, because it also matches other people's posts where the person is
   @mentioned or commented. If a name fits several members, you get their
-  handles to pick from. Asked for by Kamil.
+  handles to pick from. Asked for by a member.
 - **Drafts in your own voice.** Point `CATKNOWS_VOICE_FILE` at a short
   Markdown file describing how you write (language, length, emojis, words
   you'd never use). Every post, comment, DM and edit draft then carries it,
@@ -612,12 +612,12 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
   `docs/API.md` §7.1 called api2 "the ONLY module read" — that was measured on
   own communities only, and is now corrected. Verified against `wealthpack` and
   `skooligans` (neither joined) and against member communities on both routes.
-  (Reported by Des Cooke)
+  (Reported by a member)
 - **A 401 no longer always blames your session.** `_auth_rejected` sent everyone
   to "reconnect your Skool login", including the case where the login is fine
   and the account simply isn't in the community — which no re-login can fix.
   It now forks on Skool's `action not permitted` body and says which of the two
-  it is. (Des re-connected twice on that wrong advice.)
+  it is. (A member re-connected twice on that wrong advice.)
 
 ### Added
 - **Drafts that carry prose ask the calling model to humanize them first.**
@@ -643,13 +643,13 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
   at all and comes back `has_transcript: false`, and videos merely **embedded**
   from YouTube, Loom or Vimeo are not Skool-hosted, so they are not covered —
   each of those platforms has its own transcript route. Verified across four
-  communities. (Requested by Dan Schaad)
+  communities. (Requested by a member)
 - **Post attachments now come with a filename and a working download link.**
   New `get_post` returns one post with its `files[]` — name, content type and a
   URL your AI can fetch directly. Until now a post carried only an opaque
   attachment id, so a PDF someone attached to a post was visible but unreadable;
   the same information had been available for DM attachments all along. Verified
-  on a live 60 KB PDF. (Reported by Dan Schaad)
+  on a live 60 KB PDF. (Reported by a member)
 - **Posts and comments can now be edited and deleted: `edit_post`,
   `edit_comment`, `delete_post`, `delete_comment`.** Deleting was already
   measured; editing had never been seen in Skool's traffic, so it was captured
@@ -664,7 +664,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
   text that would disappear. Verified end to end on throwaway objects in a test
   community: edit kept the category, delete answered 404 afterwards. Deleting
   somebody else's post needs moderator rights and is untested. (Requested by
-  Dan Schaad)
+  a member)
 - **`list_my_communities` now tells you which communities are archived, and
   writes into one refuse up front.** Skool states the state twice (`archived:
   true` alongside `metadata.archived: 1`) and the compact record passed on
@@ -675,7 +675,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
   letting Skool reject the write with an error that looked like a catknows bug.
   The check reads the group payload the write path already fetches, so it costs
   no extra request. Verified live on 53 communities, 2 archived. (Requested by
-  Dan Schaad)
+  a member)
 
 ### Fixed
 - **A trend snapshot taken with an expired login no longer looks like a
@@ -701,7 +701,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
   `incomplete` marker never covered this: it reports Skool cutting the page walk
   short, not catknows lowering the limit, which is exactly the gap this landed
   in. Verified live on `hoomans`: `limit=250` returns 200 unique members plus the
-  marker. (Reported by Dan Schaad)
+  marker. (Reported by a member)
 - **The streamed Skool login now works from a touchscreen keyboard.** Typing
   was wired to the streamed `<img>` itself, and a phone only raises its
   on-screen keyboard for an editable element — an image is not one, so on
@@ -711,7 +711,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
   path. Covered by tests that drive the real page script in Chromium, locally
   and on the box; the one thing no automated browser can prove is a phone's
   own keyboard appearing, so a real-device confirmation is still open.
-  (Reported by Sean Hegarty)
+  (Reported by a member)
 - **A missing membership row no longer poses as a founding-date join.**
   `metadata.member` carries both your role and your real join date. When it was
   absent, `joined_at` silently fell back to the community's founding date and
@@ -722,7 +722,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
   weeks. Owners keep a trustworthy role, it comes from `metadata.owner`.
   Measured over 26 live communities first: `metadata.member` is present and
   parseable in all 26, so this changes no real output. It closes the blind
-  case, it does not fix a live miss. (Reported by Dan Schaad)
+  case, it does not fix a live miss. (Reported by a member)
 
 ### Note
 - **Roles are per account, so two people can measure the same tool and both be
@@ -766,7 +766,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
   `list_members` now appends a final `{"incomplete": true, ...}` entry (with
   pages served vs. total) whenever the walk ends early, and `pull_to_vault`
   reports `members_incomplete`. Regression test: `test_members_truncation.py`.
-  (Reported by Dan Schaad)
+  (Reported by a member)
 - **`list_members` no longer walks every page of huge communities.** A
   `limit=25` call on a 160k-member community tried to fetch all 5000+ pages
   before slicing; the walk now stops as soon as `limit` unique members are
@@ -774,8 +774,8 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
 - **The `t=active` story is resolved: Skool changed it server-side.** On
   2026-08-12 the parameter measured 404 for everyone, owners included; on
   2026-08-15 it measures 200 for everyone and returns exactly the default
-  view. Both datasets were honest — Skool moved between them, which Dan
-  Schaad's browser captures were the first to show. catknows keeps not
+  view. Both datasets were honest — Skool moved between them, which a
+  member's browser captures were the first to show. catknows keeps not
   sending it (it buys nothing and has flipped once already). The
   lifecycle/status/sort filter grammar works for regular members too;
   documented in docs/API.md §1.1 for a future filter interface.
@@ -794,7 +794,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
 
 ### Added
 - **`list_members` can filter and sort now** — the full Skool members query
-  model, mapped and verified by Dan Schaad's report (2026-08-14) and measured
+  model, mapped and verified by a member's report (2026-08-14) and measured
   live: `lifecycle` (active/cancelling/churned/banned), `sort`
   (newest/last_active/most_points), `filters` (comma-separated flags:
   admins, online, trials, monthly, annual, one_time, free — AND-combined),
@@ -802,7 +802,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
   AND-combined; ids from `get_classroom`). Works for regular members, not
   just admins. Unknown values fail with a clear error instead of Skool's
   misleading 404. Note the Skool-native asymmetry: "annual OR free" needs
-  two calls, merged by the caller. (Spec: Dan Schaad's PDF — thanks!)
+  two calls, merged by the caller. (Spec: a member's PDF — thanks!)
 - **Native polls** — `create_post` takes `poll_options` (2–10 comma-separated
   answers) and creates a real Skool poll widget on the post, no more "vote via
   comment" workarounds. Draft-first like every write: the poll is only created
@@ -845,7 +845,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
   its window anyway (accounts can hold hundreds). The group_id now comes off
   the channel itself via the messages endpoint: one call, works for any number
   of channels. Regression test: `test_send_dm_attachment_lookup.py`.
-  (Reported by Dan Schaad)
+  (Reported by a member)
 
 ## 2026-08-14
 
@@ -898,7 +898,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
 - `get_discovery` returned `rank: 0` for every community — Skool stopped
   populating the rank field, so catknows now derives the ordinal from the
   page order (page 1 → 1–30, page 34 → 991–1000). Verified across pages
-  1, 2 and 34. (Reported by Dan & Maya's clean-room diagnostic — thanks!)
+  1, 2 and 34. (Reported by a member's clean-room diagnostic — thanks!)
 - Freemium communities showed `membership_model: 3` with `price: null`,
   which looked broken. Cause: Skool's About payload never carries tier
   amounts for freemium — joining is free and the tiers ARE the pricing.
@@ -933,7 +933,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
 ### Fixed
 - `get_post_comments` returned blank `text` and `created_at: null` — the
   comment body lives in `metadata.content`, timestamps are ISO strings.
-  (Reported by Dan — thanks!)
+  (Reported by a member — thanks!)
 - `list_posts` dropped post title and body (only the URL slug survived);
   vault notes now carry real titles and full post text.
 
@@ -942,10 +942,10 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
 ### Fixed
 - **403/WAF rejection on comments and likes**: AWS WAF fingerprints the TLS
   handshake itself, so headers alone can never pass. catknows now sends a
-  real Chrome TLS handshake via `curl_cffi`. (Reported by Dan.)
+  real Chrome TLS handshake via `curl_cffi`. (Reported by a member.)
 - **Posts capped at 32 with duplicates**: the feed hides its page count;
   catknows now walks every page and dedupes by post id — verified complete
-  on communities with 700+ and 1,300+ posts. (Reported by Dan.)
+  on communities with 700+ and 1,300+ posts. (Reported by a member.)
 
 ## 2026-08-07
 

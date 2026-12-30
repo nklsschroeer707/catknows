@@ -1,6 +1,6 @@
 """The streamed login must be typable on a touchscreen.
 
-Sean Hegarty (2026-08-15) could not use the on-screen keyboard on
+A member (2026-08-15) could not use the on-screen keyboard on
 catknows.app/connect. Cause: input hung off the screencast `<img>`, and a mobile
 browser opens its keyboard only for an editable element, so a focused image gets
 no keyboard at all.

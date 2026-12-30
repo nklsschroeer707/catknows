@@ -8,8 +8,8 @@ Skool answers 401 for two unrelated reasons, and the advice differs:
 
 Measured 2026-08-19 on /groups/{gid}/courses and /courses/{id}: an account
 outside the community gets 401 "action not permitted", while every course in
-a community it IS in answers 200 across all privacy levels. Des chased the
-wrong advice twice before this was told apart.
+a community it IS in answers 200 across all privacy levels. A member chased
+the wrong advice twice before this was told apart.
 
 Run: python test_not_permitted.py    (no network, no pytest)
 """
