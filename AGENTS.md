@@ -4,7 +4,7 @@ catknows is an unofficial Python client for Skool's private API plus an MCP
 server over stdio. It logs in through a real browser (Playwright), calls
 Skool's undocumented endpoints with Chrome TLS and WAF-faithful headers, and
 writes results as Obsidian Markdown. The MCP server is the main door: it
-registers **35 tools** by default and **75 tools** with
+registers **36 tools** by default and **76 tools** with
 `CATKNOWS_ALLOW_WRITE=1` (`test_mcp_tools_doc.py` holds these numbers).
 
 Read only what your task needs. Rules first, then code.

@@ -4,8 +4,8 @@ Generated from the served MCP catalog by `python test_mcp_tools_doc.py --write`;
 do not edit by hand. The full description of each tool is what
 `list_tools()` returns; this is the map.
 
-35 tools by default, 75 with `CATKNOWS_ALLOW_WRITE=1`:
-32 read, 3 local, 40 write.
+36 tools by default, 76 with `CATKNOWS_ALLOW_WRITE=1`:
+33 read, 3 local, 40 write.
 
 - **read**: always on, only reads Skool (`_READ_ONLY`).
 - **local**: always on, acts on this machine (login, vault, update).
@@ -48,6 +48,7 @@ Arguments: `?` = optional.
 | `read_dms` | read | channel_id, count? | Read the messages of one DM channel (ids via list_chat_channels), newest last. |
 | `search_community` | read | community_slug, query, kind?, page? | Search one community with Skool's own search: posts or members. |
 | `search_members` | read | community_slug, query, limit? | Find members of one community by name with Skool's @mention search: id, handle, name, points, level. |
+| `search_skool` | read | query, kind?, language?, limit? | Search all public Skool communities at once, or Skool's help center. |
 | `login_to_skool` | local |  | Log in to Skool (opens a browser window on first use). Call this if other tools report auth errors; afterwards the session is persisted and reused silently. |
 | `pull_to_vault` | local | community_slug, vault_dir?, include_comments? | Pull the whole community (members, posts, comments) into an Obsidian vault of Markdown notes with YAML frontmatter. Returns counts and the vault path. |
 | `update_catknows` | local | confirm? | Update the local catknows install (git checkout: pull + reinstall; pip install: upgrade from PyPI). |
