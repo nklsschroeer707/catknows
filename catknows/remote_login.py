@@ -23,20 +23,25 @@ import asyncio
 import base64
 import contextlib
 import json
+import logging
 import os
+import shutil
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import sessions
 from .auth import SKOOL_HOME_URL, SKOOL_LOGIN_URL, _cookies_to_session
+
+log = logging.getLogger("catknows")
 
 # The box runs 4 GB with no swap and Keycloak already holds ~600 MB, so a burst
 # of logins must be refused rather than OOM-killed halfway through someone's
 # password entry. Chromium measures ~300-400 MB per instance here.
 MAX_SESSIONS = int(os.environ.get("CATKNOWS_LOGIN_MAX_SESSIONS", "2"))
 
-# A login is seconds of work. Anything still open after this is an abandoned tab.
+# A login is seconds of work. This long without a gesture is an abandoned tab.
 SESSION_TTL = float(os.environ.get("CATKNOWS_LOGIN_TTL", "300"))
 
 VIEWPORT = {"width": 420, "height": 760}  # phone-shaped: §2a wants mobile to work
@@ -61,6 +66,7 @@ class LoginSession:
 
     @property
     def age(self) -> float:
+        """Seconds since the last gesture."""
         return time.monotonic() - self.started
 
     async def close(self) -> None:
@@ -73,6 +79,27 @@ class LoginSession:
         ):
             with contextlib.suppress(Exception):
                 await shut()
+
+
+class _Boot:
+    """A slot whose browser is still starting. Falsy: there is no session yet."""
+
+    def __init__(self) -> None:
+        self.context: Any = None
+        self.aborted = False
+        self.over = asyncio.Event()
+
+    def __bool__(self) -> bool:
+        return False
+
+    async def abort(self) -> None:
+        # Not a task cancel: that would leave Playwright half shut and Chromium
+        # running. Closing the context makes the pending page load fail instead.
+        self.aborted = True
+        if self.context is not None:
+            with contextlib.suppress(Exception):
+                await self.context.close()
+        await self.over.wait()
 
 
 class LoginManager:
@@ -99,16 +126,17 @@ class LoginManager:
     async def _reap(self) -> None:
         """Drop sessions past their TTL. Called before every admission check.
 
-        Skips ``None`` entries: those are slots reserved by a start() that is
+        Skips falsy entries: those are slots reserved by a start() that is
         still booting its browser, and reaping one would let a third login in
         past the cap.
         """
         for subject, s in list(self._sessions.items()):
-            if s is None:
+            if not s:
                 continue
             if s.done or s.age > SESSION_TTL:
                 await s.close()
                 self._sessions.pop(subject, None)
+                await _drop_unused_profile(subject)
 
     async def start(self, subject: str) -> LoginSession:
         """Open Skool's login page for this user and begin streaming it."""
@@ -120,8 +148,13 @@ class LoginManager:
 
             # Restarting replaces the old session rather than stacking a second
             # browser: a user who reloads the page must not consume two slots.
-            if old := self._sessions.pop(subject, None):
+            old = self._sessions.get(subject)
+            if isinstance(old, _Boot):
+                await old.abort()
+            elif old:
+                old.done = True
                 await old.close()
+            self._sessions.pop(subject, None)
 
             if len(self._sessions) >= MAX_SESSIONS:
                 raise LoginError(
@@ -130,32 +163,30 @@ class LoginManager:
                 )
             # Reserve the slot while we boot, so two parallel starts can't both
             # pass the check above.
-            self._sessions[subject] = None  # type: ignore[assignment]
+            boot = _Boot()
+            self._sessions[subject] = boot  # type: ignore[assignment]
 
+        # No lock from here on: abort() waits for `over` while holding it.
         try:
-            session = await self._launch(subject)
+            session = await self._launch(subject, boot)
+            self._sessions[subject] = session
+            return session
         except BaseException:
-            async with self._lock:
+            if self._sessions.get(subject) is boot:
+                await _drop_unused_profile(subject)
                 self._sessions.pop(subject, None)
             raise
+        finally:
+            boot.over.set()
 
-        async with self._lock:
-            self._sessions[subject] = session
-        return session
-
-    async def _launch(self, subject: str) -> LoginSession:
+    async def _launch(self, subject: str, boot: _Boot) -> LoginSession:
         from playwright.async_api import async_playwright
 
         pw = await async_playwright().start()
         try:
-            profile = self.profile_dir(subject)
-            profile.mkdir(parents=True, exist_ok=True)
-            ctx = await pw.chromium.launch_persistent_context(
-                user_data_dir=str(profile),
-                headless=True,  # Xvfb is there, but headless screencasts fine
-                viewport=VIEWPORT,
-                args=["--disable-blink-features=AutomationControlled"],
-            )
+            ctx = boot.context = await _open_profile(pw, self.profile_dir(subject))
+            if boot.aborted:
+                raise LoginError("Login stopped.")
             page = ctx.pages[0] if ctx.pages else await ctx.new_page()
 
             # A persisted profile may still be logged in — then there is nothing
@@ -191,10 +222,14 @@ class LoginManager:
                 {"format": "jpeg", "quality": 60, "maxWidth": VIEWPORT["width"],
                  "maxHeight": VIEWPORT["height"], "everyNthFrame": 1},
             )
+            if boot.aborted:
+                raise LoginError("Login stopped.")
             return session
         except BaseException:
-            with contextlib.suppress(Exception):
-                await pw.stop()
+            for shut in (boot.context.close if boot.context else None, pw.stop):
+                with contextlib.suppress(Exception):
+                    if shut:
+                        await shut()
             raise
 
     def get(self, subject: str) -> LoginSession | None:
@@ -206,6 +241,7 @@ class LoginManager:
         s = self.get(subject)
         if s is None:
             raise LoginError("No login in progress.")
+        s.started = time.monotonic()
         kind = msg.get("type")
 
         if kind in ("mousePressed", "mouseReleased", "mouseMoved"):
@@ -299,19 +335,27 @@ class LoginManager:
                 return {k: v for k, v in found.items() if v}
         return {}
 
-    async def finish(self, subject: str) -> None:
-        """Tear down after a completed or abandoned login."""
+    async def finish(self, subject: str, only: LoginSession | None = None) -> None:
+        """Tear down after a completed or abandoned login.
+
+        ``only``: just this one. A tab closing late must not end the login the
+        same user has started again since.
+        """
         async with self._lock:
-            if s := self._sessions.pop(subject, None):
+            s = self._sessions.get(subject)
+            if only is not None and s is not only:
+                return
+            if isinstance(s, _Boot):
+                await s.abort()  # its start() cleans up
+            elif s:
                 s.done = True
                 await s.close()
+                self._sessions.pop(subject, None)
+                await _drop_unused_profile(subject)
 
     async def shutdown(self) -> None:
-        async with self._lock:
-            for s in self._sessions.values():
-                if s:
-                    await s.close()
-            self._sessions.clear()
+        for subject in list(self._sessions):
+            await self.finish(subject)
 
     @property
     def active(self) -> int:
@@ -324,6 +368,92 @@ async def _suppress(awaitable: Any) -> None:
 
 
 manager = LoginManager()
+
+
+async def _open_profile(pw: Any, profile: Path) -> Any:
+    """Chromium on this profile, told to remember nothing that is typed.
+
+    The headless build has no password manager; a full Chromium does, and these
+    settings switch it and form filling off there. The folder is private to the
+    service user: whoever reads it is signed in as this person.
+    """
+    prefs_file = profile / "Default" / "Preferences"
+    prefs_file.parent.mkdir(parents=True, exist_ok=True)
+    profile.chmod(0o700)
+    try:
+        prefs = json.loads(prefs_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        prefs = {}
+    prefs["credentials_enable_service"] = False
+    prefs["credentials_enable_autosignin"] = False
+    prefs.setdefault("profile", {})["password_manager_enabled"] = False
+    prefs.setdefault("autofill", {}).update(profile_enabled=False, credit_card_enabled=False)
+    prefs_file.write_text(json.dumps(prefs), encoding="utf-8")
+    return await pw.chromium.launch_persistent_context(
+        user_data_dir=str(profile),
+        headless=True,  # Xvfb is there, but headless screencasts fine
+        viewport=VIEWPORT,
+        args=["--disable-blink-features=AutomationControlled"],
+    )
+
+
+# -- taking it all back ---------------------------------------------------------
+
+
+def _profile_lock(profile: Path) -> Path:
+    return profile.with_name(profile.name + ".lock")
+
+
+def forget_profile(subject: str) -> bool:
+    """Delete this user's Chromium profile. True if there was one.
+
+    The profile is signed in at Skool, so it goes with the session. Raises when
+    it could not be deleted: nobody may be told "deleted" then. Never follows a
+    link, and touches nothing but this one folder.
+    """
+    profile = manager.profile_dir(subject)
+    if not os.path.lexists(profile):
+        return False
+    # A refresh in the MCP server may be using it right now: wait for it. It
+    # finds the session gone and stops there.
+    with sessions.locked(_profile_lock(profile), 45):
+        if profile.is_symlink():
+            raise OSError("the login profile is a link, not a folder")
+        for left in range(5, 0, -1):
+            try:
+                shutil.rmtree(profile)  # unlinks links inside, never follows them
+                break
+            except FileNotFoundError:
+                break
+            except OSError:
+                # A Chromium that is just closing can still drop a file in.
+                if left == 1:
+                    raise
+                time.sleep(0.2)
+        if os.path.lexists(profile):
+            raise OSError("the login profile is still there")
+    return True
+
+
+def disconnect(subject: str) -> bool:
+    """Everything we hold of this user's Skool login: the encrypted session and
+    the browser profile. Every way to disconnect goes through here. True if
+    there was anything. Raises when something is left."""
+    # The session first: a refresh running right now checks for it and stops,
+    # and sessions.renew() stores nothing once it is gone.
+    session = sessions.delete(subject)
+    return forget_profile(subject) or session
+
+
+async def _drop_unused_profile(subject: str) -> None:
+    """After a login that was cancelled, timed out or failed. Whoever was
+    already connected keeps the profile: their session needs it."""
+    try:
+        if sessions.enabled() and sessions.load(subject) is not None:
+            return
+        await asyncio.to_thread(forget_profile, subject)
+    except Exception as e:
+        log.warning("profile of an unfinished login could not be deleted: %s", type(e).__name__)
 
 
 async def refresh_cookie(subject: str) -> str | None:
@@ -341,19 +471,27 @@ async def refresh_cookie(subject: str) -> str | None:
     browser here, and a profile whose Skool login expired can't heal itself.
     """
     profile = manager.profile_dir(subject)
-    if not profile.is_dir() or not any(profile.iterdir()):
+    if not profile.is_dir():
         return None  # no browser profile on this box — nothing to refresh from
+    try:
+        # Held until the browser is closed. Busy means: being deleted.
+        with sessions.locked(_profile_lock(profile), 0):
+            if not profile.is_dir() or not any(profile.iterdir()):
+                return None
+            if sessions.load(subject) is None:
+                return None  # disconnected: never open that login again
+            fresh = await _refresh(profile)
+            return fresh if sessions.load(subject) is not None else None
+    except TimeoutError:
+        return None
 
+
+async def _refresh(profile: Path) -> str | None:
     from playwright.async_api import async_playwright
 
     pw = await async_playwright().start()
     try:
-        ctx = await pw.chromium.launch_persistent_context(
-            user_data_dir=str(profile),
-            headless=True,
-            viewport=VIEWPORT,
-            args=["--disable-blink-features=AutomationControlled"],
-        )
+        ctx = await _open_profile(pw, profile)
         try:
             page = ctx.pages[0] if ctx.pages else await ctx.new_page()
             await page.goto(SKOOL_HOME_URL, wait_until="domcontentloaded")

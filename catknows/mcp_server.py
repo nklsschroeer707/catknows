@@ -400,6 +400,7 @@ mcp.tool = _audited_tool
 _client = None  # lazy: log in only when the first tool actually needs Skool
 _clients: dict[str, Any] = {}  # per-user clients, keyed by OAuth subject
 _client_built: dict[str, float] = {}  # subject -> monotonic build time
+_client_stamp: dict[str, Any] = {}  # subject -> sessions.stamp() the client was built from
 _skool_ids: dict[str, str] = {}  # subject -> connected Skool user id (paid check, billing.py)
 
 # WAF-token refresh (hosted): a stored session's aws-waf-token ages while the
@@ -480,6 +481,11 @@ _NO_SESSION = (
 )
 
 
+def _forget_client(subject: str) -> None:
+    for d in (_clients, _client_built, _client_stamp, _skool_ids):
+        d.pop(subject, None)
+
+
 def _get_client(free_request: bool = True):
     """Return a logged-in SkoolClient for the *calling user*.
 
@@ -508,10 +514,19 @@ def _get_client(free_request: bool = True):
             )
         import time as _time
 
+        # The dashboard is another process. Disconnected there: forget the login
+        # here as well. Connected again there: build a new client from it.
+        now = sessions.stamp(subject)
+        if now is None or (subject in _clients and now != _client_stamp.get(subject)):
+            _forget_client(subject)
+        if now is None:
+            raise ToolRefusal(_NO_SESSION)
+
         # Rebuild after _REFRESH_AGE_S so a long-lived process picks up
         # refreshed cookies instead of serving a client built days ago.
         stale = _time.monotonic() - _client_built.get(subject, 0) > _REFRESH_AGE_S
-        if subject not in _clients or stale:
+        client = _clients.get(subject)
+        if client is None or stale:
             # ponytail: evict-oldest at 50; an LRU matters once concurrent users
             # outnumber that, and each entry holds an open HTTP session.
             if len(_clients) >= 50:
@@ -526,9 +541,16 @@ def _get_client(free_request: bool = True):
                 raise ToolRefusal(_NO_SESSION)
             fresh = _refresh_session_cookie(subject)
             if fresh:
-                sessions.save(subject, fresh)
-                cookie = fresh
-            _clients[subject] = _client_from_cookie(cookie)
+                sessions.renew(subject, cookie, fresh)
+            # Stamp before cookie: a login in between shows up on the next call.
+            # And read again: the refresh takes seconds, the user may have
+            # disconnected or connected another account meanwhile.
+            _client_stamp[subject] = sessions.stamp(subject)
+            cookie = sessions.load(subject)
+            if not cookie:
+                _forget_client(subject)
+                raise ToolRefusal(_NO_SESSION)
+            client = _clients[subject] = _client_from_cookie(cookie)
             _client_built[subject] = _time.monotonic()
             _skool_ids[subject] = billing.skool_user_id(cookie)
         # Paid check on every call, not only when the client is built: a churn
@@ -541,7 +563,7 @@ def _get_client(free_request: bool = True):
             _recheck_connected_account(subject)
             if billing.refusal(subject, _skool_ids.get(subject, "")):
                 _spend_free_request(_skool_ids.get(subject, ""))
-        return _clients[subject]
+        return client
 
     if _client is None:
         from . import SkoolClient, login, session_from_cookie
@@ -885,10 +907,15 @@ if sessions.enabled():
         subject = _subject()
         if not subject:
             raise RuntimeError("No verified user on this request.")
-        _clients.pop(subject, None)
-        _client_built.pop(subject, None)
-        _skool_ids.pop(subject, None)
-        existed = sessions.delete(subject)
+        _forget_client(subject)
+        from .remote_login import disconnect
+
+        try:
+            existed = disconnect(subject)
+        except Exception:
+            return {"status": "not fully deleted", "message":
+                    "Your login could not be deleted completely. Try again in a minute. "
+                    "If it stays like this, tell the owner of catknows."}
         return {"status": "deleted" if existed else "nothing stored"}
 
 

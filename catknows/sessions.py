@@ -15,9 +15,12 @@ session back out (GDPR art. 17).
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import sys
+import threading
+import time
 from pathlib import Path
 
 
@@ -56,12 +59,76 @@ def _path(subject: str) -> Path:
     return store_dir() / f"{name}.session"
 
 
+@contextlib.contextmanager
+def locked(path: Path, wait: float):
+    """Hold a lock file. Works between processes: the dashboard and the MCP
+    server are two services on the same folders. Raises TimeoutError after
+    ``wait`` seconds. The file is removed on release, so no trace of who was
+    here stays; the inode check keeps a waiter off a lock already removed."""
+    import fcntl  # not on Windows, where nothing hosted runs
+
+    end = time.monotonic() + wait
+    while True:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if os.path.samestat(os.fstat(fd), os.stat(path)):
+                break
+        except (BlockingIOError, FileNotFoundError):
+            pass
+        os.close(fd)
+        if time.monotonic() >= end:
+            raise TimeoutError("another process is still using this login")
+        time.sleep(0.05)
+    try:
+        yield
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(path)
+        os.close(fd)
+
+
 def save(subject: str, cookie_header: str) -> None:
     d = store_dir()
     d.mkdir(parents=True, exist_ok=True, mode=0o700)
     p = _path(subject)
-    p.write_bytes(_fernet().encrypt(cookie_header.encode()))
-    p.chmod(0o600)  # ponytail: file perms only; full-disk encryption is the host's job
+    tmp = p.with_suffix(f".{os.getpid()}-{threading.get_ident()}.tmp")
+    try:
+        tmp.touch(0o600)  # ponytail: file perms only; full-disk encryption is the host's job
+        tmp.write_bytes(_fernet().encrypt(cookie_header.encode()))
+        # The file system's own clock ticks in milliseconds; stamp() needs finer.
+        now = time.time_ns()
+        os.utime(tmp, ns=(now, now))
+        os.replace(tmp, p)  # in one step: the other process never reads half a file
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def stamp(subject: str) -> tuple[int, int] | None:
+    """Changes with every save, None without a session. One stat(), nothing is
+    decrypted, so the MCP server can ask on every call whether the dashboard
+    (another process) has deleted or replaced the session."""
+    try:
+        st = _path(subject).stat()
+    except OSError:
+        return None
+    return st.st_ino, st.st_mtime_ns
+
+
+def renew(subject: str, old: str, fresh: str) -> str | None:
+    """Replace the stored cookie by a refreshed one, but only if ``old`` is
+    still what is stored. Returns what counts now: the fresh cookie, a newer
+    login's, or None when the user disconnected in the meantime. A plain save()
+    here would bring a deleted session back."""
+    d = store_dir()
+    if not d.is_dir():
+        return None
+    with locked(_path(subject).with_suffix(".lock"), 10):
+        now = load(subject)
+        if now != old:
+            return now
+        save(subject, fresh)
+        return fresh
 
 
 def load(subject: str) -> str | None:
@@ -86,8 +153,6 @@ def age(subject: str) -> float | None:
     the login itself stays valid, so "how old is the file" is the cheap and
     honest staleness signal.
     """
-    import time
-
     try:
         return max(0.0, time.time() - _path(subject).stat().st_mtime)
     except OSError:
@@ -95,13 +160,19 @@ def age(subject: str) -> float | None:
 
 
 def delete(subject: str) -> bool:
-    """Remove this user's session. True if there was one."""
+    """Remove this user's session file. True if there was one.
+
+    Disconnecting is remote_login.disconnect(): it also deletes the browser
+    profile, which is signed in at Skool just the same."""
     p = _path(subject)
-    _label_path(subject).unlink(missing_ok=True)
-    if not p.exists():
+    if not store_dir().is_dir():
         return False
-    p.unlink()
-    return True
+    with locked(p.with_suffix(".lock"), 10):
+        _label_path(subject).unlink(missing_ok=True)
+        if not p.exists():
+            return False
+        p.unlink()
+        return True
 
 
 # -- the connected account's name ----------------------------------------------
@@ -177,7 +248,14 @@ def _cli(argv: list[str]) -> int:
     subject = rest[0]
 
     if cmd == "delete":
-        print("deleted" if delete(subject) else "nothing stored for that subject")
+        from .remote_login import disconnect
+
+        try:
+            existed = disconnect(subject)
+        except Exception as e:
+            print(f"error: not everything could be deleted: {type(e).__name__}: {e}", file=sys.stderr)
+            return 1
+        print("deleted" if existed else "nothing stored for that subject")
         return 0
 
     import getpass
@@ -238,6 +316,13 @@ def _self_check() -> None:
         assert delete("alice") is False, "deleting twice is not an error"
         assert load("bob") == "auth_token=bbb", "deleting alice must not touch bob"
         assert label("bob") == "Bob B.", "deleting alice must not touch bob's label"
+
+        # A refresh may only replace what it started from.
+        assert renew("bob", "auth_token=bbb", "auth_token=new") == "auth_token=new"
+        assert renew("bob", "auth_token=bbb", "auth_token=late") == "auth_token=new", "a newer login wins"
+        assert renew("alice", "auth_token=aaa", "auth_token=late") is None
+        assert load("alice") is None, "a refresh must not bring a deleted session back"
+        assert not list(Path(tmp).glob("*.lock")), "no lock file stays behind"
 
         # A rotated key reads as "no session", not as a crash.
         os.environ["CATKNOWS_SESSION_KEY"] = Fernet.generate_key().decode()

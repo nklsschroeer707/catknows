@@ -733,10 +733,8 @@ def connect_and_lists():
     assert _call_as("acc-free") == "" and quota.peek("u-free").used == 1, "payer account now: not counted"
     assert mcp_server._skool_ids["acc-free"] == "u-pay"
     sessions.save("acc-free", _cookie("u-new2"))
-    # The cached client still acts as the paying Skool account, so nothing is counted
-    # until it is rebuilt (as before 2026-12-21); then the new account counts.
-    assert _call_as("acc-free") == "" and quota.peek("u-new2").used == 0
-    mcp_server._client_built["acc-free"] = -1e12
+    # Since 2026-12-30 a new session rebuilds the client on the next call
+    # (sessions.stamp), so the new account counts at once.
     assert _call_as("acc-free") == "" and quota.peek("u-new2").used == 1, "counted against the new account"
     sessions.delete("acc-free")
     assert "No Skool session stored" in _call_as("acc-free"), "disconnected: the session message"

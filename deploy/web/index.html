@@ -1388,7 +1388,9 @@ input, textarea { cursor: text; }
     if (t.hasAttribute('data-connect-skool')) { openSkool(); return; }
     if (!confirm('Delete the stored Skool session? The tools stop working until you connect again.')) return;
     fetch('/session/delete', { method: 'POST', credentials: 'same-origin' })
-      .then(function () { location.reload(); });
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j.error) alert(j.error); else location.reload(); })
+      .catch(function () { alert('Could not reach the server. Nothing was deleted.'); });
   });
   document.getElementById('skool-close').addEventListener('click', closeSkool);
   modal.addEventListener('click', function (e) { if (e.target === modal) closeSkool(); });
