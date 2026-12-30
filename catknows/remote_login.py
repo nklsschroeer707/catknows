@@ -44,6 +44,13 @@ MAX_SESSIONS = int(os.environ.get("CATKNOWS_LOGIN_MAX_SESSIONS", "2"))
 # A login is seconds of work. This long without a gesture is an abandoned tab.
 SESSION_TTL = float(os.environ.get("CATKNOWS_LOGIN_TTL", "300"))
 
+# And no login may hold one of the few slots longer than this, however active.
+MAX_AGE = float(os.environ.get("CATKNOWS_LOGIN_MAX_AGE", "900"))
+
+# How long a disconnect waits for a browser on that profile to close: a refresh
+# ends within seconds, an open login within one (connect_ws looks every second).
+WAIT_FOR_PROFILE = 45.0
+
 VIEWPORT = {"width": 420, "height": 760}  # phone-shaped: §2a wants mobile to work
 
 
@@ -63,11 +70,17 @@ class LoginSession:
     started: float = field(default_factory=time.monotonic)
     frames: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=2))
     done: bool = False
+    touched: float | None = None  # last valid gesture
+    ticket: str = ""  # sessions.open_login()
+    lock: Any = None  # held while this browser uses the profile
 
     @property
-    def age(self) -> float:
-        """Seconds since the last gesture."""
-        return time.monotonic() - self.started
+    def idle(self) -> float:
+        return time.monotonic() - (self.touched or self.started)
+
+    @property
+    def time_left(self) -> float:
+        return min(SESSION_TTL - self.idle, self.started + MAX_AGE - time.monotonic())
 
     async def close(self) -> None:
         # Each step is independent: a dead browser must not leave Playwright
@@ -79,6 +92,7 @@ class LoginSession:
         ):
             with contextlib.suppress(Exception):
                 await shut()
+        _release(self)
 
 
 class _Boot:
@@ -86,6 +100,8 @@ class _Boot:
 
     def __init__(self) -> None:
         self.context: Any = None
+        self.ticket = ""
+        self.lock: Any = None
         self.aborted = False
         self.over = asyncio.Event()
 
@@ -133,10 +149,10 @@ class LoginManager:
         for subject, s in list(self._sessions.items()):
             if not s:
                 continue
-            if s.done or s.age > SESSION_TTL:
+            if s.done or s.time_left <= 0:
                 await s.close()
                 self._sessions.pop(subject, None)
-                await _drop_unused_profile(subject)
+                await _clean_up(subject, s.ticket)
 
     async def start(self, subject: str) -> LoginSession:
         """Open Skool's login page for this user and begin streaming it."""
@@ -164,6 +180,8 @@ class LoginManager:
             # Reserve the slot while we boot, so two parallel starts can't both
             # pass the check above.
             boot = _Boot()
+            if sessions.enabled():
+                boot.ticket = sessions.open_login(subject)
             self._sessions[subject] = boot  # type: ignore[assignment]
 
         # No lock from here on: abort() waits for `over` while holding it.
@@ -173,7 +191,7 @@ class LoginManager:
             return session
         except BaseException:
             if self._sessions.get(subject) is boot:
-                await _drop_unused_profile(subject)
+                await _clean_up(subject, boot.ticket)
                 self._sessions.pop(subject, None)
             raise
         finally:
@@ -182,9 +200,18 @@ class LoginManager:
     async def _launch(self, subject: str, boot: _Boot) -> LoginSession:
         from playwright.async_api import async_playwright
 
+        profile = self.profile_dir(subject)
+        profile.parent.mkdir(parents=True, exist_ok=True)
+        lock = sessions.locked(_profile_lock(profile), 20)
+        try:
+            await asyncio.to_thread(lock.__enter__)
+        except TimeoutError:
+            raise LoginError("Your Skool login is in use right now. Try again in a minute.") from None
+        boot.lock = lock
+
         pw = await async_playwright().start()
         try:
-            ctx = boot.context = await _open_profile(pw, self.profile_dir(subject))
+            ctx = boot.context = await _open_profile(pw, profile)
             if boot.aborted:
                 raise LoginError("Login stopped.")
             page = ctx.pages[0] if ctx.pages else await ctx.new_page()
@@ -197,7 +224,8 @@ class LoginManager:
 
             cdp = await ctx.new_cdp_session(page)
             session = LoginSession(
-                subject=subject, playwright=pw, context=ctx, page=page, cdp=cdp
+                subject=subject, playwright=pw, context=ctx, page=page, cdp=cdp,
+                ticket=boot.ticket, lock=boot.lock,
             )
 
             def on_frame(event: dict) -> None:
@@ -230,6 +258,7 @@ class LoginManager:
                 with contextlib.suppress(Exception):
                     if shut:
                         await shut()
+            _release(boot)
             raise
 
     def get(self, subject: str) -> LoginSession | None:
@@ -241,7 +270,6 @@ class LoginManager:
         s = self.get(subject)
         if s is None:
             raise LoginError("No login in progress.")
-        s.started = time.monotonic()
         kind = msg.get("type")
 
         if kind in ("mousePressed", "mouseReleased", "mouseMoved"):
@@ -276,6 +304,7 @@ class LoginManager:
             })
         else:
             raise LoginError(f"Unknown input type: {kind!r}")
+        s.touched = time.monotonic()
 
     async def check_login(self, subject: str) -> str | None:
         """Return the finished cookie header, or None while still logging in.
@@ -351,7 +380,13 @@ class LoginManager:
                 s.done = True
                 await s.close()
                 self._sessions.pop(subject, None)
-                await _drop_unused_profile(subject)
+                await _clean_up(subject, s.ticket)
+
+    def cut_off(self, subject: str) -> bool:
+        """Did the user disconnect, here or in another process, while this
+        login is open?"""
+        s = self._sessions.get(subject)
+        return bool(s is not None and s.ticket and not sessions.login_open(subject, s.ticket))
 
     async def shutdown(self) -> None:
         for subject in list(self._sessions):
@@ -409,14 +444,15 @@ def forget_profile(subject: str) -> bool:
 
     The profile is signed in at Skool, so it goes with the session. Raises when
     it could not be deleted: nobody may be told "deleted" then. Never follows a
-    link, and touches nothing but this one folder.
+    link, and touches nothing but this one folder. Waits until no browser uses
+    the folder any more, or it would be written again behind our back.
     """
     profile = manager.profile_dir(subject)
     if not os.path.lexists(profile):
         return False
-    # A refresh in the MCP server may be using it right now: wait for it. It
-    # finds the session gone and stops there.
-    with sessions.locked(_profile_lock(profile), 45):
+    # A refresh in the MCP server or a login in the dashboard may be using it.
+    # Both notice that the session or the ticket is gone and close.
+    with sessions.locked(_profile_lock(profile), WAIT_FOR_PROFILE):
         if profile.is_symlink():
             raise OSError("the login profile is a link, not a folder")
         for left in range(5, 0, -1):
@@ -439,16 +475,25 @@ def disconnect(subject: str) -> bool:
     """Everything we hold of this user's Skool login: the encrypted session and
     the browser profile. Every way to disconnect goes through here. True if
     there was anything. Raises when something is left."""
-    # The session first: a refresh running right now checks for it and stops,
-    # and sessions.renew() stores nothing once it is gone.
+    # The session first: a refresh or a login running right now, in whatever
+    # process, checks for it and stops, and can store nothing once it is gone.
     session = sessions.delete(subject)
     return forget_profile(subject) or session
 
 
-async def _drop_unused_profile(subject: str) -> None:
-    """After a login that was cancelled, timed out or failed. Whoever was
-    already connected keeps the profile: their session needs it."""
+def _release(holder: Any) -> None:
+    lock, holder.lock = holder.lock, None
+    if lock is not None:
+        with contextlib.suppress(Exception):
+            lock.__exit__(None, None, None)
+
+
+async def _clean_up(subject: str, ticket: str) -> None:
+    """After a login. Cancelled, timed out or failed: the profile goes too.
+    Whoever is connected keeps it: their session needs it for the refresh."""
     try:
+        if ticket:
+            sessions.close_login(subject, ticket)
         if sessions.enabled() and sessions.load(subject) is not None:
             return
         await asyncio.to_thread(forget_profile, subject)

@@ -675,11 +675,15 @@ async def delete_session(request):
 # -- the streamed login --------------------------------------------------------
 
 
+DISCONNECTED = ("This login was ended because you disconnected Skool or started another login. "
+                "Nothing from it was saved.")
+
+
 async def connect_ws(ws: WebSocket):
     """Frames out, gestures in, until the cookie shows up or the user leaves."""
     import asyncio
 
-    from .remote_login import SESSION_TTL, LoginError, manager
+    from .remote_login import LoginError, manager
 
     # Authenticate before accepting: an unauthenticated socket must never get
     # far enough to start a browser.
@@ -690,6 +694,7 @@ async def connect_ws(ws: WebSocket):
         return
     subject = me["subject"]
     session = None
+    saved = False
 
     async def read() -> None:
         """Gestures in. Returns when the user leaves, also while the browser
@@ -703,6 +708,7 @@ async def connect_ws(ws: WebSocket):
 
     async def pump_frames() -> None:
         """Newest frame wins; check for a finished login between frames."""
+        nonlocal saved
         while True:
             data = await session.frames.get()
             await ws.send_json({"type": "frame", "data": data})
@@ -710,12 +716,12 @@ async def connect_ws(ws: WebSocket):
                 # Plan §2a: check which Skool account this actually is, while
                 # the browser is still open to ask.
                 who = await manager.whoami(subject)
-                if session.done:
-                    return  # disconnected in between: store nothing
-                sessions.save(subject, cookie)
-                # Kept so the panel can name the account later, when the browser
-                # that could answer this is long gone.
-                sessions.save_label(subject, who.get("name") or who.get("email") or "")
+                # The name is kept so the panel can show the account later, when
+                # the browser that could answer this is long gone.
+                saved = sessions.save_login(subject, session.ticket, cookie,
+                                            who.get("name") or who.get("email") or "")
+                if not saved:
+                    return  # disconnected in between, maybe in another process
                 await manager.finish(subject, session)
                 await ws.send_json({
                     "type": "done",
@@ -740,29 +746,34 @@ async def connect_ws(ws: WebSocket):
     boot = asyncio.ensure_future(manager.start(subject))
     frames = None
     try:
-        await asyncio.wait({reader, boot}, return_when=asyncio.FIRST_COMPLETED)
+        # Whichever finishes first ends the other. Every second a look at the
+        # ticket: a disconnect may come from another process (sessions.py).
+        while not reader.done() and not boot.done() and not manager.cut_off(subject):
+            await asyncio.wait({reader, boot}, timeout=1, return_when=asyncio.FIRST_COMPLETED)
+        cut = manager.cut_off(subject)
         if not boot.done():
             await manager.finish(subject)  # left before the browser was up
         try:
             started = await boot
         except LoginError as e:
-            await say_error(str(e))
+            await say_error(DISCONNECTED if cut else str(e))
             return
         except Exception as e:
-            await say_error(f"Could not start the browser: {e}")
+            await say_error(DISCONNECTED if cut else f"Could not start the browser: {e}")
             return
         await ws.send_json({"type": "ready", "width": started.page.viewport_size["width"],
                             "height": started.page.viewport_size["height"]})
         session = started
         frames = asyncio.ensure_future(pump_frames())
-        # Whichever finishes first ends the other.
-        while not reader.done() and not frames.done():
-            if session.age >= SESSION_TTL:
-                await say_error("Nothing happened here for a while, so I closed this login. "
-                                "Start it again when you're ready.")
-                break
-            await asyncio.wait({reader, frames}, timeout=SESSION_TTL - session.age,
+        valid = lambda: saved or sessions.login_open(subject, session.ticket)  # noqa: E731
+        while not reader.done() and not frames.done() and valid() and session.time_left > 0:
+            await asyncio.wait({reader, frames}, timeout=min(1, session.time_left),
                                return_when=asyncio.FIRST_COMPLETED)
+        if not valid():
+            await say_error(DISCONNECTED)
+        elif session.time_left <= 0 and not saved:
+            await say_error("This login was open for a while without finishing, so I closed it. "
+                            "Start it again when you're ready.")
     except Exception:
         pass  # the socket went away; what was typed is never logged
     finally:

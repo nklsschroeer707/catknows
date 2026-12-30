@@ -313,7 +313,7 @@ OPEN = """() => new Promise(done => { window.msgs = []; window.closed_ = false;
   ws.onmessage = e => { const m = JSON.parse(e.data); msgs.push(m); if (m.type !== 'frame') done(m.type); }; })"""
 
 
-def _connect(s, page):
+def _connect(s, page, wait=True):
     """A finished login, spoken straight over the socket."""
     page.goto(s.url + "/connect")
     assert page.evaluate(OPEN) == "ready"
@@ -325,7 +325,8 @@ def _connect(s, page):
         send({"type": "insertText", "text": text})
         page.wait_for_timeout(200)
     send({"type": "keyDown", "key": "Enter", "code": "Enter", "keyCode": 13, "text": "\r"})
-    page.wait_for_function("msgs.some(m => m.type === 'done')", timeout=20000)
+    if wait:
+        page.wait_for_function("msgs.some(m => m.type === 'done')", timeout=20000)
 
 
 def test_unfinished_logins_leave_no_profile():
@@ -361,6 +362,111 @@ def test_timed_out_login_ends_by_itself():
         s.wait_browsers(0, 6)
         s.wait_profiles(0)
         assert page.evaluate("msgs.at(-1).type") == "error", "say why the picture stops"
+
+
+def test_a_slot_cannot_be_held_forever():
+    """Two slots only: clicking on must not keep one longer than the hard limit."""
+    with site(CATKNOWS_LOGIN_TTL="2", CATKNOWS_LOGIN_MAX_AGE="5") as s, visitor(s) as page:
+        page.goto(s.url + "/connect")
+        assert page.evaluate(OPEN) == "ready"
+        t = time.monotonic()
+        while s.browsers() and time.monotonic() - t < 12:
+            page.evaluate("closed_ || ws.send(JSON.stringify({type:'mouseMoved', x:1, y:1}))")
+            time.sleep(0.4)
+        took = time.monotonic() - t
+        assert 3.5 < took < 8, f"ended after {took:.1f} s: 2 s idle must not end it, 5 s in all must"
+        s.wait_profiles(0)
+        assert page.evaluate("msgs.at(-1).type") == "error"
+
+
+def test_only_a_valid_gesture_counts_as_activity():
+    class Cdp:
+        async def send(self, *a):
+            pass
+
+    async def go():
+        m = remote_login.LoginManager()
+        s = remote_login.LoginSession("me", None, None, None, Cdp())
+        m._sessions["me"] = s
+        s.started -= 100
+        began, idle = s.started, s.idle
+        with contextlib.suppress(remote_login.LoginError):
+            await m.input("me", {"type": "nonsense"})
+        assert s.idle >= idle, "an unknown message counted as activity"
+        await m.input("me", {"type": "mouseMoved", "x": 1, "y": 1})
+        assert s.idle < 1 and s.started == began, "the start time moves, so the hard limit never comes"
+        s.started -= remote_login.MAX_AGE
+        await m._reap()
+        assert not m._sessions, "past the hard limit the slot is free, active or not"
+    with store():
+        asyncio.run(go())
+
+
+def test_disconnect_elsewhere_ends_an_open_login():
+    for way in ("remote_login.disconnect('u1')", "sessions._cli(['delete', 'u1'])"):
+        with site() as s, visitor(s) as page:
+            _connect(s, page)  # connected already, and logging in once more
+            s.wait_browsers(0, 5)
+            Skool.slow = 4  # the old profile is signed in: stay on the way there
+            page.evaluate("o => { eval('(' + o + ')')(); }", OPEN)
+            s.wait_browsers(1, 10)
+            time.sleep(0.5)
+            p = subprocess.Popen([sys.executable, "-c", ELSEWHERE + "r = " + way + "; print(r)"],
+                                 env={**os.environ, **s.env, "PYTHONPATH": str(ROOT)}, stdout=subprocess.PIPE)
+            said = p.communicate(timeout=60)[0].decode()
+            now = s.browsers(), s.profiles(), len(list((s.tmp / "sessions").iterdir()))
+            assert "True" in said or "deleted" in said, said
+            assert now == (0, 0, 0), f"said deleted with browsers, profiles, files = {now}"
+            page.wait_for_function("closed_", timeout=5000)
+            assert "disconnected" in page.evaluate("msgs.at(-1).message")
+            time.sleep(2)
+            assert (s.profiles(), len(list((s.tmp / "sessions").iterdir()))) == (0, 0), "it came back"
+
+
+def test_disconnect_elsewhere_while_the_login_is_being_saved():
+    """After the password Skool's page settles for 2.5 s before the save."""
+    for wait in (0.5, 1.5, 2.6, 3.0):
+        with site() as s, visitor(s) as page:
+            _connect(s, page, wait=False)
+            time.sleep(wait)
+            env = {**os.environ, **s.env, "PYTHONPATH": str(ROOT)}
+            subprocess.run([sys.executable, "-c", ELSEWHERE + "remote_login.disconnect('u1')"], env=env, check=True, timeout=60)
+            time.sleep(3.5)
+            assert (s.browsers(), s.profiles(), list((s.tmp / "sessions").iterdir())) == (0, 0, []), \
+                f"{wait} s after the password: {s.browsers()} browsers, {s.profiles()} profiles, " \
+                f"{[p.suffix for p in (s.tmp / 'sessions').iterdir()]}"
+
+
+def test_login_ticket_is_void_after_disconnect():
+    with store() as d:
+        t = sessions.open_login("me")
+        assert sessions.login_open("me", t)
+        assert all("me" not in p.name for p in (d / "sessions").iterdir()), "no readable user id"
+        assert _elsewhere("remote_login.disconnect('me')").wait(60) == 0
+        assert not sessions.login_open("me", t)
+        assert sessions.save_login("me", t, COOKIE, "Ada") is False
+        assert not list((d / "sessions").iterdir()), "session, name or mark left behind"
+        old, new = sessions.open_login("me"), sessions.open_login("me")
+        assert sessions.save_login("me", old, COOKIE) is False, "a replaced login must not save"
+        assert sessions.save_login("me", new, COOKIE, "Ada") is True
+        assert sessions.load("me") == COOKIE and sessions.label("me") == "Ada"
+        assert not list((d / "sessions").glob("*.login"))
+
+
+def test_never_deleted_while_the_folder_is_in_use():
+    with store():
+        p = profile("me")
+        q = _elsewhere("import time\nwith sessions.locked(remote_login._profile_lock("
+                       "remote_login.manager.profile_dir('me')), 1):\n    print('held', flush=True); time.sleep(3)",
+                       stdout=subprocess.PIPE)
+        assert q.stdout.readline() == b"held\n"
+        old, remote_login.WAIT_FOR_PROFILE = remote_login.WAIT_FOR_PROFILE, 0.3
+        try:
+            with mcp_as("me"):
+                assert _forget_tool()()["status"] == "not fully deleted"
+        finally:
+            remote_login.WAIT_FOR_PROFILE = old
+        assert p.exists() and q.wait(10) == 0
 
 
 def test_failed_start_leaves_no_profile():

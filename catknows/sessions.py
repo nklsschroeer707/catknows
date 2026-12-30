@@ -18,6 +18,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import os
+import secrets
 import sys
 import threading
 import time
@@ -131,6 +132,58 @@ def renew(subject: str, old: str, fresh: str) -> str | None:
         return fresh
 
 
+# -- a login in progress --------------------------------------------------------
+# The login runs in the dashboard, a disconnect may come from the MCP server or
+# the command line. So an open login holds a ticket on disk, a random word in a
+# file named after the hash. Disconnecting tears it up, and a login without its
+# ticket may not store anything.
+
+
+def _ticket_path(subject: str) -> Path:
+    return _path(subject).with_suffix(".login")
+
+
+def open_login(subject: str) -> str:
+    """Start a login: returns its ticket. A newer login voids the older one."""
+    store_dir().mkdir(parents=True, exist_ok=True, mode=0o700)
+    ticket = secrets.token_hex(16)
+    with locked(_path(subject).with_suffix(".lock"), 10):
+        p = _ticket_path(subject)
+        p.touch(0o600)
+        p.write_text(ticket)
+    return ticket
+
+
+def login_open(subject: str, ticket: str) -> bool:
+    try:
+        return _ticket_path(subject).read_text() == ticket
+    except OSError:
+        return False
+
+
+def save_login(subject: str, ticket: str, cookie_header: str, name: str = "") -> bool:
+    """Store what a finished login brought, unless the user disconnected or
+    started another one meanwhile. Checked and saved under the lock that
+    delete() takes. False: nothing was stored."""
+    if not store_dir().is_dir():
+        return False
+    with locked(_path(subject).with_suffix(".lock"), 10):
+        if not login_open(subject, ticket):
+            return False
+        save(subject, cookie_header)
+        save_label(subject, name)
+        _ticket_path(subject).unlink()
+        return True
+
+
+def close_login(subject: str, ticket: str) -> None:
+    """The login ended without a result."""
+    if store_dir().is_dir():
+        with locked(_path(subject).with_suffix(".lock"), 10):
+            if login_open(subject, ticket):
+                _ticket_path(subject).unlink()
+
+
 def load(subject: str) -> str | None:
     """Return the stored cookie header, or None if there is none / it's unreadable."""
     p = _path(subject)
@@ -169,6 +222,7 @@ def delete(subject: str) -> bool:
         return False
     with locked(p.with_suffix(".lock"), 10):
         _label_path(subject).unlink(missing_ok=True)
+        _ticket_path(subject).unlink(missing_ok=True)
         if not p.exists():
             return False
         p.unlink()
