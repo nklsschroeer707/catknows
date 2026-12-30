@@ -64,14 +64,26 @@ INSTRUCTIONS = (
     "item at a time, never parallel writes. Read a course with get_course_tree "
     "pages=\"all\" (or a range), then follow next. Use the skill that fits "
     "the request.\n"
-    "Skills: moderate-community (posts, replies, DMs, join requests, "
-    "welcomes), community-checkup (numbers, members), build-a-course, "
+    "Skills: moderate-community (what needs me today, posts, DMs, join "
+    "requests), community-checkup (numbers, members), build-a-course, "
     "understand-a-course (learn from a course), community-scout (compare "
     "communities, topics, people). Without skill support, read "
     "skill://<name>/SKILL.md."
 )
 
 mcp = MCPServer("catknows", instructions=INSTRUCTIONS, **_extensions())
+
+
+@mcp.prompt(name="today", description="What needs me on Skool today? "
+            "Who waits for an answer, in one community. Reads only.")
+def today_prompt(community: str = "") -> str:
+    """The round "Today" for clients that show prompts; the skill holds the one text."""
+    from . import skills_ext
+
+    where = f" My community: {community.strip()}." if community.strip() else ""
+    return (f"What needs me on Skool today?{where}\n\nDo it with the catknows tools, like this:\n\n"
+            + skills_ext.section("moderate-community", "Today"))
+
 
 # The write-audit log (board D8) is written down in http._write_api2, the one
 # place every write passes through. That layer knows the URL and the status but
@@ -277,6 +289,33 @@ def _tool_errors(fn):
     return call
 
 
+# Arguments the catalog does not offer. `raw` (Skool's payload, scrubbed)
+# stays for Python callers and tests; over MCP the compact answers are the
+# product, and a raw page can exceed the tool-result size limit. A saved prompt
+# that still sends one gets the compact answer and is told so.
+_HIDDEN_ARGS = ("raw",)
+_INSTEAD = {"list_members": " The join date is joined_at, the group id group_id."}
+
+
+def _without_hidden_args(fn):
+    """Serve `fn` without _HIDDEN_ARGS, and say so when a call sends one."""
+
+    @functools.wraps(fn)
+    def served(*args, **kwargs):
+        sent = [a for a in _HIDDEN_ARGS if kwargs.pop(a, None)]
+        out = fn(*args, **kwargs)
+        if not sent:
+            return out
+        note = {"ignored_argument": f"{', '.join(sent)} is gone since catknows 0.3.0 and was "
+                                    "ignored; this is the normal, compact answer."
+                                    + _INSTEAD.get(fn.__name__, "")}
+        if isinstance(out, dict):
+            return {**out, **note}
+        return [*out, note] if isinstance(out, list) else out
+
+    return served
+
+
 def _audited_tool(*d_args, **d_kwargs):
     """`mcp.tool()`, plus the audit context around every call.
 
@@ -289,9 +328,8 @@ def _audited_tool(*d_args, **d_kwargs):
         audited = _with_audit_context(fn)
         params = inspect.signature(fn).parameters
         served = audited
-        if "raw" in params:  # not offered over MCP (_HIDDEN_ARGS), ignored if sent
-            served = functools.wraps(audited)(
-                lambda *a, _fn=audited, **k: _fn(*a, **{**k, "raw": False}))
+        if set(_HIDDEN_ARGS) & set(params):
+            served = _without_hidden_args(audited)
         if "confirm" in params:
             served = _draft_gate(fn.__name__, served)
         register(_tool_errors(served))
@@ -503,8 +541,8 @@ def list_members(community_slug: str, limit: int = 25, raw: bool = False,
                  levels: str = "", inactive_days: int = 0) -> list[dict]:
     """List members of a Skool community: name, role, points, level, last-active, and more.
 
-    Most recently active first. member_id is for get_member_course_progress and
-    get_member_invoices. Admins also get tier, pays, payment_failed (the last
+    Most recently active first. joined_at is missing where Skool sends no date.
+    member_id is for get_member_course_progress and get_member_invoices. Admins also get tier, pays, payment_failed (the last
     charge failed), cancelling, paid_until, lifetime_value.
 
     At most 200 per call. A last entry that is a note says why the list is cut:
@@ -689,7 +727,8 @@ def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
     - author: only posts this member CREATED, by @handle or full name.
       Complete, unlike search_community, which also finds posts that mention
       them. Not combined with sort, unread_only or category.
-    - unanswered=true: of the posts read, only those without a comment yet.
+    - unanswered=true: of the posts read, only those without a comment yet
+      (`mine`: your own).
 
     Bodies over 1,000 characters are cut (`truncated`: get_post has them
     whole). At most 200 per call; a last entry {"limit_capped": true,
@@ -716,7 +755,9 @@ def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
         names = {c["id"]: c["name"] for c in client.post_categories(community_slug)}
         out = [_post_row(t, names) for t in trees]
         if unanswered:
-            out = [r for r in out if r["comments"] == 0]
+            me = client.my_id()
+            out = [{**r, "mine": True} if me and r["user_id"] == me else r
+                   for r in out if r["comments"] == 0]
     marker = _batch_marker(capped, len(trees), offset, more=more)
     if marker:
         out = [*out, marker]
@@ -1147,9 +1188,8 @@ def _report_members(client, community_slug: str) -> dict:
         out = {"name": rec["name"], "display_name":
                f"{rec['first_name']} {rec['last_name']}".strip(),
                "skool_id": rec["skool_id"]}
-        joined = normalize._ns_or_iso_to_dt((u.get("member") or {}).get("approvedAt"))
-        if joined:
-            out["joined_at"] = joined
+        if "joined_at" in rec:
+            out["joined_at"] = rec["joined_at"]
         until = normalize.member_billing(u).get("paid_until")
         if until:
             out["paid_until"] = until
@@ -1660,6 +1700,8 @@ def _channel_row(ch: dict) -> dict:
            "last_message": {"text": text[:_DM_PREVIEW] + ("…" if len(text) > _DM_PREVIEW else ""),
                             "at": ch.get("last_message_at") or ""},
            "read_receipt": normalize.chat_read_receipt(ch)}
+    if ch.get("group_id"):
+        row["group_id"] = ch["group_id"]  # the community the chat belongs to
     if md.get("attachments"):
         row["last_message"]["has_attachments"] = True
     me = [i for i in ch.get("user_ids") or [] if i != u.get("id")]
@@ -4160,12 +4202,6 @@ def _without_titles(node):
 # The one word every write tool shares, said once per tool in its schema. The
 # server enforces the rest (_draft_gate), so no description repeats it.
 _CONFIRM_SAYS = "false = draft only"
-
-
-# Arguments the catalog does not offer. `raw` (Skool's payload, scrubbed)
-# stays for Python callers and tests; over MCP the compact answers are the
-# product, and a raw page can exceed the tool-result size limit.
-_HIDDEN_ARGS = ("raw",)
 
 
 def _lean_catalog() -> None:

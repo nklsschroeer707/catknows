@@ -75,8 +75,18 @@ def _role(raw: str) -> str:
     return _ROLE_NAMES.get(raw, raw)
 
 
+def _joined_at(raw) -> datetime | None:
+    """``member.approvedAt`` as a date; None for nothing and for Go's empty time (year 1)."""
+    joined = _ns_or_iso_to_dt(raw)
+    return joined if joined and joined.year > 2000 else None
+
+
 def member(user: dict) -> dict:
     """Flatten one raw ``pageProps.users[]`` object into a member record.
+
+    ``joined_at`` is ``member.approvedAt``, the field Skool sorts "newest" by.
+    When Skool does not send it, the key is missing: ``createdAt`` (of the
+    account, or of the join request) is another date.
 
     There is no ``email`` here on purpose: Skool sends the field to admins
     (empty so far), and a flat record is what lands in tool output and vault
@@ -87,6 +97,7 @@ def member(user: dict) -> dict:
     sp = _sp_data(meta)
 
     last_offline = meta.get("lastOffline")  # nanoseconds
+    joined = _joined_at(m.get("approvedAt"))
     return {
         "skool_id": user.get("id", ""),
         "name": user.get("name", ""),
@@ -102,6 +113,7 @@ def member(user: dict) -> dict:
         "last_active": _ns_or_iso_to_dt(last_offline),
         "picture_url": meta.get("pictureProfile") or meta.get("picture", ""),
         "bio": meta.get("bio", ""),
+        **({"joined_at": joined} if joined else {}),
     }
 
 
@@ -697,7 +709,8 @@ def search_member(hit: dict) -> dict:
     the membership id that acting on a member (approve, role) needs.
     """
     user = dict(hit.get("user") or {})
-    user["member"] = {"role": hit.get("role", ""), "groupId": hit.get("groupId", "")}
+    user["member"] = {"role": hit.get("role", ""), "groupId": hit.get("groupId", ""),
+                      "approvedAt": hit.get("approvedAt")}
     return {**member(user), "member_id": hit.get("id", "")}
 
 

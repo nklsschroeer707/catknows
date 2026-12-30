@@ -17,6 +17,24 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   communities at once, and Skool's help center. It asks Skool's own public
   catalog (catalog.skool.com) without your login or cookies. Private
   communities never show up there. 36 tools without the write switch, 76 with it.
+- **"What needs me on Skool today?"** Your AI now has a fixed round for this
+  question: posts, replies and messages without an answer, join requests,
+  members who cancel or whose monthly payment failed. At most five lines, then
+  it asks which one first. It only reads, marks nothing as read, takes at most
+  7 tool calls for one community, and says what it could not read. It is part
+  of the `moderate-community` skill, and a ready-made prompt (`today`) in
+  clients that show MCP prompts. No new tool.
+- **When a member joined.** `list_members` and the member search return
+  `joined_at`. Where Skool sends no date, the field is missing.
+- `list_chat_channels` names the community of a chat (`group_id`), and
+  `list_posts(unanswered=true)` marks your own posts (`mine`).
+
+### Changed
+- **A saved prompt that still sends `raw` gets a note.** The switch is gone
+  since 0.3.0 and was ignored without a word. Now the answer says so
+  (`ignored_argument`).
+- The `moderate-community` skill changed, so your client asks you to approve
+  it once more.
 
 ## 2026-12-25
 

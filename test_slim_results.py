@@ -71,6 +71,9 @@ class _Client:
     def follow_post(self, post_id, follow=True):
         return {"ok": True}
 
+    def my_id(self):
+        return ME
+
 
 def _with(c, fn):
     real = m._get_client
