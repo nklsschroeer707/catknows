@@ -85,7 +85,7 @@ the people who use it, not a pricing page.
 - 🧠 **Talk to your own data in the AI you already use.** MCP server for Claude, ChatGPT, Notion, Cursor & co. — [plug it in](#plug-it-into-your-ai-mcp).
 - 🆓 **Free forever, open source (MIT).** No trial, no seat limits, no locked endpoints. See [Why it's free](#why-its-free).
 - 🔒 **Runs on your machine, with your login.** There's no "us" server in the loop: what you fetch stays with you and the AI you plug in.
-- ☁️ **Or skip the setup entirely.** [catknows.app](https://catknows.app) is the same bridge, hosted — no Python, no terminal. Hosted starts free with 25 requests a month, unlimited is $7 a month or $77 a year; the code here stays free forever either way.
+- ☁️ **Or skip the setup entirely.** [https://catknows.app](https://catknows.app) is the same bridge, hosted — no Python, no terminal. Hosted starts free with 25 requests a month, unlimited is $7 a month or $77 a year; the code here stays free forever either way.
 - 🛡️ **Secrets never leak into your AI.** Skool's payloads secretly carry credential-class fields — Zapier keys, Stripe payout ids, billing details. catknows scrubs every one of them out before any data reaches your AI or your disk. The same goes for what Skool shows only admins about each member (join answers, signup location, who approved them), and applicants' email addresses come out masked unless you ask for them.
 - 🗂️ **Or take the raw data anywhere** — clean Obsidian vault, raw JSON, a CSV, a spreadsheet, your own tooling.
 - 📖 **[Full API reference →](https://github.com/nklsschroeer707/catknows/blob/main/docs/API.md)** — every endpoint, header, and JSON field documented. Hand it to Claude/Codex and it builds a client in any language.
@@ -269,11 +269,11 @@ env var in the MCP config:
 ```
 
 Without the flag the server has **36 tools** and your AI can't even see the
-write tools; with it, **76 tools**. With the flag, three guards remain: your
-MCP client asks permission before every tool call, the tools are draft-first
-(the AI must show you the draft, then call again with `confirm=true`; the
-server refuses a `confirm=true` that comes before its draft), and
-emailing all members (`notify_members`) is a separate explicit switch. Test in
+write tools; with it, **76 tools**. With the flag, three guards remain: the tools
+are draft-first (the first call only returns a draft, and the server refuses a
+`confirm=true` that comes before its draft), most MCP clients ask you before a
+tool call (that is what asks you, so keep it on), and emailing all members
+(`notify_members`) is a separate explicit switch. Test in
 a private community first — these post as *you*.
 
 ### Skills that come with it
@@ -302,7 +302,7 @@ answered in that thread; the email to all members goes out at most once every
 ### Over HTTP
 
 The open-source server speaks stdio. A hosted version runs at
-[catknows.app](https://catknows.app).
+[https://catknows.app](https://catknows.app).
 
 ---
 
@@ -312,7 +312,7 @@ Three doors, one engine — pick whichever fits your setup:
 
 - **Any AI, no terminal:** tell your connected AI *"update catknows"* — the
   `update_catknows` MCP tool first shows what's new (nothing changes), and
-  installs only when you confirm.
+  installs only when it is called again with `confirm=true`.
 - **Claude Code:** `/catknows-update`.
 - **Terminal:** `python -m catknows.update`.
 
@@ -420,11 +420,12 @@ no strings.
 
 ### What about the hosted service?
 
-[catknows.app](https://catknows.app) runs this same code on a server in Germany
+[https://catknows.app](https://catknows.app) runs this same code on a server in Germany
 for people who don't want to install anything. **That one is a different deal:**
-a server costs money every month, so hosted is paid: $7 a month or $77 a year,
-as Premium in the [catknows community](https://www.skool.com/cat-knows-1423/about) on
-Skool. Accounts made before 18 November 2026, 9am Berlin time, keep it free.
+a server costs money every month, so hosted gives every Skool account 25 free
+requests a month, and unlimited is paid: $7 a month or $77 a year, as Premium in
+the [catknows community](https://www.skool.com/cat-knows-1423/about) on Skool.
+Accounts made before 18 November 2026, 9am Berlin time, keep it free and unlimited.
 
 **What you're reading here never changes.** The code in this repo is MIT and
 free forever: the tool is free, running it on someone else's machine is what

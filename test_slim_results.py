@@ -102,6 +102,10 @@ def test_unanswered_keeps_posts_without_a_comment():
     c = _Client([_tree(1, comments=3), _tree(2), _tree(3, comments=1), _tree(4)])
     rows = _with(c, lambda: m.list_posts(SLUG, unanswered=True))
     assert [r["skool_id"] for r in rows] == ["p2", "p4"], rows
+    # All read ones answered, older ones exist: never a bare empty list.
+    c = _Client([_tree(1, comments=3), _tree(2, comments=1)])
+    rows = _with(c, lambda: m.list_posts(SLUG, unanswered=True, limit=2))
+    assert len(rows) == 1 and rows[0]["posts_read"] == 2 and rows[0]["next_offset"] == 2, rows
 
 
 def test_chat_channels_are_compact():

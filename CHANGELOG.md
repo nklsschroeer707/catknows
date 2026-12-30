@@ -585,6 +585,22 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
 ## 2026-08-17
 
 ### Added
+- **catknows can read the transcript of a Skool-hosted video.** New
+  `get_video_transcript`: it reads the captions Skool's own player uses, so
+  nothing is downloaded and no transcription runs on your machine. You get the
+  full text plus timestamped cues, which is enough to ask an AI what was said
+  in a lesson, or to search a video without watching it. Two honest limits, both
+  measured rather than assumed: a video with **no audio track** has no captions
+  at all and comes back `has_transcript: false`, and videos merely **embedded**
+  from YouTube, Loom or Vimeo are not Skool-hosted, so they are not covered —
+  each of those platforms has its own transcript route. Verified across four
+  communities. (Requested by Dan Schaad)
+- **Post attachments now come with a filename and a working download link.**
+  New `get_post` returns one post with its `files[]` — name, content type and a
+  URL your AI can fetch directly. Until now a post carried only an opaque
+  attachment id, so a PDF someone attached to a post was visible but unreadable;
+  the same information had been available for DM attachments all along. Verified
+  on a live 60 KB PDF. (Reported by Dan Schaad)
 - **Posts and comments can now be edited and deleted: `edit_post`,
   `edit_comment`, `delete_post`, `delete_comment`.** Deleting was already
   measured; editing had never been seen in Skool's traffic, so it was captured

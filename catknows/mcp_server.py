@@ -728,7 +728,7 @@ def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
       Complete, unlike search_community, which also finds posts that mention
       them. Not combined with sort, unread_only or category.
     - unanswered=true: of the posts read, only those without a comment yet
-      (`mine`: your own).
+      (`mine`: your own). A last entry `posts_read` means older ones exist.
 
     Bodies over 1,000 characters are cut (`truncated`: get_post has them
     whole). At most 200 per call; a last entry {"limit_capped": true,
@@ -759,6 +759,11 @@ def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
             out = [{**r, "mine": True} if me and r["user_id"] == me else r
                    for r in out if r["comments"] == 0]
     marker = _batch_marker(capped, len(trees), offset, more=more)
+    if unanswered and more and not raw and not marker:
+        # Filtered after reading: an empty list must not read as "none open".
+        marker = {"posts_read": len(trees), "next_offset": offset + len(trees),
+                  "note": f"Only these {len(trees)} posts were read. Older ones may be "
+                          "unanswered too."}
     if marker:
         out = [*out, marker]
     return out
@@ -1009,7 +1014,7 @@ def _about_one(community_slug: str, raw: bool = False) -> dict:
         "total_admins": md.get("totalAdmins"),
         "total_posts": md.get("totalPosts"),
         "num_courses": md.get("numCourses"),
-        "privacy": md.get("privacy"),  # 1=private, 2=public
+        "privacy": md.get("privacy"),  # 1=private, 0=public (docs/API.md, measured 2026-09-18)
         "owner": owner.get("name") if isinstance(owner, dict) else owner,
         "created_by": md.get("createdBy"),
         "images": {"icon": md.get("logoUrl") or "", "favicon": md.get("faviconUrl") or "",
@@ -1827,6 +1832,14 @@ def pull_to_vault(
     question the pull stops with an error and requests nothing more. The notes
     already written stay. Do not start it again right away: tell the user.
     """
+    return _pull_to_vault(community_slug, vault_dir, include_comments)
+
+
+# Apart from the tool, so that hosted-mcp can leave the tool out and keep this.
+def _pull_to_vault(community_slug: str, vault_dir: str, include_comments: bool) -> dict:
+    import time
+
+    from .client import _INTER_PAGE_DELAY_S
     from .http import SkoolHTTPError, SkoolSecurityChallenge, turned_away
 
     client = _get_client()
@@ -1842,10 +1855,21 @@ def pull_to_vault(
         (t["post"]["groupId"] for t in trees if (t.get("post") or {}).get("groupId")), ""
     )
     posts_written = comments_failed = 0
+    fetched_comments = 0
     for tree in trees:
         prec = normalize.post(tree)
         comment_recs = None
         if include_comments and group_id and prec["comments"] > 0:
+            # Pace the comment fetches. `client.comments` only sleeps BETWEEN
+            # pages of one post, and almost every post has a single page, so a
+            # 700-post pull used to fire ~4.5 requests/s and got CloudFront-
+            # blocked after ~165 of them (comments_failed: 543 on hoomans).
+            # Measured 2026-08-17: the cut-off lands at the same call count at
+            # half that rate, so it is a refilling budget, not a rate — 0.8s
+            # apart (the existing page delay) carried 200/200, 0.35s did not.
+            if fetched_comments:
+                time.sleep(_INTER_PAGE_DELAY_S)
+            fetched_comments += 1
             try:
                 comment_recs = normalize.comments(client.comments(prec["skool_id"], group_id))
             except SkoolSecurityChallenge as e:
@@ -1885,6 +1909,19 @@ def pull_to_vault(
     }
     if getattr(members, "incomplete", False):
         result["members_incomplete"] = True  # truncated walk — not the whole community
+    # Same honesty as the list tool: a vault holding the first page of a
+    # community you are only a member of must not read as the full roster.
+    # Files on disk outlive the call that wrote them, so an unflagged partial
+    # pull is the version that gets trusted months later.
+    if getattr(members, "capped_by_role", False):
+        result["members_capped_by_role"] = True
+        result["members_reported_by_skool"] = members.total_members
+        result["note"] = (
+            "You are a regular member of this community, so only the first page "
+            "of members was pulled, the same as Skool's UI shows you. The member "
+            "notes in the vault are a partial roster, not the full community. "
+            "Posts and comments are unaffected."
+        )
     return result
 
 

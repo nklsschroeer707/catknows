@@ -28,6 +28,6 @@ Docs, changelog and everything else live in the [catknows repo](https://github.c
 
 ## Don't want to install anything?
 
-There is a hosted version at [catknows.app](https://catknows.app). Questions go to the [community on Skool](https://www.skool.com/cat-knows-1423).
+There is a hosted version at [https://catknows.app](https://catknows.app). Questions go to the [community on Skool](https://www.skool.com/cat-knows-1423).
 
 Independent and unofficial. Not affiliated with Skool. Use it on communities you own or have access to.
