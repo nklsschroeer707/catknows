@@ -26,6 +26,7 @@ import mimetypes
 import functools
 import inspect
 import json
+import logging
 import os
 import re
 import sys
@@ -912,7 +913,9 @@ if sessions.enabled():
 
         try:
             existed = disconnect(subject)
-        except Exception:
+        except Exception as e:
+            logging.getLogger("catknows").error(
+                "disconnect left something behind: %s", type(e).__name__)
             return {"status": "not fully deleted", "message":
                     "Your login could not be deleted completely. Try again in a minute. "
                     "If it stays like this, tell the owner of catknows."}

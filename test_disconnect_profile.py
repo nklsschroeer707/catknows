@@ -28,6 +28,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 from login_test_site import (MAIL, ROOT, SECRET, Skool, browsers, env_for, made_up_skool,
                              point_at, run_all, site, visitor)
@@ -545,6 +546,35 @@ def test_refresh_in_the_other_process_brings_nothing_back():
 
 
 # -- nothing typed is kept -------------------------------------------------------------
+
+def test_refresh_deletes_the_profile_when_the_disconnect_gave_up_waiting():
+    """A refresh may take longer than a disconnect waits. The disconnect says
+    so honestly, and the refresh takes the folder with it when it ends."""
+    with store():
+        for ending in ("fresh", None):  # also when the refresh itself fails
+            sessions.save("u1", "auth_token=old")
+            folder = profile("u1")
+
+            async def slow(_folder):
+                with patch.object(remote_login, "WAIT_FOR_PROFILE", 0.1):
+                    try:
+                        await asyncio.to_thread(remote_login.disconnect, "u1")
+                        raise AssertionError("must not report success while the folder is in use")
+                    except TimeoutError:
+                        pass
+                assert folder.exists()
+                if ending is None:
+                    raise RuntimeError("browser died")
+                return "auth_token=new"
+
+            with patch.object(remote_login, "_refresh", slow):
+                try:
+                    assert asyncio.run(remote_login.refresh_cookie("u1")) is None
+                except RuntimeError:
+                    assert ending is None
+            assert not folder.exists(), "the signed-in profile stayed behind"
+            assert sessions.load("u1") is None
+
 
 def test_typed_text_is_stored_nowhere():
     with site() as s, visitor(s) as page:

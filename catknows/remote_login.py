@@ -439,6 +439,25 @@ def _profile_lock(profile: Path) -> Path:
     return profile.with_name(profile.name + ".lock")
 
 
+def _delete_folder(profile: Path) -> None:
+    """The deleting itself. Whoever calls this holds the profile's lock."""
+    if profile.is_symlink():
+        raise OSError("the login profile is a link, not a folder")
+    for left in range(5, 0, -1):
+        try:
+            shutil.rmtree(profile)  # unlinks links inside, never follows them
+            break
+        except FileNotFoundError:
+            break
+        except OSError:
+            # A Chromium that is just closing can still drop a file in.
+            if left == 1:
+                raise
+            time.sleep(0.2)
+    if os.path.lexists(profile):
+        raise OSError("the login profile is still there")
+
+
 def forget_profile(subject: str) -> bool:
     """Delete this user's Chromium profile. True if there was one.
 
@@ -450,24 +469,11 @@ def forget_profile(subject: str) -> bool:
     profile = manager.profile_dir(subject)
     if not os.path.lexists(profile):
         return False
-    # A refresh in the MCP server or a login in the dashboard may be using it.
-    # Both notice that the session or the ticket is gone and close.
+    # A login in the dashboard may be using it: it notices that its ticket is
+    # gone and closes. A refresh in the MCP server runs to its end and then
+    # deletes the folder itself.
     with sessions.locked(_profile_lock(profile), WAIT_FOR_PROFILE):
-        if profile.is_symlink():
-            raise OSError("the login profile is a link, not a folder")
-        for left in range(5, 0, -1):
-            try:
-                shutil.rmtree(profile)  # unlinks links inside, never follows them
-                break
-            except FileNotFoundError:
-                break
-            except OSError:
-                # A Chromium that is just closing can still drop a file in.
-                if left == 1:
-                    raise
-                time.sleep(0.2)
-        if os.path.lexists(profile):
-            raise OSError("the login profile is still there")
+        _delete_folder(profile)
     return True
 
 
@@ -525,8 +531,14 @@ async def refresh_cookie(subject: str) -> str | None:
                 return None
             if sessions.load(subject) is None:
                 return None  # disconnected: never open that login again
-            fresh = await _refresh(profile)
-            return fresh if sessions.load(subject) is not None else None
+            try:
+                fresh = await _refresh(profile)
+                return fresh if sessions.load(subject) is not None else None
+            finally:
+                # Disconnected while this browser was open: whoever asked may
+                # have given up waiting for the folder, so it goes here.
+                if sessions.stamp(subject) is None:
+                    await asyncio.to_thread(_delete_folder, profile)
     except TimeoutError:
         return None
 
