@@ -92,7 +92,7 @@ A member asked under the post what exactly they had to update. On hosted, the an
 
 ## Since then
 
-catknows kept growing after this update. Today it has 83 tools: 35 that read and 48 that write. If you run it yourself, the writing ones stay hidden until you switch writing on. Every write shows you the exact text first. Skool's terms may forbid automated access, and using catknows could put your account at risk. Every tool is listed on the [tools page](/tools).
+catknows kept growing after this update. Since version 0.3.0 it has 75 tools: 35 that read and 40 that write. If you run it yourself, the writing ones stay hidden until you switch writing on. Every write shows you the exact text first. Skool's terms may forbid automated access, and using catknows could put your account at risk. Every tool is listed on the [tools page](/tools).
 
 ## Not connected yet?
 
@@ -107,7 +107,7 @@ Which skill is missing for you? Tell me in the catknows community what you do in
 - 6,700 tokens: the hosted difference above, for apps that load every tool at once.
 - 660 tokens for the skill headers: Claude Code, same day.
 - 15 minutes: I restarted my server at 13:34 and Claude Code showed all six skills at 13:49.
-- 83 tools, 35 read and 48 write: counted in the [code on GitHub](https://github.com/nklsschroeer707/catknows) on 20 December 2026.
+- 75 tools, 35 read and 40 write: counted in the [code on GitHub](https://github.com/nklsschroeer707/catknows) on 30 December 2026.
 - Prices: the catknows [FAQ](/faq).
 
 ## About the author
