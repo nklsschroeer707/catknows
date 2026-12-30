@@ -646,6 +646,7 @@ PAGE_STYLE = build_legal.STYLE + """
 .cmp tbody tr:last-child > * { border-bottom: 0; }
 .cmp tbody tr:last-child > :last-child { border-bottom: 1px solid rgba(255, 92, 138, 0.35);
                                          border-radius: 0 0 10px 10px; }
+@media (max-width: 350px) { .cmp thead th:last-child { font-size: 0.8rem; } }
 .mark { display: inline-flex; align-items: center; justify-content: center;
         width: 30px; height: 30px; border-radius: 50%; }
 .mark svg { width: 18px; height: 18px; fill: none; stroke: currentColor;
