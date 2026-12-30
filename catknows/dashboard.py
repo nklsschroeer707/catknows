@@ -646,8 +646,17 @@ async def connect(request):
     ))
 
 
+def _foreign_origin(conn) -> bool:
+    """Sent by another page. SameSite=Lax keeps other sites out already, but
+    not another subdomain. No Origin header means no browser page sent it."""
+    origin = conn.headers.get("origin")
+    return origin is not None and origin != _base_url()
+
+
 async def delete_session(request):
     """GDPR art. 17, self-service."""
+    if _foreign_origin(request):
+        return JSONResponse({"error": "Wrong origin."}, status_code=403)
     try:
         me = _require(request)
     except PermissionError:
@@ -689,7 +698,7 @@ async def connect_ws(ws: WebSocket):
     # far enough to start a browser.
     sid = ws.cookies.get(COOKIE)
     me = _logins.get(sid or "")
-    if not me or me["exp"] < time.time():
+    if not me or me["exp"] < time.time() or _foreign_origin(ws):
         await ws.close(code=4401)
         return
     subject = me["subject"]
@@ -759,7 +768,9 @@ async def connect_ws(ws: WebSocket):
             await say_error(DISCONNECTED if cut else str(e))
             return
         except Exception as e:
-            await say_error(DISCONNECTED if cut else f"Could not start the browser: {e}")
+            log.error("login browser did not start: %s", type(e).__name__)
+            await say_error(DISCONNECTED if cut else
+                            "The login window did not start. Try again in a minute.")
             return
         await ws.send_json({"type": "ready", "width": started.page.viewport_size["width"],
                             "height": started.page.viewport_size["height"]})
@@ -978,7 +989,10 @@ def _page_connect(email: str, stored: bool, skool: str = "", cleared: bool = Tru
             + confirm
             + (f'<div class="card">{PAUSED_NOTE.format(url=COMMUNITY_URL, plans=PLANS_URL, limit=limit, when=when)}</div>'
                if paused else "")
-            + NEXT_STEPS.format(state="paused" if paused else "ask" if used else "add")
+            + NEXT_STEPS.format(
+                state="paused" if paused else "ask" if used else "add",
+                cost=(f"<p>It takes up to 7 of your {limit} free requests a month.</p>"
+                      if free and not paused else ""))
             + '<div class="card"><div id="before"><h2>Your Skool login</h2>'
             + (FREE_NOTE.format(used=used, limit=limit, when=when, plans=PLANS_URL) if free and not paused else "")
             + '<p>A different email at Skool than here is fine. Wrong Skool account? '
@@ -1036,7 +1050,7 @@ NEXT_STEPS = """
     </ul></div>
   <div class="step"><h2>Then ask your first question</h2>
     <p class="say" id="question">What needs me on Skool today?</p>
-    <button class="ghost" id="copy-question">Copy the question</button></div>
+    <button class="ghost" id="copy-question">Copy the question</button>{cost}</div>
   <div id="copied" class="login-msg" role="status"></div>
 </div>"""
 

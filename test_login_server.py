@@ -15,6 +15,9 @@ Run: python test_login_server.py
 
 from __future__ import annotations
 
+import asyncio
+
+from catknows import dashboard
 from login_test_site import MAIL, SECRET, Skool, new_visitor, run_all, site, visitor
 
 
@@ -68,6 +71,20 @@ def test_pasted_password_signs_in_and_is_written_nowhere_connect():
 
 def test_pasted_password_signs_in_and_is_written_nowhere_home():
     _sign_in("/")
+
+
+def test_only_our_own_pages_may_disconnect_or_start_a_login():
+    class Conn:
+        def __init__(self, origin=None):
+            self.headers = {"origin": origin} if origin else {}
+
+    assert dashboard._foreign_origin(Conn("https://evil.example"))
+    assert dashboard._foreign_origin(Conn("https://other.catknows.app"))
+    assert dashboard._foreign_origin(Conn("null"))
+    assert not dashboard._foreign_origin(Conn(dashboard._base_url()))
+    assert not dashboard._foreign_origin(Conn())
+    answer = asyncio.run(dashboard.delete_session(Conn("https://evil.example")))
+    assert answer.status_code == 403
 
 
 def test_leaving_ends_the_browser_at_once():

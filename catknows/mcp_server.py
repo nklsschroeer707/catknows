@@ -1163,7 +1163,7 @@ def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
       Complete, unlike search_community, which also finds posts that mention
       them. Not combined with sort, unread_only or category.
     - unanswered=true: of the posts read, only those without a comment yet
-      (`mine`: your own).
+      (`mine`: your own). A last entry `posts_read` means older ones exist.
 
     Bodies over 1,000 characters are cut (`truncated`: get_post has them
     whole). At most 200 per call; a last entry {"limit_capped": true,
@@ -1194,6 +1194,11 @@ def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
             out = [{**r, "mine": True} if me and r["user_id"] == me else r
                    for r in out if r["comments"] == 0]
     marker = _batch_marker(capped, len(trees), offset, more=more)
+    if unanswered and more and not raw and not marker:
+        # Filtered after reading: an empty list must not read as "none open".
+        marker = {"posts_read": len(trees), "next_offset": offset + len(trees),
+                  "note": f"Only these {len(trees)} posts were read. Older ones may be "
+                          "unanswered too."}
     if marker:
         out = [*out, marker]
     return out

@@ -95,6 +95,8 @@ Only for the team (owner, admin, moderator):
 
 - `list_posts(sort="new", limit=30, unanswered=true)`: posts nobody has
   commented on. Leave out rows with `mine`, and posts that ask for nothing.
+  A last entry `posts_read` means only that many newest posts were read: say
+  "in the 30 newest posts" in line 1, or in line 5 if line 1 is left out.
 - `list_members(lifecycle="cancelling", limit=30)`: who leaves, and when
   (`paid_until`).
 - `list_members(filters="monthly", limit=100)`: rows with `payment_failed` true.
@@ -124,7 +126,8 @@ Example, made up:
 > Which one first?
 
 If every call worked and nothing waits: "Nothing needs you today. Go enjoy
-your day." No report instead. If a call failed, say what you did read is
+your day." No report instead. With `posts_read` in the list, say "Nothing
+needs you in the 30 newest posts, and nothing else waits." If a call failed, say what you did read is
 quiet and what you could not read.
 
 When the user picks one, read that thread or chat first, check that nobody

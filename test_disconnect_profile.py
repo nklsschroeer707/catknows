@@ -110,6 +110,7 @@ def test_a_failed_deletion_is_not_swallowed():
                 pass
 
             class Req:
+                headers = {}
                 cookies = {dashboard.COOKIE: dashboard._new_session("me", "a@b.c")}
 
             r = asyncio.run(dashboard.delete_session(Req()))
@@ -147,6 +148,7 @@ def test_both_ways_to_disconnect_delete_session_and_profile():
         p = profile("me")
 
         class Req:
+            headers = {}
             cookies = {dashboard.COOKIE: dashboard._new_session("me", "a@b.c")}
 
         r = asyncio.run(dashboard.delete_session(Req()))

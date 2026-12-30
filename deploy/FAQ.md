@@ -35,7 +35,7 @@ joins what Skool keeps on separate pages.
 
 Yes, when you ask it to. It can draft posts, comments and DMs, and build
 Classroom courses. Every write is draft first: your AI shows you the exact
-text and asks you before it goes live.
+text first. The asking is done by your AI app, so keep its approval prompt on.
 
 ## What it can’t do
 
