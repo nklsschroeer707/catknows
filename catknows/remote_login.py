@@ -26,8 +26,10 @@ import json
 import logging
 import os
 import shutil
+import sys
 import time
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -132,13 +134,10 @@ class LoginManager:
         Named after a hash of the subject for the same reason the session store
         is: no user id in a path, and no way to escape the base directory.
         """
-        import hashlib
-
         base = Path(
             os.environ.get("CATKNOWS_PROFILE_DIR", "/var/lib/catknows/skool-profile")
         )
-        name = hashlib.sha256(subject.encode()).hexdigest()[:32]
-        return base / name
+        return base / sessions.hashed(subject)
 
     async def _reap(self) -> None:
         """Drop sessions past their TTL. Called before every admission check.
@@ -491,6 +490,81 @@ def disconnect(subject: str) -> bool:
     # process, checks for it and stops, and can store nothing once it is gone.
     session = sessions.delete(subject)
     return forget_profile(subject) or session
+
+
+# Refuse to act when the batch is implausibly large, like the account cleanup
+# (deploy/keycloak/prune_unverified.py): a bug should stop here.
+MAX_UNUSED = int(os.environ.get("CATKNOWS_UNUSED_MAX", "100"))
+
+
+def _due(used: date | None, today: date) -> bool:
+    """More than 12 calendar months ago. The anniversary itself still counts as
+    within them: only the day is noted, not the hour. No value is never due."""
+    return used is not None and (used.year + 1, used.month, used.day) < (today.year, today.month, today.day)
+
+
+def forget_unused(delete: bool = False) -> int:
+    """Skool logins nobody has used for 12 months (PRIVACY.md §5): cookie and
+    browser profile. Without ``delete`` it only counts and writes nothing.
+    Returns the exit code. Prints counts, never who.
+
+    A session without a readable day (stored before the day was noted, broken
+    file, a day in the future) starts its 12 months with the first deleting run.
+    """
+    today = sessions.today()
+    names = sessions.stored()
+    # A day in the future is as good as none: it would never come due.
+    used = {n: d if (d := sessions.used_on(n)) and d <= today else None for n in names}
+    due = [n for n in names if _due(used[n], today)]
+    undated = [n for n in names if used[n] is None]
+    recent = sum(1 for d in used.values() if d and d >= today - timedelta(days=30))
+    print(f"sessions={len(names)} used_last_30d={recent} no_date={len(undated)} unused_12_months={len(due)}")
+    if not delete:
+        print("dry run, nothing deleted")
+        return 0
+    if len(due) > MAX_UNUSED:
+        print(f"refusing: {len(due)} is above CATKNOWS_UNUSED_MAX={MAX_UNUSED}", file=sys.stderr)
+        return 2
+    if due and not recent:
+        # A clock that jumped, or a server that stopped noting the last use.
+        print("refusing: no session was used in the last 30 days, so the dates cannot be right",
+              file=sys.stderr)
+        return 2
+
+    n = dict.fromkeys(("deleted", "dated", "skipped", "failed"), 0)
+    for name in due + undated:
+        try:
+            with sessions.locked(sessions._path(name).with_suffix(".lock"), 10):
+                n[_forget_if_unused(name, today)] += 1
+        except TimeoutError:
+            n["skipped"] += 1  # a browser is on that profile: next night
+        except OSError as e:
+            n["failed"] += 1
+            print(f"one login could not be handled: {type(e).__name__}", file=sys.stderr)
+    print(" ".join(f"{k}={v}" for k, v in n.items()))
+    return 1 if n["failed"] else 0
+
+
+def _forget_if_unused(name: sessions.Stored, today: date) -> str:
+    """One login, under its session's lock. Looks again first: the person may
+    have come back since the list was made."""
+    used = sessions.used_on(name)
+    if sessions.login_running(name) or sessions.stamp(name) is None:
+        return "skipped"
+    if used is None or used > today:
+        sessions._mark_used(name)
+        return "dated"
+    if not _due(used, today):
+        return "skipped"
+    # Unlike disconnect() the profile first: if that fails, the session is still
+    # listed and the next night tries again. No waiting here, so no deadlock
+    # with a login that holds the profile and wants the session.
+    profile = manager.profile_dir(name)
+    if os.path.lexists(profile):
+        with sessions.locked(_profile_lock(profile), 0):
+            _delete_folder(profile)
+    sessions.remove_files(name)
+    return "deleted"
 
 
 def _release(holder: Any) -> None:

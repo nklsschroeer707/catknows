@@ -18,10 +18,12 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import os
+import re
 import secrets
 import sys
 import threading
 import time
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 
@@ -48,6 +50,18 @@ def _fernet():
     return Fernet(key.encode())
 
 
+class Stored(str):
+    """An account known only by the hash its files are named after, as the
+    nightly cleanup finds it in the folder. Every function here takes it in
+    place of a subject. Never built from anything a request carries."""
+
+
+def hashed(subject: str) -> str:
+    if isinstance(subject, Stored):
+        return str(subject)
+    return hashlib.sha256(subject.encode()).hexdigest()[:32]
+
+
 def _path(subject: str) -> Path:
     """File for this subject — hashed, so no user id ends up in a filename.
 
@@ -56,8 +70,7 @@ def _path(subject: str) -> Path:
     """
     if not subject:
         raise ValueError("no subject — the token carried no identity")
-    name = hashlib.sha256(subject.encode()).hexdigest()[:32]
-    return store_dir() / f"{name}.session"
+    return store_dir() / f"{hashed(subject)}.session"
 
 
 @contextlib.contextmanager
@@ -170,6 +183,7 @@ def save_login(subject: str, ticket: str, cookie_header: str, name: str = "") ->
     with locked(_path(subject).with_suffix(".lock"), 10):
         if not login_open(subject, ticket):
             return False
+        _mark_used(subject)
         save(subject, cookie_header)
         save_label(subject, name)
         _ticket_path(subject).unlink()
@@ -182,6 +196,66 @@ def close_login(subject: str, ticket: str) -> None:
         with locked(_path(subject).with_suffix(".lock"), 10):
             if login_open(subject, ticket):
                 _ticket_path(subject).unlink()
+
+
+# -- last use --------------------------------------------------------------------
+# PRIVACY.md §5: a stored session goes 12 months after its last use. The
+# session file's own time cannot say when that was: it changes when the server
+# refreshes the cookie, and does not when a refresh fails or there is no browser
+# profile. So the day (UTC, nothing finer) stands in a file of its own, written
+# when the person calls a tool or connects, never by a refresh.
+
+
+def _used_path(subject: str) -> Path:
+    return _path(subject).with_suffix(".used")
+
+
+def today() -> date:
+    return datetime.now(timezone.utc).date()
+
+
+def used_on(subject: str) -> date | None:
+    """The day of the last use. None: never noted, or the file is unreadable."""
+    try:
+        return date.fromisoformat(_used_path(subject).read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return None
+
+
+def _mark_used(subject: str) -> None:
+    """Whoever calls this holds the session's lock."""
+    p = _used_path(subject)
+    p.touch(0o600)
+    p.write_text(today().isoformat(), encoding="utf-8")
+
+
+def touch(subject: str) -> None:
+    """The person is using their session. Called on every tool call, writes once
+    a day. Never raises: a tool call must not fail over this note."""
+    try:
+        if used_on(subject) == today():
+            return
+        with locked(_path(subject).with_suffix(".lock"), 1):
+            if _path(subject).exists():  # disconnected meanwhile: leave nothing behind
+                _mark_used(subject)
+    except Exception as e:
+        print(f"catknows: last use of a session not noted: {type(e).__name__}", file=sys.stderr)
+
+
+def stored() -> list[Stored]:
+    """Everyone with a stored session, by hash."""
+    d = store_dir()
+    return [Stored(p.stem) for p in sorted(d.glob("*.session"))
+            if re.fullmatch(r"[0-9a-f]{32}", p.stem)] if d and d.is_dir() else []
+
+
+def login_running(subject: str) -> bool:
+    """Is a login window open for them? A ticket older than a day is left over
+    from a crash: no login lasts longer than minutes."""
+    try:
+        return time.time() - _ticket_path(subject).stat().st_mtime < 86400
+    except OSError:
+        return False
 
 
 def load(subject: str) -> str | None:
@@ -217,16 +291,21 @@ def delete(subject: str) -> bool:
 
     Disconnecting is remote_login.disconnect(): it also deletes the browser
     profile, which is signed in at Skool just the same."""
-    p = _path(subject)
     if not store_dir().is_dir():
         return False
-    with locked(p.with_suffix(".lock"), 10):
-        _label_path(subject).unlink(missing_ok=True)
-        _ticket_path(subject).unlink(missing_ok=True)
-        if not p.exists():
-            return False
-        p.unlink()
-        return True
+    with locked(_path(subject).with_suffix(".lock"), 10):
+        return remove_files(subject)
+
+
+def remove_files(subject: str) -> bool:
+    """The deleting itself. Whoever calls this holds the session's lock."""
+    for p in (_label_path(subject), _ticket_path(subject), _used_path(subject)):
+        p.unlink(missing_ok=True)
+    p = _path(subject)
+    if not p.exists():
+        return False
+    p.unlink()
+    return True
 
 
 # -- the connected account's name ----------------------------------------------
@@ -270,12 +349,14 @@ def _cli(argv: list[str]) -> int:
         catknows-session store <subject>    # cookie on stdin, never in argv
         catknows-session list
         catknows-session delete <subject>
+        catknows-session forget-unused [--delete]   # not used for 12 months
 
     Run as the service user on the box that holds the store. Reads stdin so
     the cookie stays out of the shell history and out of `ps`.
     """
-    usage = "usage: catknows-session {store <subject>|list|delete <subject>|self-check}"
-    if not argv or argv[0] not in ("store", "list", "delete", "self-check"):
+    usage = ("usage: catknows-session {store <subject>|list|delete <subject>|"
+             "forget-unused [--delete]|self-check}")
+    if not argv or argv[0] not in ("store", "list", "delete", "forget-unused", "self-check"):
         print(usage, file=sys.stderr)
         return 2
     cmd, rest = argv[0], argv[1:]
@@ -295,6 +376,14 @@ def _cli(argv: list[str]) -> int:
         # Subjects are hashed, so this can only ever count — by design.
         print(f"{len(files)} stored session(s) in {d}")
         return 0
+
+    if cmd == "forget-unused":
+        if rest not in ([], ["--delete"]):
+            print(usage, file=sys.stderr)
+            return 2
+        from .remote_login import forget_unused
+
+        return forget_unused(delete=bool(rest))
 
     if not rest:
         print(usage, file=sys.stderr)
@@ -319,6 +408,7 @@ def _cli(argv: list[str]) -> int:
         print("error: that has no auth_token= in it.", file=sys.stderr)
         return 1
     save(subject, cookie)
+    touch(subject)
     print(f"stored, encrypted, for subject {subject}")
     return 0
 

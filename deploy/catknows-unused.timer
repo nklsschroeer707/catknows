@@ -1,0 +1,11 @@
+# Runs catknows-unused.service once a night.
+
+[Unit]
+Description=catknows: nightly cleanup of Skool logins unused for 12 months
+
+[Timer]
+OnCalendar=*-*-* 03:50:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

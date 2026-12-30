@@ -408,6 +408,46 @@ perfectly normal, so refusing would lock out real users. Naming the account lets
 the person notice the case that actually matters — signing into the wrong Skool
 account.
 
+### Logins unused for 12 months
+
+PRIVACY.md §5 promises that a stored Skool session goes 12 months after its last
+use. A nightly timer keeps that promise: it deletes the stored session together
+with the browser profile. "Use" is a tool call or a login. The server notes the
+day (UTC) in `<hash>.used` next to the session; its own cookie refresh does not
+count. A session without a readable day starts its 12 months with the first run
+of the timer, so nobody is deleted too early. For sessions stored before this was
+deployed that means later than 12 months after their real last use.
+
+Once, after the deploy that brings `deploy/catknows-unused.*`:
+
+```bash
+# 1. The usual update (see "Updating"), with both restarts: the MCP server and
+#    the dashboard have to note the last use before anything is deleted by it.
+#    sessions.py changed, so the billing receiver needs its install run too.
+
+# 2. Dry run: counts only, writes nothing
+sudo -u catknows env $(grep -E '^CATKNOWS_(SESSION_DIR|PROFILE_DIR)=' /etc/catknows/env | xargs) \
+  /opt/catknows/.venv/bin/catknows-session forget-unused
+
+# 3. The timer (it passes --delete). Its first run dates the existing sessions.
+cp /opt/catknows/deploy/catknows-unused.service /opt/catknows/deploy/catknows-unused.timer /etc/systemd/system/
+systemctl daemon-reload && systemctl start catknows-unused.service
+journalctl -u catknows-unused -n 5 --no-pager   # deleted=0 dated=<all of them> failed=0
+systemctl enable --now catknows-unused.timer
+```
+
+* **Output:** counts, never who. `skipped`: a login window or a refresh was open,
+  next night again. `failed` (exit code 1): could not be deleted, tried again
+  every night, look at it when it stays.
+* **It refuses** (exit code 2, nothing deleted) when more than
+  `CATKNOWS_UNUSED_MAX` (100) would go at once, or when not a single session was
+  used in the last 30 days: then the clock is wrong or the server stopped noting
+  the last use (`last use of a session not noted` in the journal of
+  `catknows-mcp`). Twelve months after the first run many old sessions come due
+  in the same night.
+* A person whose login was deleted is told by the tools to connect Skool again.
+  Their catknows account stays.
+
 ## Outbound SMTP is blocked
 
 netcup blocks outbound 25, 465 and 587 (anti-spam). Verified on this box:
@@ -499,11 +539,16 @@ never reach the counter. The dry run counts nobody.
   before it are deleted on every count, at most once a day from any hosted
   tool call and at start (PRIVACY.md §2.8). By hand:
   `sudo -u catknows /opt/catknows/.venv/bin/python -m catknows.quota purge`.
-* **Deleting an account** (by email, PRIVACY.md §6): first, while the session is
-  still stored, `sudo -u catknows env $(grep -E '^CATKNOWS_SESSION_(DIR|KEY)=' /etc/catknows/env | xargs)
+* **Deleting an account** (by email, PRIVACY.md §6): first `sudo -u catknows env $(grep -E '^CATKNOWS_(SESSION_DIR|SESSION_KEY|PROFILE_DIR|QUOTA_DB)=' /etc/catknows/env | xargs)
   /opt/catknows/.venv/bin/python -m catknows.quota forget-account <keycloak id>`,
-  then delete the account in Keycloak. Unconfirmed accounts that the prune
-  timer deletes never have a row: tool calls need a confirmed email.
+  which deletes the free-request rows, the stored Skool session and the browser
+  profile. Then delete the account in Keycloak. Not the other way round, and only
+  once it printed "Skool login deleted" or "was not stored". "Was not stored"
+  means nobody connected Skool under this id: compare the id once more, a wrong
+  one looks the same. "NOT fully deleted": the browser was still in use, run it
+  again. Exit code 1 without that word only says that no free-request row could
+  be matched. Unconfirmed accounts that the prune timer deletes have none of
+  this: connecting Skool and tool calls need a confirmed email.
 * **Backups:** the file holds Skool ids. If `/var/lib/catknows` is backed up,
   keep those copies no longer than three months, or leave
   `free-requests.sqlite*` out (losing it only resets this month's counts).

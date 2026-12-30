@@ -559,6 +559,7 @@ def _get_client(free_request: bool = True):
             _forget_client(subject)
         if now is None:
             raise ToolRefusal(_NO_SESSION)
+        sessions.touch(subject)  # before the refresh below, which is no use by a person
 
         # Rebuild after _REFRESH_AGE_S so a long-lived process picks up
         # refreshed cookies instead of serving a client built days ago.

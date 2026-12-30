@@ -88,6 +88,10 @@ from, not a status report.
   user in `CATKNOWS_PROFILE_DIR`. It stays logged in to Skool, catknows does
   not encrypt it, and `refresh_cookie` uses it. Disconnecting has to delete
   the cookie and the profile; the public texts say so.
+- **Logins unused for 12 months are deleted** (`forget_unused` in
+  `remote_login.py`, nightly timer, PRIVACY §5). Only a tool call or a login
+  notes a use (`sessions.touch`), never the server's own refresh. Drop that
+  note and active people lose their login a year later.
 - **No login window in HTTP mode.** A server has no display: an expired
   session raises instead, pointing at `CATKNOWS_COOKIE` or a pre-seeded
   profile. Don't "fix" that by re-enabling the window.
