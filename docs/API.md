@@ -2357,6 +2357,25 @@ join-question list (`metadata.survey` in `about.json`, §6.3) shares the name
 and is dropped from raw About output with them; `get_join_questions` reads
 it from the raw payload before the scrub (§6.5d).
 
+### 6.7 Search across all public communities, and the help center: `catalog.skool.com/mcp`
+
+Skool's own read-only MCP server for AI assistants (public page at
+`catalog.skool.com`, in the MCP Registry as `com.skool/catalog` since
+2026-12-09). No account, key or cookie; it answers only what a signed-out
+visitor sees. `catknows/catalog.py` sends one JSON-RPC `tools/call` per
+question, without the user's session.
+
+| Tool there | Arguments | Result in `result.structuredContent` |
+|---|---|---|
+| `search_posts` | `words` (max 200), `language?`, `limit?` 1-10 | `posts[]`: title, snippet, group, group_display_name, group_id, posted_at, url |
+| `search_lessons` | `words`, `language?`, `limit?` 1-10 | `lessons[]`: title, course, module, group, group_display_name, group_id, url |
+| `search_help` | `words` | `articles[]`, at most 3: title, collection, summary, url |
+
+It also has `search_groups`, `get_group`, `list_categories`, `search_people`
+and `get_user`; catknows does not call them. A request without a `User-Agent`
+gets 403 from CloudFront (measured 2026-12-30). A 403 there says nothing about
+the Skool login.
+
 ---
 
 ## 7. Classroom: courses, folders, pages — read AND write

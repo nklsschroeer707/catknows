@@ -1153,6 +1153,22 @@ def search_community(community_slug: str, query: str, kind: str = "posts",
 
 
 @mcp.tool()
+def search_skool(query: str, kind: str = "posts", language: str = "", limit: int = 5) -> dict:
+    """Search all public Skool communities at once, or Skool's help center.
+
+    kind: "posts", "lessons" (open to every member) or "help" (how Skool works,
+    English, at most 3). Private communities never show up; inside one
+    community use search_community. language like "german", limit up to 10.
+    Every hit has a url.
+    """
+    from . import catalog
+
+    _get_client()  # same login and the same counting as every other tool
+    hits = catalog.search(query, kind, language=language, limit=limit)
+    return {"query": query, "kind": kind, "results": _jsonable(hits)}
+
+
+@mcp.tool()
 def search_members(community_slug: str, query: str, limit: int = 7, raw: bool = False) -> dict:
     """Find members of one community by name with Skool's @mention search: id, handle, name, points, level.
 
@@ -4619,7 +4635,7 @@ _READ_ONLY = {
     "get_member_profile", "get_follows", "get_community_about", "get_discovery",
     "get_discovery_rank", "get_community_report", "get_calendar", "get_classroom",
     "get_course_tree", "list_chat_channels", "read_dms", "list_my_communities",
-    "get_post", "get_video_transcript", "get_notifications", "search_community", "list_join_requests", "get_revenue_leaderboard", "get_leaderboard",
+    "get_post", "get_video_transcript", "get_notifications", "search_community", "search_skool", "list_join_requests", "get_revenue_leaderboard", "get_leaderboard",
     "search_members", "get_file_download_url", "get_community_rules", "get_community_levels",
     "get_join_questions",
 }

@@ -10,6 +10,14 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
+## 2026-12-30
+
+### Added
+- **`search_skool`**: search posts and lessons across all public Skool
+  communities at once, and Skool's help center. It asks Skool's own public
+  catalog (catalog.skool.com) without your login or cookies. Private
+  communities never show up there. 36 tools without the write switch, 76 with it.
+
 ## 2026-12-25
 
 ### Fixed
