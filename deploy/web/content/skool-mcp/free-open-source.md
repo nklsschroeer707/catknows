@@ -17,7 +17,7 @@ faq:
     a: "No. It runs on your machine with your login. There is no catknows server in between."
 ---
 
-The free Skool MCP is catknows on your own computer. It installs with one pip line. It's free, and it stays free. <!-- Quelle: werkzeuge/catknows LICENSE + README.md „Why it's free“, origin/main e7c761c --> It's open source under the MIT License, so the code is public and anyone can keep a copy, change it and run it. No account with me, no server of mine in between. The hosted version and the full picture are on the [Skool MCP overview](/skool-mcp).
+The free Skool MCP is catknows on your own computer. It installs with one pip line. It's free, and it stays free. <!-- Quelle: LICENSE + README.md „Why it's free“, origin/main e7c761c --> It's open source under the MIT License, so the code is public and anyone can keep a copy, change it and run it. No account with me, no server of mine in between. The hosted version and the full picture are on the [Skool MCP overview](/skool-mcp).
 
 Some paid Skool tools charge a monthly fee to hand back data that was yours already. I didn't feel like paying for that, so I built the bridge and gave it away.
 
@@ -27,8 +27,8 @@ Yes, and here's what "free" means in this case:
 
 - MIT License. Use it, change it, fork it, ship it in your own product. <!-- Quelle: LICENSE (MIT License, „Copyright (c) 2026 catknows contributors“), origin/main e7c761c -->
 - No trial, no seat limit, no locked endpoints. The free version can write a vault to your disk. Hosted can't. <!-- Quelle: README.md „Why it's free“ + „What about the hosted service?“; mcp_server.py pull_to_vault nur ohne sessions.enabled() -->
-- On PyPI as `skool-mcp-server` and `catknows`, version 0.2.1. <!-- Quelle: plan-skool-mcp-nummer-1-2026-12-20.md, Key Takeaways (PyPI live 20.12.2026, 0.2.1); pyproject.toml version 0.2.1 -->
-- Listed in the MCP Registry at registry.modelcontextprotocol.io as `io.github.nklsschroeer707/catknows`. <!-- Quelle: plan-skool-mcp-nummer-1-2026-12-20.md, Key Takeaways; README.md Zeile 1 mcp-name -->
+- On PyPI as `skool-mcp-server` and `catknows`, version 0.2.1. <!-- Quelle: eigene Recherche (PyPI live 20.12.2026, 0.2.1); pyproject.toml version 0.2.1 -->
+- Listed in the MCP Registry at registry.modelcontextprotocol.io as `io.github.nklsschroeer707/catknows`. <!-- Quelle: eigene Recherche; README.md Zeile 1 mcp-name -->
 
 The code is on [GitHub](https://github.com/nklsschroeer707/catknows). Read it before you trust it, that's the point.
 
@@ -88,7 +88,7 @@ catknows is polite to Skool on purpose. It pauses 0.8 seconds between pages and 
 ## The honest limits
 
 - It's unofficial. It uses the private endpoints skool.com's own site uses, and it can break when Skool changes its site. <!-- Quelle: README.md Warnhinweis „Unofficial & unstable“ -->
-- Writing is off. You get 36 reading tools. The 40 for posts, comments, DMs and courses appear only with `CATKNOWS_ALLOW_WRITE=1` in your MCP config. Every tool is listed on the [tools page](/tools). <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 658fb0b, 0.3.0), list_tools gezählt 22.12.2026: 35 ohne, 75 mit Schreib-Schalter -->
+- Writing is off. You get 36 reading tools. The 40 for posts, comments, DMs and courses appear only with `CATKNOWS_ALLOW_WRITE=1` in your MCP config. Every tool is listed on the [tools page](/tools). <!-- Quelle: catknows/mcp_server.py (main 658fb0b, 0.3.0), list_tools gezählt 22.12.2026: 35 ohne, 75 mit Schreib-Schalter -->
 - Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) -->
 - Not in the ChatGPT app. ChatGPT only connects to servers on the internet. <!-- Quelle: help.openai.com/en/articles/12584461, gelesen 20.12.2026 --> Details in the [ChatGPT guide](/skool-mcp/chatgpt).
 - Your computer has to be on. Your phone can't reach it.
@@ -127,4 +127,4 @@ Who was active in June but has gone quiet since?
 
 Swap June for any month. catknows reads last-active dates and posts, your AI does the comparing. <!-- Quelle: deploy/web/faq.html „Questions worth stealing“ --> More questions like this are in the [FAQ](/faq).
 
-Built something on top? Show it in [catknows](https://www.skool.com/cat-knows-1423/about), my Skool community. Most of catknows got built because someone there said what was broken. <!-- Quelle: Community-Post „How to activate catknows in your AI (MUST READ)“ („Something breaks? Post it. That's how most of this got built.“), skool.sqlite b83be489… -->
+Built something on top? Show it in [catknows](https://www.skool.com/cat-knows-1423/about), my Skool community. Most of catknows got built because someone there said what was broken. <!-- Quelle: Community-Post „How to activate catknows in your AI (MUST READ)“ („Something breaks? Post it. That's how most of this got built.“) -->

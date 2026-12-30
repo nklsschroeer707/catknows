@@ -19,7 +19,7 @@ faq:
 
 The Skool MCP for Claude is a connector you add yourself. catknows is my open-source Skool MCP server: once it's plugged in, Claude reads your Skool members, posts, comments and DMs and answers you in plain English. What it is and what it costs lives on the [Skool MCP overview](/skool-mcp). This page is only about Claude.
 
-You won't find catknows in Claude's connector directory, so you add it as your own custom connector. <!-- Quelle: raw/catknows-seo/2026-12-20/l-claude-chatgpt-verzeichnis.md (catknows nicht im Verzeichnis); Aufnahmekriterien bewusst nicht wiedergegeben (Gegenprüfung B5 Punkt 7) --> One community owner with 2,600+ members got it done "in a couple of minutes". <!-- Quelle: deploy/web/index.html Zitat 17.08.2026 „Got catknows connected to Claude in a couple of minutes“, origin/hosted-mcp c007683 -->
+You won't find catknows in Claude's connector directory, so you add it as your own custom connector. <!-- Quelle: Verzeichnis durchgesehen 20.12.2026 (catknows nicht dabei); Aufnahmekriterien bewusst nicht wiedergegeben --> One community owner with 2,600+ members got it done "in a couple of minutes". <!-- Quelle: deploy/web/index.html Zitat 17.08.2026 „Got catknows connected to Claude in a couple of minutes“, origin/hosted-mcp c007683 -->
 
 Pick the Claude you use:
 
@@ -41,7 +41,7 @@ You need a catknows account with Skool connected. Do that on [https://catknows.a
 https://mcp.catknows.app/mcp
 ```
 
-4. Leave the sign-in method on "OAuth", the one Claude detects. Click "Add". <!-- Quelle: wie oben; OAuth-Erkennung: l-claude-chatgpt-verzeichnis.md, curl mcp.catknows.app/mcp → 401 + resource_metadata, 20.12.2026 -->
+4. Leave the sign-in method on "OAuth", the one Claude detects. Click "Add". <!-- Quelle: wie oben; OAuth-Erkennung: selbst gemessen, curl mcp.catknows.app/mcp → 401 + resource_metadata, 20.12.2026 -->
 5. Click Connect and log in with your catknows account, not your Skool password.
 
 As of December 2026, custom connectors work on Free, Pro, Max, Ultra, Team and Enterprise. Free gets one custom connector. On Team and Enterprise, an Owner adds it under Organization settings, Connectors, and then everyone connects for themselves. <!-- Quelle: support.claude.com/en/articles/11175166, Abschnitte Verfügbarkeit + Team/Enterprise, gelesen 20.12.2026 -->
@@ -66,12 +66,12 @@ This one is free and runs on your machine. Install catknows first, the [free ope
 }
 ```
 
-On Windows the command ends in `.venv\Scripts\skool-mcp-server.exe`, with double backslashes in JSON. <!-- Quelle: werkzeuge/catknows README.md „Plug it into your AI (MCP)“, origin/main e7c761c -->
+On Windows the command ends in `.venv\Scripts\skool-mcp-server.exe`, with double backslashes in JSON. <!-- Quelle: README.md „Plug it into your AI (MCP)“, origin/main e7c761c -->
 
 4. Quit Claude Desktop completely and open it again. Closing the window isn't enough. <!-- Quelle: modelcontextprotocol.io connect-local-servers, Schritt 4, gelesen 20.12.2026 -->
 5. Ask your first question. A browser window opens once for the Skool login, then it stays quiet. <!-- Quelle: README.md, Abschnitt MCP („On the first tool call a browser window opens once“) -->
 
-Want Claude to post and DM for you too? Add `"env": { "CATKNOWS_ALLOW_WRITE": "1" }` under `command`. Without it Claude sees the 36 reading tools, with it all 75. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 658fb0b, 0.3.0), list_tools gezählt 22.12.2026: 35 ohne, 75 mit Schreib-Schalter --> Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) -->
+Want Claude to post and DM for you too? Add `"env": { "CATKNOWS_ALLOW_WRITE": "1" }` under `command`. Without it Claude sees the 36 reading tools, with it all 75. <!-- Quelle: catknows/mcp_server.py (main 658fb0b, 0.3.0), list_tools gezählt 22.12.2026: 35 ohne, 75 mit Schreib-Schalter --> Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) -->
 
 ## Way 3: Claude Code, one command
 
@@ -81,7 +81,7 @@ Hosted, no install:
 claude mcp add --transport http catknows https://mcp.catknows.app/mcp
 ```
 
-Then type `/mcp` inside Claude Code and log in in the browser. <!-- Quelle: code.claude.com/docs/en/mcp, Abschnitte „remote HTTP server“ + „Authenticating with OAuth“, gelesen 20.12.2026; Claude Code verbindet sich nachweislich mit hosted: hosted-catknows.jsonl clients „ClaudeCode“ 20.11. bis 19.12.2026 -->
+Then type `/mcp` inside Claude Code and log in in the browser. <!-- Quelle: code.claude.com/docs/en/mcp, Abschnitte „remote HTTP server“ + „Authenticating with OAuth“, gelesen 20.12.2026; Claude Code verbindet sich nachweislich mit hosted: eigene Tageszahlen, Client „ClaudeCode“ 20.11. bis 19.12.2026 -->
 
 Local, free:
 
@@ -95,7 +95,7 @@ Everything after `--` is the command that starts the server. <!-- Quelle: code.c
 
 ### Claude offers to open a website instead of using catknows
 
-In the support case I saw, Claude couldn't reach the connector and fell back to the browser. Check Settings, Connectors: if catknows says connect or reconnect, click it and log in again. Then make sure it's switched on in the "+" menu of that chat. <!-- Quelle: wiki/arbeit/catknows/catknows-hosted/support-seiten-update-und-anmeldung-2026-11-23.md, Nachtrag 13.12., Support-Fall 04.12.2026 -->
+In the support case I saw, Claude couldn't reach the connector and fell back to the browser. Check Settings, Connectors: if catknows says connect or reconnect, click it and log in again. Then make sure it's switched on in the "+" menu of that chat. <!-- Quelle: Support-Fall, Dezember 2026 -->
 
 ### "You've used all 25 free catknows requests for this month"
 

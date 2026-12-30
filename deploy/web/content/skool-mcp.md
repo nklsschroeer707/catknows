@@ -25,9 +25,9 @@ faq:
     a: "No. catknows is independent and unofficial, not affiliated with Skool. It only sees what your own Skool login sees."
 ---
 
-catknows is the unofficial Skool MCP. I built it so your AI can help you run your community. If you want one that works on your own community, use this one. You connect your own Skool login once, then ask Claude, ChatGPT or any AI that speaks MCP about your members, posts, comments and DMs. Free on your own computer. On my server in Germany you get 25 free requests a month, and unlimited is $7 a month. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), gelesen 20.12.2026; Antwort Titelfrage nach Gegenprüfung Punkt 8 -->
+catknows is the unofficial Skool MCP. I built it so your AI can help you run your community. If you want one that works on your own community, use this one. You connect your own Skool login once, then ask Claude, ChatGPT or any AI that speaks MCP about your members, posts, comments and DMs. Free on your own computer. On my server in Germany you get 25 free requests a month, and unlimited is $7 a month. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), gelesen 20.12.2026 -->
 
-Some paid Skool tools charge $99 a month or more. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md, Zeile Nr. 4 ($99 Standard, $299 Premium), 20.12.2026; bewusst ohne Gleichsetzung der Daten (Gegenprüfung Punkt 2) --> Hosted catknows starts free and is $7 a month for unlimited. Self-hosted is free.
+Some paid Skool tools charge $99 a month or more. <!-- Quelle: Preisvergleich anderer Skool-Werkzeuge ($99 Standard, $299 Premium), 20.12.2026; bewusst ohne Gleichsetzung der Daten --> Hosted catknows starts free and is $7 a month for unlimited. Self-hosted is free.
 
 ## What is a Skool MCP?
 
@@ -63,12 +63,12 @@ Before catknows writes anything, it gives your AI a draft and tells it to wait f
 You can check everything yourself:
 
 - The code is open source under the MIT licence, on [GitHub](https://github.com/nklsschroeer707/catknows). The hosted service runs the code you can read.
-- It's on PyPI as `skool-mcp-server` (and `catknows`), version 0.3.0. <!-- Quelle: plan-skool-mcp-nummer-1-2026-12-20.md, Protokoll A1-Rest + A4, 20.12.2026 -->
-- It's listed in the MCP Registry at registry.modelcontextprotocol.io as `io.github.nklsschroeer707/catknows`. <!-- Quelle: plan-skool-mcp-nummer-1-2026-12-20.md, Protokoll A4, 20.12.2026 -->
+- It's on PyPI as `skool-mcp-server` (and `catknows`), version 0.3.0. <!-- Quelle: eigene Recherche, 20.12.2026 -->
+- It's listed in the MCP Registry at registry.modelcontextprotocol.io as `io.github.nklsschroeer707/catknows`. <!-- Quelle: eigene Recherche, 20.12.2026 -->
 
 ## Is there a Skool API behind it?
 
-Only a private one: Skool's website runs on an undocumented API, and catknows uses it through your login, so you don't need an API key. What exists from Skool itself, and how to get its Zapier key, is on my [Skool API page](/skool-api). <!-- Quelle: skool-re-funktionskarte-community-settings-2026-11-12.md, Abschnitt 1.9 Plugin 6, 12.11.2026 -->
+Only a private one: Skool's website runs on an undocumented API, and catknows uses it through your login, so you don't need an API key. What exists from Skool itself, and how to get its Zapier key, is on my [Skool API page](/skool-api). <!-- Quelle: Skools Seitencode, 12.11.2026 -->
 
 ## What can you ask a Skool MCP?
 
@@ -128,15 +128,15 @@ https://mcp.catknows.app/mcp
 
 In Claude: open [claude.ai/customize/connectors](https://claude.ai/customize/connectors), click "+ Add", then "Add custom connector". Paste the address, click "Continue", then "Add" and Connect, and log in with your catknows account. <!-- wie skool-mcp/claude.md, Way 1, dort mit Quellen -->
 
-In ChatGPT: go to [chatgpt.com/plugins](https://chatgpt.com/plugins), click the plus button and pick "Add custom MCP server". Name it catknows, paste the address and log in with your catknows account. You don't need Developer Mode for this. It works on Business, Enterprise, Edu and Pro, in the browser only. Plus is unconfirmed. If you don't see "Add custom MCP server", your plan can't do it. <!-- Quelle: help.openai.com/en/articles/12584461 (Business, Enterprise/Edu), gelesen 30.12.2026; Pro: Rückmeldung eines zahlenden Mitglieds, 28.12.2026 -->
+In ChatGPT: go to [chatgpt.com/plugins](https://chatgpt.com/plugins), click the plus button and pick "Add custom MCP server". Name it catknows, paste the address and log in with your catknows account. You don't need Developer Mode for this. It works on Business, Enterprise, Edu and Pro, in the browser only. Plus is unconfirmed. If you don't see "Add custom MCP server", your plan can't do it. <!-- Quelle: help.openai.com/en/articles/12584461 (Business, Enterprise/Edu), gelesen 30.12.2026; Pro: Rückmeldung aus der Community, Dezember 2026 -->
 
-Do it once on a computer. After that, catknows is also there in the Claude phone app. Other AI apps that speak MCP can use the same address. <!-- Gegenprüfung Punkt 12: Gemini/Meta AI ohne Beleg für echten Gebrauch, darum nicht genannt -->
+Do it once on a computer. After that, catknows is also there in the Claude phone app. Other AI apps that speak MCP can use the same address. <!-- Gemini/Meta AI ohne Beleg für echten Gebrauch, darum nicht genannt -->
 
 Every Skool account gets 25 free requests a month on hosted, no community membership needed. For unlimited, you pay with Premium in [catknows](https://www.skool.com/cat-knows-1423/about), my Skool community. Use the same Skool account you connected to catknows. Skool takes the payment, so I never see your card.
 
 ### Self-hosted: free, with pip
 
-You need Python 3.10 or newer. <!-- Quelle: werkzeuge/catknows README.md Quick start (origin/main e7c761c), 20.12.2026 --> Works on macOS, Linux and Windows. On macOS or Linux:
+You need Python 3.10 or newer. <!-- Quelle: README.md Quick start (origin/main e7c761c), 20.12.2026 --> Works on macOS, Linux and Windows. On macOS or Linux:
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
@@ -183,7 +183,7 @@ Updating is `pip install -U skool-mcp-server`, or just tell your AI "update catk
 
 ## Which tools does the Skool MCP have?
 
-Run it yourself and catknows has 76 tools. Out of the box only the 36 reading tools are on. The 40 writing tools show up when you switch writing on, and until then your AI can't even see them. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 658fb0b, 0.3.0: 15 seltene Werkzeuge zu 4, get_community_report statt get_growth + get_admin_metrics), list_tools gezählt 22.12.2026: 35 ohne, 75 mit Schreib-Schalter -->
+Run it yourself and catknows has 76 tools. Out of the box only the 36 reading tools are on. The 40 writing tools show up when you switch writing on, and until then your AI can't even see them. <!-- Quelle: catknows/mcp_server.py (main 658fb0b, 0.3.0: 15 seltene Werkzeuge zu 4, get_community_report statt get_growth + get_admin_metrics), list_tools gezählt 22.12.2026: 35 ohne, 75 mit Schreib-Schalter -->
 
 | Area | Read (always on) | Write (with the switch) |
 |---|---|---|
@@ -197,7 +197,7 @@ Run it yourself and catknows has 76 tools. Out of the box only the 36 reading to
 | Notifications | `get_notifications`, `get_notification_settings` | `set_notification_setting` |
 | You and catknows | `login_to_skool` (self-hosted), `list_my_communities`, `update_catknows` (self-hosted), [`pull_to_vault`](/tools/pull-to-vault) (self-hosted) | `update_my_profile` |
 
-The hosted version has no vault export, because my server isn't allowed to write to your disk, and no login or update tool, because you connect Skool on https://catknows.app and I keep the server up to date. It has two tools of its own instead: one makes it forget your Skool login, one shows the upgrade card. <!-- Quelle: catknows/mcp_server.py (seo-website nach Merge tier-benefits, 20.12.2026): forget_skool_session nur bei sessions.enabled(), pull_to_vault nur ohne; show_upgrade nur hosted (upgrade_app.py, 21.12.2026), login_to_skool + update_catknows seit 22.12.2026 nur ohne sessions.enabled(), Zahl je Version auf /tools aus build-tools.py; früher gemessen hosted list_tools 83 vor set_tier_benefits (l-claude-chatgpt-verzeichnis.md) --> Every tool with what it does, and the count for each version, is on the [tools page](/tools).
+The hosted version has no vault export, because my server isn't allowed to write to your disk, and no login or update tool, because you connect Skool on https://catknows.app and I keep the server up to date. It has two tools of its own instead: one makes it forget your Skool login, one shows the upgrade card. <!-- Quelle: catknows/mcp_server.py (seo-website nach Merge tier-benefits, 20.12.2026): forget_skool_session nur bei sessions.enabled(), pull_to_vault nur ohne; show_upgrade nur hosted (upgrade_app.py, 21.12.2026), login_to_skool + update_catknows seit 22.12.2026 nur ohne sessions.enabled(), Zahl je Version auf /tools aus build-tools.py --> Every tool with what it does, and the count for each version, is on the [tools page](/tools).
 
 ### How writing stays safe
 
@@ -216,7 +216,7 @@ Test writing in a private community first. These posts and DMs go out as you.
 
 <!-- Quelle: deploy/web/faq.html Abschnitt „What does it cost?“ (origin/hosted-mcp c007683), 20.12.2026 -->
 
-As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md Zeilen Nr. 3, 4, 8 ($15 bis $299/Monat), 20.12.2026; Gegenprüfung Punkt 1 --> VIP is for people who want to chip in so everyone else doesn't have to.
+As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month. <!-- Quelle: Preisvergleich anderer Skool-Werkzeuge ($15 bis $299/Monat), 20.12.2026 --> VIP is for people who want to chip in so everyone else doesn't have to.
 
 Made your catknows account before 18 November 2026, 9am Berlin time? Then hosted is free for you. <!-- Quelle: deploy/web/faq.html Abschnitt „I signed up early“, 20.12.2026 --> If you cancel, hosted keeps working until your paid period ends. After that you are on the free plan with 25 requests a month, and you get one email. <!-- Quelle: catknows/billing.py (State.refused, MAIL_BODY) + quota.py, gelesen 30.12.2026 --> Your account and your Skool connection stay, and nothing gets deleted.
 
@@ -238,10 +238,10 @@ catknows uses Skool's private endpoints. It reads only what your account can see
 
 These numbers come from my own server and my own community:
 
-- 89 confirmed accounts on the hosted version, 63 of them with Skool connected, on 19 December 2026. <!-- Quelle: daten/vault/skool-mirror/trends/hosted-catknows.jsonl, Zeile 2026-12-19, Feld stand -->
-- 16,147 tool calls on my server in 30 days, from 20 November to 19 December 2026. <!-- Quelle: hosted-catknows.jsonl, Summe tool_aufrufe 20.11. bis 19.12.2026, nachgerechnet 20.12.2026 -->
-- By app in the same 30 days: Claude Cowork 5,788, Claude Code 3,594, ChatGPT 2,894, Codex 1,598, plus smaller clients and my own testing. <!-- Quelle: hosted-catknows.jsonl, Summe clients 20.11. bis 19.12.2026 (openai-mcp/1.0.0 = ChatGPT, openai-mcp (Codex) = Codex), nachgerechnet 20.12.2026; Rest 2.273 = PersonalAgent, ClaudeArtifacts, Claude-User, ClaudeAI, inkl. Eigentests (Gegenprüfung Punkt 7) -->
-- [The catknows community on Skool](https://www.skool.com/cat-knows-1423/about), where people share what they build with it, had 159 members on 20 December 2026. <!-- Quelle: daten/vault/skool-mirror/trends/catnose-community.jsonl, 2026-12-20 08:01 UTC -->
+- 89 confirmed accounts on the hosted version, 63 of them with Skool connected, on 19 December 2026. <!-- Quelle: eigene Tageszahlen, 19.12.2026 -->
+- 16,147 tool calls on my server in 30 days, from 20 November to 19 December 2026. <!-- Quelle: eigene Tageszahlen, Summe tool_aufrufe 20.11. bis 19.12.2026, nachgerechnet 20.12.2026 -->
+- By app in the same 30 days: Claude Cowork 5,788, Claude Code 3,594, ChatGPT 2,894, Codex 1,598, plus smaller clients and my own testing. <!-- Quelle: eigene Tageszahlen, Summe clients 20.11. bis 19.12.2026 (openai-mcp/1.0.0 = ChatGPT, openai-mcp (Codex) = Codex), nachgerechnet 20.12.2026; Rest 2.273 = PersonalAgent, ClaudeArtifacts, Claude-User, ClaudeAI, inkl. Eigentests -->
+- [The catknows community on Skool](https://www.skool.com/cat-knows-1423/about), where people share what they build with it, had 159 members on 20 December 2026. <!-- Quelle: eigene Tageszahlen, 20.12.2026 -->
 
 In the catknows community, the owner of a Skool community with 2,600+ members wrote on 17 August 2026: "Got catknows connected to Claude in a couple of minutes. … The part I appreciate most is that it's draft-first: it shows me the exact post before anything goes live." <!-- Quelle: deploy/web/index.html, Zitatblock Abschnitt proof (öffentlich auf catknows.app, ohne Namen), 20.12.2026 -->
 

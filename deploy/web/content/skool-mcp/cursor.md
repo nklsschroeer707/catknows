@@ -39,10 +39,10 @@ Heads up on names: Cursor's desktop app has been called Grok Build since 30 Nove
 }
 ```
 
-On Windows: `"C:\\path\\to\\.venv\\Scripts\\skool-mcp-server.exe"`. <!-- Quelle: werkzeuge/catknows README.md, MCP-Abschnitt, origin/main e7c761c -->
+On Windows: `"C:\\path\\to\\.venv\\Scripts\\skool-mcp-server.exe"`. <!-- Quelle: README.md, MCP-Abschnitt, origin/main e7c761c -->
 
 3. Save and restart Cursor. <!-- Quelle: docs.grok.com/build/agents-window/mcp, FAQ („For custom servers, update your local files and restart Grok Build.“), gelesen 20.12.2026 -->
-4. Open "Customize" in the sidebar. catknows should be there with a toggle. Switched off, it doesn't load at all. <!-- Quelle: docs.grok.com/build/agents-window/mcp, gelesen 20.12.2026 --> That menu comes from the docs for the new window. I haven't tested it there, so the classic editor may look a bit different. <!-- Gegenprüfung B5 Punkt 10: Customize nur für Agents Window belegt -->
+4. Open "Customize" in the sidebar. catknows should be there with a toggle. Switched off, it doesn't load at all. <!-- Quelle: docs.grok.com/build/agents-window/mcp, gelesen 20.12.2026 --> That menu comes from the docs for the new window. I haven't tested it there, so the classic editor may look a bit different. <!-- Customize nur für Agents Window belegt -->
 5. Ask in the agent chat. Cursor asks before every MCP tool call by default, and the arrow next to the tool name shows what it's about to send. <!-- Quelle: wie oben („asks for approval before using MCP tools“) -->
 
 The first call opens a browser window for the Skool login. Log in like always. After that the session sits in `~/.catknows/skool-profile` and later calls run without a window. <!-- Quelle: catknows/mcp_server.py Docstring + _profile_dir(), origin/main e7c761c -->
@@ -68,7 +68,7 @@ Reading is on, writing is off. To let the agent post, comment or DM, add an `env
 }
 ```
 
-Without the switch Cursor sees 36 tools, with it 76. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 658fb0b, 0.3.0), list_tools gezählt 22.12.2026: 35 ohne, 75 mit Schreib-Schalter --> Every write is a draft first, and a second call sends it. Cursor is what asks you in between, so keep its approval prompt on. Try it in a private community, these posts go out as you. Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) --> Every tool, read and write, is listed on the [tools page](/tools).
+Without the switch Cursor sees 36 tools, with it 76. <!-- Quelle: catknows/mcp_server.py (main 658fb0b, 0.3.0), list_tools gezählt 22.12.2026: 35 ohne, 75 mit Schreib-Schalter --> Every write is a draft first, and a second call sends it. Cursor is what asks you in between, so keep its approval prompt on. Try it in a private community, these posts go out as you. Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) --> Every tool, read and write, is listed on the [tools page](/tools).
 
 ## The editor trick: your community as files
 
@@ -98,6 +98,6 @@ After `pip install -U skool-mcp-server`, restart Cursor. A running server keeps 
 
 ## Hosted address in Cursor?
 
-Cursor's config takes a remote server by `url`. <!-- Quelle: docs.grok.com/build/agents-window/mcp („url“, „headers“) --> I haven't seen one Cursor connection on my hosted server yet, so I can't tell you it works. <!-- Quelle: skool-mirror/trends/hosted-catknows.jsonl, Feld clients 06.10. bis 19.12.2026: kein Cursor-/Grok-Build-Client --> If you try `https://mcp.catknows.app/mcp` in Cursor, tell me in [the catknows community](https://www.skool.com/cat-knows-1423/about) how it went.
+Cursor's config takes a remote server by `url`. <!-- Quelle: docs.grok.com/build/agents-window/mcp („url“, „headers“) --> I haven't seen one Cursor connection on my hosted server yet, so I can't tell you it works. <!-- Quelle: eigene Tageszahlen, Clients 06.10. bis 19.12.2026: kein Cursor-/Grok-Build-Client --> If you try `https://mcp.catknows.app/mcp` in Cursor, tell me in [the catknows community](https://www.skool.com/cat-knows-1423/about) how it went.
 
 Working in Claude Code instead? It's one command there, see the [Claude guide](/skool-mcp/claude). Running an agent on its own box? The [OpenClaw guide](/skool-mcp/openclaw) is for that. Other questions are answered in the [FAQ](/faq).

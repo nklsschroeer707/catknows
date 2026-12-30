@@ -21,7 +21,7 @@ faq:
     a: "No. catknows uses your normal Skool login. You log in once on Skool's own login page."
 ---
 
-No, Skool has no public API for reading your community data. Its website runs on a private, undocumented API, and the one API key Skool gives you belongs to its Zapier plugin. I built catknows, an open-source tool and Python library that uses your own Skool login, so Claude, ChatGPT or your own code can read your members, posts, comments and DMs. <!-- Quelle: werkzeuge/catknows docs/API.md Kopf + README.md (origin/main e7c761c), 20.12.2026; Zapier-Schlüssel: skool-re-funktionskarte-community-settings-2026-11-12.md Abschnitt 1.9 -->
+No, Skool has no public API for reading your community data. Its website runs on a private, undocumented API, and the one API key Skool gives you belongs to its Zapier plugin. I built catknows, an open-source tool and Python library that uses your own Skool login, so Claude, ChatGPT or your own code can read your members, posts, comments and DMs. <!-- Quelle: docs/API.md Kopf + README.md (origin/main e7c761c), 20.12.2026; Zapier-Schlüssel: Skools Seitencode -->
 
 ## Does Skool have an API?
 
@@ -33,7 +33,7 @@ I wrote down everything I found about those endpoints, with headers and JSON fie
 
 ## How to get a Skool API key
 
-If you need the key from Skool's own Zapier plugin, this is the way, as I read it from Skool's settings in November 2026: <!-- Quelle: skool-re-funktionskarte-community-settings-2026-11-12.md, Abschnitte 1.1 und 1.9 (aus Skools Seitencode), 12.11.2026 -->
+If you need the key from Skool's own Zapier plugin, this is the way, as I read it from Skool's settings in November 2026: <!-- Quelle: Skools Seitencode, 12.11.2026 -->
 
 1. Open your community's settings. You need to be an admin.
 2. Go to the Plugins tab.
@@ -58,7 +58,7 @@ No. catknows uses your normal Skool login. On the hosted version you type your p
 
 ## What catknows does instead
 
-catknows has 76 tools: 36 only read and are on by default, 40 write and appear only when you switch writing on. The hosted version leaves out the vault export, the login and the update tool, and has two tools of its own: one makes it forget your Skool login, one shows the upgrade card. The full list is on the [Skool MCP page](/skool-mcp#which-tools-does-the-skool-mcp-have). <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 658fb0b, 0.3.0), list_tools gezählt 22.12.2026: 35 ohne, 75 mit Schreib-Schalter; hosted 34/74 (test_hosted_catalog.py) -->
+catknows has 76 tools: 36 only read and are on by default, 40 write and appear only when you switch writing on. The hosted version leaves out the vault export, the login and the update tool, and has two tools of its own: one makes it forget your Skool login, one shows the upgrade card. The full list is on the [Skool MCP page](/skool-mcp#which-tools-does-the-skool-mcp-have). <!-- Quelle: catknows/mcp_server.py (main 658fb0b, 0.3.0), list_tools gezählt 22.12.2026: 35 ohne, 75 mit Schreib-Schalter; hosted 34/74 (test_hosted_catalog.py) -->
 
 You can use it four ways:
 
@@ -88,7 +88,7 @@ python -m catknows pull your-community-slug --vault ./MyVault
 
 ### Skool analytics
 
-Your AI can read your admin metrics, your growth chart, your Discovery rank and the leaderboards. It can also read the global revenue leaderboard, which lists the top 100 communities with their monthly recurring revenue. <!-- Quelle: werkzeuge/catknows README.md Abschnitt „What can it pull?“ (origin/main e7c761c), 20.12.2026 --> You can ask for a dashboard. I haven't tested every setup.
+Your AI can read your admin metrics, your growth chart, your Discovery rank and the leaderboards. It can also read the global revenue leaderboard, which lists the top 100 communities with their monthly recurring revenue. <!-- Quelle: README.md Abschnitt „What can it pull?“ (origin/main e7c761c), 20.12.2026 --> You can ask for a dashboard. I haven't tested every setup.
 
 Self-hosted, `python -m catknows.snapshot` writes your community's numbers to a file every time it runs. Put it on a schedule, and you get one file per run and can chart the growth yourself.
 
@@ -106,7 +106,7 @@ catknows is independent and unofficial, not affiliated with Skool. It drives you
 
 ## Price
 
-Self-hosted is free forever. Hosted gives every Skool account 25 free requests a month, and unlimited costs $7 a month or $77 a year, paid as Premium in the catknows community. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), 20.12.2026 --> As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md Zeilen Nr. 3, 4, 8 ($15 bis $299/Monat), 20.12.2026; Gegenprüfung Punkt 1 --> More on prices and accounts is in the [FAQ](/faq).
+Self-hosted is free forever. Hosted gives every Skool account 25 free requests a month, and unlimited costs $7 a month or $77 a year, paid as Premium in the catknows community. <!-- Quelle: deploy/web/faq.html (origin/hosted-mcp c007683), 20.12.2026 --> As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month. <!-- Quelle: Preisvergleich anderer Skool-Werkzeuge ($15 bis $299/Monat), 20.12.2026 --> More on prices and accounts is in the [FAQ](/faq).
 
 ## About the author
 

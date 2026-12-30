@@ -358,7 +358,7 @@ def peek(skool_id: str, now: datetime | None = None, limit: int = FREE_LIMIT) ->
 
 
 # -- what the person reads ----------------------------------------------------
-# Niklas' voice (vault: niklas-stimme): plain, warm, first person, ":)" and no
+# Niklas' voice: plain, warm, first person, ":)" and no
 # dashes. The AI client passes these on, so they name the link in full.
 
 
