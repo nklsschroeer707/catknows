@@ -535,6 +535,16 @@ footer .unofficial { color: var(--brand); }
 .lede { font-size: 0.86rem; line-height: 1.5; color: #CFC8C1; margin: 4px 0 6px; max-width: 46ch; }
 .lede a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 .works-line { font-family: var(--mono); font-size: 0.68rem; color: var(--dim); margin-top: 4px; }
+.guides {
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px;
+  font-family: var(--mono); font-size: 0.74rem; color: #CFC8C1;
+}
+.guides a {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: var(--ink); text-underline-offset: 3px;
+}
+.guides a:hover { color: var(--brand); }
+.guides .works-line { margin: 0; }
 .faqline {
   text-align: center; margin-top: 20px;
   font-family: var(--mono); font-size: 0.7rem; color: var(--dim);
@@ -764,7 +774,7 @@ input, textarea { cursor: text; }
     <li><span>Create an account</span></li>
     <li><span>Connect Skool</span></li>
     <li>
-      <span>Add it to your AI</span>
+      <span>Last, add it to your AI</span>
       <button type="button" class="copy" id="copy-mcp"
               data-url="https://mcp.catknows.app/mcp">
         <code>https://mcp.catknows.app/mcp</code>
@@ -780,7 +790,15 @@ input, textarea { cursor: text; }
   <!-- Only AI apps with a measured connection (vault gemini-dcr, 17.11.2026).
        Add one when its first real connection shows up, not before. -->
   <p class="works-line">Works with Claude, ChatGPT, Gemini and Meta AI.
-     ChatGPT needs a Business, Enterprise or Edu plan, in the browser.</p>
+     ChatGPT needs a Business, Enterprise or Edu plan.
+     You set it up once, in a browser on a computer.</p>
+  <nav class="guides" aria-label="Setup guides">
+    <span>Step by step:</span>
+    <a href="/skool-mcp/claude">Claude</a>
+    <a href="/skool-mcp/chatgpt">ChatGPT</a>
+    <a href="/skool-mcp/cursor">Cursor</a>
+    <span class="works-line">No guide for Gemini and Meta AI yet.</span>
+  </nav>
 </main>
 
 </div>
@@ -974,7 +992,7 @@ input, textarea { cursor: text; }
       <p class="modal-note">You type your password on Skool's own login page, in a
         browser on my server. It passes through my server and is never stored.
         I keep the login session, so your AI stays connected. Disconnect deletes it.</p>
-      <p class="modal-note">ChatGPT needs a Business, Enterprise or Edu plan, and you add catknows in the browser, not in the phone app.</p>
+      <p class="modal-note">After this you add catknows to your AI once, in a browser on a computer. ChatGPT needs a Business, Enterprise or Edu plan.</p>
       <p><button class="acct-btn" id="sstart" type="button">Log in to Skool</button></p>
     </div>
     <div id="slive" hidden>

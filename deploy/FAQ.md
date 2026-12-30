@@ -62,8 +62,8 @@ result says so instead of pretending it saw everything.
 
 ### Phones
 
-The streamed Skool login is happiest in a desktop browser. Everything after
-that first connection works anywhere your AI does.
+The streamed Skool login is happiest in a desktop browser, and you add catknows
+to your AI there too. After that it is also in the Claude phone app.
 
 ## What does it cost?
 

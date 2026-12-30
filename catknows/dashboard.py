@@ -872,6 +872,7 @@ margin-bottom:12px;overflow-wrap:anywhere;user-select:all}}
 .how{{margin:16px 0 0 1.1em;color:#CFC8C1;font-size:.92rem}}
 .how li{{margin-bottom:8px}}
 .how strong{{color:var(--ink)}}
+.how .tap{{display:inline-block;padding:10px 0;min-height:44px}}
 .step + .step{{margin-top:30px;padding-top:24px;border-top:1px solid var(--line)}}
 /* Deleting sits apart: next to the big button it was 0 pixels away. */
 .apart{{margin:40px 0 0}}
@@ -1013,8 +1014,9 @@ def _page_connect(email: str, stored: bool, skool: str = "", cleared: bool = Tru
               "It passes through my server and is never stored. "
               "I keep the login session, so your AI stays connected. Disconnect deletes it.</p>"
               '<p><strong>Which AI do you use?</strong> Claude works, the free plan too. '
-              'ChatGPT needs a Business, Enterprise or Edu plan, and you add catknows in the browser, '
-              'not in the phone app.</p>'
+              'ChatGPT needs a Business, Enterprise or Edu plan.</p>'
+              '<p><strong>You need a computer once:</strong> you add catknows to your AI in a browser there. '
+              'After that it is in the Claude phone app too.</p>'
               '<p><button id="go">Log in to Skool</button></p></div>' + LOGIN_LIVE + '</div>')
     body = (f'{_panel(email, stored, skool, cleared, paused)}<h1>{title}</h1>'
             f'<div class="sub">Signed in as {escape(email or "your account")} &middot; '
@@ -1044,14 +1046,18 @@ NEXT_STEPS = """
     <ul class="how">
       <li><strong>Claude:</strong> open
         <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Connectors</a>
-        on a computer, click &ldquo;+ Add&rdquo;, then &ldquo;Add custom connector&rdquo;, and paste.</li>
+        on a computer, click &ldquo;+ Add&rdquo;, then &ldquo;Add custom connector&rdquo;, and paste.<br>
+        <a class="tap" href="/skool-mcp/claude">Every click for Claude</a></li>
       <li><strong>ChatGPT</strong> (Business, Enterprise or Edu, in the browser): open
         <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener">Plugins</a>,
-        click the plus, then &ldquo;Add custom MCP server&rdquo;, and paste.</li>
-      <li>It asks you to log in: use your catknows account, not your Skool password.
-        <a href="/skool-mcp">Every click, and other AI apps</a></li>
+        click the plus, then &ldquo;Add custom MCP server&rdquo;, and paste.<br>
+        <a class="tap" href="/skool-mcp/chatgpt">Every click for ChatGPT</a></li>
+      <li>It asks you to log in: use your catknows account, not your Skool password.<br>
+        <a class="tap" href="/skool-mcp#how-to-set-up-a-skool-mcp">Another AI app?</a></li>
     </ul></div>
   <div class="step"><h2>Then ask your first question</h2>
+    <p>In Claude, open a new chat, click +, then Connectors, and switch catknows on.
+      In ChatGPT, type @ and pick catknows.</p>
     <p class="say" id="question">What needs me on Skool today?</p>
     <button class="ghost" id="copy-question">Copy the question</button>{cost}</div>
   <div id="copied" class="login-msg" role="status"></div>

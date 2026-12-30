@@ -126,7 +126,7 @@ Step by step for each app:
 https://mcp.catknows.app/mcp
 ```
 
-In Claude: on claude.ai, click your name at the bottom left, then Settings, Connectors and Add custom connector. Name it catknows, paste the address, click Add and Connect, then log in with your catknows account.
+In Claude: open [claude.ai/customize/connectors](https://claude.ai/customize/connectors), click "+ Add", then "Add custom connector". Paste the address, click "Continue", then "Add" and Connect, and log in with your catknows account. <!-- wie skool-mcp/claude.md, Way 1, dort mit Quellen -->
 
 In ChatGPT: go to [chatgpt.com/plugins](https://chatgpt.com/plugins), click the plus button and pick "Add custom MCP server". Name it catknows, paste the address and log in with your catknows account. You don't need Developer Mode for this. As of December 2026, OpenAI lists custom MCP servers for Business and Enterprise/Edu, in the browser only. If you don't see the button, your plan can't do it. <!-- Quelle: help.openai.com/en/articles/12584461 + developers.openai.com/api/docs/guides/developer-mode, gelesen 20.12.2026 (Gegenprüfung B5 Punkt 3 und 9) -->
 
@@ -251,7 +251,7 @@ In the catknows community, the owner of a Skool community with 2,600+ members wr
 - Video transcripts work for videos hosted on Skool. Videos from YouTube, Loom or Vimeo have no transcript to fetch.
 - Answers are cached for up to ten minutes, so a number you just changed can lag a little. Any write clears the cache.
 - One call returns at most a few hundred rows. When a list was cut short, the result says so.
-- The streamed Skool login works best in a desktop browser. Everything after that works wherever your AI does.
+- The streamed Skool login works best in a desktop browser, and you add catknows to your AI there too. After that it's also in the Claude phone app.
 
 <!-- Quelle Liste (zehn Minuten, einige hundert Zeilen): deploy/web/faq.html Abschnitt „What it can’t do“, 20.12.2026 -->
 
