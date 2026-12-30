@@ -44,22 +44,6 @@ FETCH_TIMEOUT_S = 30
 MAX_RETRIES_202 = 3          # Skool ISR returns 202 while a page is still building
 RETRY_202_DELAY_S = 2
 
-# CloudFront blocks a burst of reads with a bare "Request blocked." 403 (no
-# Retry-After, no WAF action header) — the same status a dead session gets, so
-# only the body tells them apart. Measured 2026-08-17 on hoomans comments:
-#
-#   ungoverned (~4.5 req/s)  -> blocked at call #169 after 37s
-#   0.35s apart (~1.8 req/s) -> blocked at call #167 after 92s
-#   1.0s apart (~0.8 req/s)  -> all 200 calls passed, 241s
-#
-# Same cut-off at half the rate: it is a refilling budget of ~165 reads, NOT a
-# per-second rate. Pacing is therefore the fix and the retry below is only the
-# net — a block clears after roughly a minute, so short backoffs just knock on
-# a closed door (2/4/8/15s all still 403, 30s later recovered).
-_WAF_BLOCK_MARKER = "Request blocked"
-MAX_RETRIES_WAF = 2
-RETRY_WAF_DELAY_S = 30
-
 # Successful GETs are cached in-process so repeated research doesn't re-hit
 # Skool. CATKNOWS_CACHE_TTL (seconds) overrides; 0 disables. Chat channels and
 # notifications are never cached ("what just happened?" must be live), nor
@@ -220,9 +204,16 @@ def turned_away(e: BaseException) -> bool:
 # answers 200 across all privacy levels.
 _NOT_PERMITTED_MARKER = "action not permitted"
 
+# CloudFront's own block page (HTML, no Skool answer). Measured 2026-08-17 on
+# comments: after about 165 reads in a short time, whether 4.5 or 1.8 a second;
+# 200 reads 1 s apart all passed. So it is a budget, and pacing is the fix.
+# It clears by itself after a minute or so, but catknows does not ask again:
+# after a 401/403/429 nothing more goes out (docs/GUARDRAILS.md section 6).
+_WAF_BLOCK_MARKER = "request blocked"
+
 
 def _auth_rejected(code: int, url: str, body: str = "") -> SkoolHTTPError:
-    """The 401/403 error. Two very different causes share these codes.
+    """The 401/403 error. Three very different causes share these codes.
 
     A stored session's WAF token ages even while the year-long login stays
     valid, and AWS WAF then rejects the paginated/filtered endpoints first
@@ -230,7 +221,8 @@ def _auth_rejected(code: int, url: str, body: str = "") -> SkoolHTTPError:
     202-challenges/403s). But Skool ALSO answers 401 ``action not permitted``
     when the login is perfectly fine and the account simply isn't in the
     community. Telling a user to re-login for that sends them in circles, so
-    the body decides which advice we give.
+    the body decides which advice we give. The third is CloudFront's block after
+    a burst of reads: waiting helps, a new login does not.
     """
     if _NOT_PERMITTED_MARKER in body.lower():
         return SkoolHTTPError(
@@ -240,6 +232,15 @@ def _auth_rejected(code: int, url: str, body: str = "") -> SkoolHTTPError:
             "it, or connecting the account that is in it, is the fix — "
             "re-logging in will not change this. Public info (about, "
             "discovery) works without membership.",
+            code,
+        )
+    if code == 403 and _WAF_BLOCK_MARKER in body.lower():
+        return SkoolHTTPError(
+            f"HTTP 403 on {url} — Skool blocked this request, most likely "
+            "because too many came in a short time. catknows stopped and did "
+            "not ask again. Do not retry right away: tell the user, wait a few "
+            "minutes, then ask for less at once. The Skool login is probably "
+            "fine; reconnect it only if this is still there later.",
             code,
         )
     return SkoolHTTPError(
@@ -877,10 +878,7 @@ class SkoolHTTP:
         shown, secret = _url_for_error(url)
         path = urlsplit(url).path
         last_err = "unknown"
-        waf_waits = 0
-        attempt = 0
-        while True:
-            attempt += 1
+        for attempt in range(1, MAX_RETRIES_202 + 1):
             failed: RequestException | None = None
             try:
                 resp = self._http.get(url, headers=headers, timeout=FETCH_TIMEOUT_S)
@@ -893,15 +891,6 @@ class SkoolHTTP:
             code = resp.status_code
             body = resp.text
 
-            if code == 403 and _WAF_BLOCK_MARKER in body and waf_waits < MAX_RETRIES_WAF:
-                # Burst budget spent, not a dead session (a stale session gets a
-                # 403 without this marker). Sit out the block instead of burning
-                # the caller's whole pull on one hot minute.
-                waf_waits += 1
-                attempt -= 1  # a wait is not an ISR attempt
-                last_err = "HTTP 403 blocked (rate)"
-                time.sleep(RETRY_WAF_DELAY_S)
-                continue
             if code == 401 or code == 403:
                 raise _auth_rejected(code, shown, body)
             if code == 429:

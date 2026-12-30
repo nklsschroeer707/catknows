@@ -43,6 +43,13 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   regular member does (`members_capped_by_role`).
 - The `moderate-community` skill changed, so your client asks you to approve
   it once more.
+- **When Skool blocks a burst of reads, the error says so** and tells your AI
+  to wait. It used to suggest a new login, which does not help there.
+
+### Hosted (catknows.app)
+- **After a block from Skool (403) catknows no longer asks again by itself.**
+  It used to wait 30 seconds and ask up to two more times. Now it stops at once,
+  as the version on your own computer does.
 
 ## 2026-12-25 (on PyPI with 0.3.1)
 

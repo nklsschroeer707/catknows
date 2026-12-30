@@ -468,66 +468,43 @@ def test_vault_pull_paces_comment_fetches():
     assert unpaced == [], "include_comments=False must not pace anything"
 
 
-def test_waf_block_is_waited_out_but_dead_session_is_not():
-    """CloudFront's burst 403 carries 'Request blocked' and heals after ~60s;
-    a stale session's 403 does not and must fail fast. Bodies copied from a
-    live block (2026-08-17) and from _auth_rejected's own path."""
+def test_a_403_is_never_asked_again():
+    """After a 403 nothing more goes out (GUARDRAILS section 6), and the error
+    says what to do: wait after CloudFront's block, reconnect a stale session.
+    Block page copied from a live block (2026-08-17)."""
     import catknows.http as H
 
     BLOCK = ('<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">\n'
              "<HTML><HEAD><TITLE>ERROR: The request could not be satisfied</TITLE>\n"
              "</HEAD><BODY><H1>403 ERROR</H1>\nRequest blocked.\n</BODY></HTML>")
-
-    def _client(bodies):
-        c = H.SkoolHTTP.__new__(H.SkoolHTTP)
-        c._cache, c._profile = {}, {"ua": "t", "lang": "en", "sec_ch_ua": ""}
-        c._cookie_header = lambda: "t"
-        c.calls = []
-
-        class Resp:
-            def __init__(s, code, body):
-                s.status_code, s.text = code, body
-
-        def get(url, headers=None, timeout=None):
-            code, body = bodies[min(len(c.calls), len(bodies) - 1)]
-            c.calls.append(url)
-            return Resp(code, body)
-
-        c._http = type("T", (), {"get": staticmethod(get)})()
-        return c
-
     slept: list[float] = []
     real_sleep = H.time.sleep
     H.time.sleep = slept.append
     try:
-        # Blocked twice, then served: the pull survives instead of losing 543.
-        c = _client([(403, BLOCK), (403, BLOCK), (200, '{"ok":1}')])
-        assert c._get_with_retry("https://x/y", {}) == {"ok": 1}
-        assert len(c.calls) == 3, c.calls
-        assert slept == [H.RETRY_WAF_DELAY_S] * 2, slept
+        for api2 in (False, True):
+            for body, must, never in ((BLOCK, "wait a few minutes", "gone stale"),
+                                      ('{"error":"forbidden"}', "gone stale", "wait a few minutes"),
+                                      ("", "gone stale", "wait a few minutes")):
+                calls = []
 
-        # A stale session 403 has no marker: fail immediately, no waiting.
-        slept.clear()
-        c = _client([(403, '{"error":"forbidden"}')])
-        try:
-            c._get_with_retry("https://x/y", {})
-        except H.SkoolHTTPError as e:
-            assert e.status == 403 and "gone stale" in str(e), e
-        else:
-            raise AssertionError("a stale-session 403 must raise")
-        assert slept == [], slept
-        assert len(c.calls) == 1, c.calls
+                def get(url, headers=None, timeout=None):
+                    calls.append(url)
+                    # A second request would be served: asking again must show.
+                    first = len(calls) == 1
+                    return type("R", (), {"status_code": 403 if first else 200,
+                                          "text": body if first else '{"ok":1}'})()
 
-        # A block that never clears still raises rather than looping forever.
-        slept.clear()
-        c = _client([(403, BLOCK)])
-        try:
-            c._get_with_retry("https://x/y", {})
-        except H.SkoolHTTPError as e:
-            assert e.status == 403, e
-        else:
-            raise AssertionError("an unending block must raise")
-        assert len(slept) == H.MAX_RETRIES_WAF, slept
+                c = H.SkoolHTTP.__new__(H.SkoolHTTP)
+                c._cache = {}
+                c._http = type("T", (), {"get": staticmethod(get)})()
+                try:
+                    c._get_with_retry("https://x/y", {}, api2=api2)
+                except H.SkoolHTTPError as e:
+                    assert e.status == 403 and H.turned_away(e), e
+                    assert must in str(e) and never not in str(e), e
+                else:
+                    raise AssertionError("a 403 must raise")
+                assert len(calls) == 1 and slept == [], (calls, slept)
     finally:
         H.time.sleep = real_sleep
 
