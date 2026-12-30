@@ -25,6 +25,7 @@ import contextlib
 import json
 import logging
 import os
+import re
 import shutil
 import sys
 import time
@@ -140,10 +141,11 @@ class LoginManager:
         Named after a hash of the subject for the same reason the session store
         is: no user id in a path, and no way to escape the base directory.
         """
-        base = Path(
-            os.environ.get("CATKNOWS_PROFILE_DIR", "/var/lib/catknows/skool-profile")
-        )
-        return base / sessions.hashed(subject)
+        return self.profiles_root() / sessions.hashed(subject)
+
+    @staticmethod
+    def profiles_root() -> Path:
+        return Path(os.environ.get("CATKNOWS_PROFILE_DIR", "/var/lib/catknows/skool-profile"))
 
     async def _reap(self) -> None:
         """Drop sessions past their TTL. Called before every admission check.
@@ -565,6 +567,31 @@ def _file_newer(name: sessions.Stored, today: date) -> bool:
     return saved is not None and saved <= today and not _due(saved, today)
 
 
+# A profile without a session is left from a disconnect that was cut off. Nobody
+# can use it any more, but it is signed in at Skool. A week is far more than any
+# login or refresh takes.
+LEFT_OVER_DAYS = 7
+
+
+def _left_over_profiles() -> list[sessions.Stored]:
+    """Profile folders without a session in which nothing was written for a week."""
+    root = manager.profiles_root()
+    names = [sessions.Stored(p.name) for p in sorted(root.glob("*"))
+             if re.fullmatch(r"[0-9a-f]{32}", p.name)] if root.is_dir() else []
+    return [n for n in names if sessions.stamp(n) is None and _untouched(manager.profile_dir(n))]
+
+
+def _untouched(profile: Path) -> bool:
+    """Chromium writes deep inside, so the folder's own date is not enough."""
+    limit = time.time() - LEFT_OVER_DAYS * 86400
+    try:
+        return profile.lstat().st_mtime < limit and all(
+            os.lstat(os.path.join(at, f)).st_mtime < limit
+            for at, dirs, files in os.walk(profile) for f in dirs + files)
+    except OSError:
+        return False  # something is changing in there right now
+
+
 def forget_unused(delete: bool = False) -> int:
     """Skool logins nobody has used for 12 months (PRIVACY.md §5): cookie and
     browser profile. Without ``delete`` it only counts and writes nothing.
@@ -573,6 +600,7 @@ def forget_unused(delete: bool = False) -> int:
 
     A session without a readable day (stored before the day was noted, broken
     file, a day in the future) starts its 12 months with the first deleting run.
+    Profiles without a session go as well (_left_over_profiles).
     """
     today = sessions.today()
     names = sessions.stored()
@@ -581,9 +609,11 @@ def forget_unused(delete: bool = False) -> int:
     old = [n for n in names if _due(used[n], today)]
     due = [n for n in old if not _file_newer(n, today)]
     undated = [n for n in names if used[n] is None]
+    left_over = _left_over_profiles()
     recent = sum(1 for d in used.values() if d and d >= today - timedelta(days=30))
     print(f"sessions={len(names)} used_last_30d={recent} no_date={len(undated)} "
-          f"unused_12_months={len(due)} but_file_newer={len(old) - len(due)}")
+          f"unused_12_months={len(due)} but_file_newer={len(old) - len(due)} "
+          f"profiles_left_over={len(left_over)}")
     if len(old) > len(due):
         print("but_file_newer: the last use is over 12 months ago, but the session was written since. "
               "Kept. The server may have stopped noting the last use, look at its journal", file=sys.stderr)
@@ -597,8 +627,12 @@ def forget_unused(delete: bool = False) -> int:
     if not delete:
         return 0
     steady = bool(names) and _clock_is_steady(today)
-    if len(due) > MAX_UNUSED:
-        print(f"refusing: {len(due)} is above CATKNOWS_UNUSED_MAX={MAX_UNUSED}", file=sys.stderr)
+    if len(left_over) > len(names):
+        print("refusing: more profiles without a session than sessions. "
+              "Is CATKNOWS_SESSION_DIR the right folder?", file=sys.stderr)
+        return 2
+    if (most := max(len(due), len(left_over))) > MAX_UNUSED:
+        print(f"refusing: {most} is above CATKNOWS_UNUSED_MAX={MAX_UNUSED}", file=sys.stderr)
         return 2
     if due and not recent:
         # A clock that jumped, or a server that stopped noting the last use.
@@ -610,11 +644,12 @@ def forget_unused(delete: bool = False) -> int:
               "Check the clock; it goes on by itself", file=sys.stderr)
         return 2
 
-    n = dict.fromkeys(("deleted", "dated", "skipped", "failed"), 0)
-    for name in due + undated:
+    n = dict.fromkeys(("deleted", "dated", "skipped", "failed", "profiles"), 0)
+    for name in due + undated + left_over:
         try:
             with sessions.locked(sessions._path(name).with_suffix(".lock"), 10):
-                n[_forget_if_unused(name, today, steady)] += 1
+                n[_forget_left_over(name) if name in left_over
+                  else _forget_if_unused(name, today, steady)] += 1
         except TimeoutError:
             n["skipped"] += 1  # a browser is on that profile: next night
         except OSError as e:
@@ -646,6 +681,19 @@ def _forget_if_unused(name: sessions.Stored, today: date, steady: bool) -> str:
             _delete_folder(profile)
     sessions.remove_files(name)
     return "deleted"
+
+
+def _forget_left_over(name: sessions.Stored) -> str:
+    """One profile without a session, under the session's lock. Looks again first."""
+    profile = manager.profile_dir(name)
+    if sessions.login_running(name) or sessions.stamp(name) is not None:
+        return "skipped"
+    with sessions.locked(_profile_lock(profile), 0):
+        if not _untouched(profile):
+            return "skipped"
+        _delete_folder(profile)
+    sessions.remove_files(name)
+    return "profiles"
 
 
 def _release(holder: Any) -> None:

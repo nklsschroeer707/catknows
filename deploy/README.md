@@ -462,6 +462,10 @@ systemctl enable --now catknows-unused.timer
   not noted` in the journal of `catknows-mcp`. Restoring sessions from a backup
   without their file dates (`cp` without `-p`) looks the same and delays their end
   by up to 12 months, once.
+* **`profiles_left_over`**: browser profiles without a session, left from a
+  disconnect that was cut off, in which nothing was written for a week. The dry run
+  only counts them, the timer deletes them (`profiles=`). More of them than
+  sessions: it refuses, then `CATKNOWS_SESSION_DIR` is probably wrong.
 * **The clock:** the service waits for `time-sync.target`. That works only with
   `systemctl enable systemd-time-wait-sync` (systemd-timesyncd) or `chrony-wait`.
 * A person whose login was deleted is told by the tools to connect Skool again.

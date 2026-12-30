@@ -184,8 +184,8 @@ def test_says_nobody():
 def test_empty_or_missing_store():
     with tempfile.TemporaryDirectory() as d, \
             patch.dict(os.environ, {**env_for(d), "CATKNOWS_NOTE_LAST_USE": "1"}):
-        assert run("--delete") == (0, "sessions=0 used_last_30d=0 no_date=0 unused_12_months=0 but_file_newer=0\n"
-                                      "deleted=0 dated=0 skipped=0 failed=0\n")
+        assert run("--delete") == (0, "sessions=0 used_last_30d=0 no_date=0 unused_12_months=0 but_file_newer=0 profiles_left_over=0\n"
+                                      "deleted=0 dated=0 skipped=0 failed=0 profiles=0\n")
         assert not list(Path(d).iterdir()), "created something"
         with patch.dict(os.environ, {"CATKNOWS_SESSION_DIR": ""}):
             assert run("--delete")[0] == 1
@@ -309,6 +309,72 @@ def test_two_quiet_weeks_first():
             user("over", "2025-01-01")
             remote_login._runs_file().write_text(broken)
             assert run("--delete")[0] == 2 and there("over"), broken
+
+
+# -- profiles without a session ------------------------------------------------------------
+
+def leftover(sub, days):
+    """A signed-in profile whose session is gone: a disconnect that was cut off."""
+    p = user(sub)
+    sessions._path(sub).unlink()
+    at = time.time() - days * 86400
+    for f in (p / "Default" / "Cookies", p / "Default", p):
+        os.utime(f, (at, at))
+    return p
+
+
+def test_a_profile_without_a_session_goes():
+    with store() as d:
+        user("here", "2026-12-01")
+        old, new, used = leftover("old", 40), leftover("new", 2), leftover("just-used", 40)
+        os.utime(used / "Default" / "Cookies")  # only a file deep inside is fresh
+        before = files(d)
+        code, said = run()
+        assert code == 0 and "profiles_left_over=1" in said and files(d) == before, said
+        os.environ["CATKNOWS_NOTE_LAST_USE"] = ""
+        assert run("--delete")[0] == 2 and files(d) == before, "switched off, nothing goes"
+        os.environ["CATKNOWS_NOTE_LAST_USE"] = "1"
+        code, said = run("--delete")
+        assert code == 0 and "profiles=1" in said and "deleted=0" in said, said
+        assert not old.exists() and new.exists() and used.exists() and there("here") and there("daily")
+        assert not sessions._label_path("old").exists(), "the name stayed"
+        assert "profiles_left_over=0" in run("--delete")[1]
+
+
+def test_a_left_over_profile_in_use_stays():
+    with store():
+        p = leftover("me", 40)
+        ticket = sessions.open_login("me")
+        assert "profiles=0" in run("--delete")[1] and p.exists(), "a login window is open"
+        sessions.close_login("me", ticket)
+        with sessions.locked(remote_login._profile_lock(p), 1):
+            code, said = run("--delete")
+            assert code == 0 and "skipped=1" in said and p.exists(), said
+        real = sessions.locked
+
+        @contextlib.contextmanager
+        def connects(path, wait):
+            if path.name.startswith(sessions.hashed("me")) and wait == 10:
+                sessions.save("me", COOKIE)
+            with real(path, wait):
+                yield
+
+        with patch.object(sessions, "locked", connects):
+            assert "profiles=0" in run("--delete")[1] and p.exists(), "connected since the list was made"
+
+
+def test_a_wrong_session_folder_does_not_cost_the_profiles():
+    """CATKNOWS_SESSION_DIR points elsewhere: every profile looks left over."""
+    with store() as d:
+        ps = [leftover(f"u{i}", 40) for i in range(3)]
+        code, said = run("--delete")
+        assert code == 2 and "refusing" in said and all(p.exists() for p in ps), said
+        with patch.dict(os.environ, {"CATKNOWS_SESSION_DIR": f"{d}/nowhere"}):
+            code, said = run("--delete")
+            assert code == 2 and "refusing" in said and all(p.exists() for p in ps), said
+        for i in range(2):
+            user(f"here{i}", str(TODAY))
+        assert "profiles=3" in run("--delete")[1]
 
 
 # -- somebody is at it -----------------------------------------------------------------------
