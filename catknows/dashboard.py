@@ -852,22 +852,18 @@ button:disabled{{opacity:.5;cursor:default}}
 button.login-x{{background:none;color:var(--dim);font-size:1.5rem;font-weight:400;line-height:1;
 min-width:44px;min-height:44px;padding:0;margin-right:-12px}}
 button.login-x:hover{{background:none;color:var(--ink)}}
-button.login-x:focus{{outline:2px solid var(--ink);outline-offset:-3px}}
-.login-bar{{display:flex;align-items:center;justify-content:space-between;gap:12px;
-color:#CFC8C1;font-size:.82rem;line-height:1.4;margin-bottom:8px}}
-button.login-paste{{padding:7px 14px;font-size:.85rem;font-weight:400;color:var(--ink);
-border-color:var(--dim)}}
+button.login-x:focus-visible{{outline:2px solid var(--ink);outline-offset:-3px}}
+.login-bar{{color:#CFC8C1;font-size:.82rem;line-height:1.4;margin-bottom:8px}}
 /* The box takes the picture's shape, so a click on the box is a click on the
    picture, and the whole login fits on one screen. */
 .login-stage{{position:relative;overflow:hidden;margin:0 auto;background:#060505;
-width:min(100%,calc(66dvh * var(--w,420) / var(--h,760)))}}
-.login-stage img{{display:block;width:100%;height:auto;aspect-ratio:var(--w,420) / var(--h,760);
-touch-action:none;user-select:none;-webkit-user-select:none;cursor:default}}
+width:min(100%,calc(66dvh * var(--w,420) / var(--h,640)))}}
+.login-stage img{{display:block;width:100%;height:auto;aspect-ratio:var(--w,420) / var(--h,640);}}
 .login-stage:focus-within{{outline:2px solid var(--brand);outline-offset:2px}}
-/* Invisible, but there: a hidden field cannot take focus, and focus is what
-   opens a phone's keyboard. */
-.login-stage input{{position:absolute;top:0;left:0;width:1px;height:1px;padding:0;border:0;
-opacity:0;font-size:16px}}
+/* Invisible and as large as the picture: the finger has to land on a real field,
+   or an iPhone keeps its keyboard shut. */
+.login-stage input{{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;
+border-radius:0;opacity:0;caret-color:transparent;cursor:default;touch-action:pan-y;font-size:16px}}
 [hidden]{{display:none!important}}
 .addr{{display:block;font-family:var(--mono);font-size:clamp(.8rem,3.6vw,1rem);color:var(--ink);
 background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;
@@ -880,6 +876,14 @@ margin-bottom:12px;overflow-wrap:anywhere;user-select:all}}
 /* Deleting sits apart: next to the big button it was 0 pixels away. */
 .apart{{margin:40px 0 0}}
 .login-msg{{font-size:0.9rem;color:#CFC8C1;margin-top:10px;min-height:1.4em}}
+/* A finger has no Esc key. */
+@media (pointer:coarse){{.login-bar{{display:none}}.login-stage:focus-within{{outline:0}}}}
+/* On a phone the login is the screen, and Skool gets its full width. */
+@media (max-width:560px){{
+#live{{position:fixed;inset:0;z-index:50;overflow:auto;background:var(--card);padding:4px 0 36px}}
+#live .login-head{{padding:0 16px}}
+#live .login-stage{{width:min(100%,calc((100dvh - 88px) * var(--w,420) / var(--h,640)))}}
+#live:not([hidden]) + .login-msg{{position:fixed;left:16px;right:16px;bottom:8px;z-index:51;margin:0}}}}
 .ok{{color:#5DBE72}}.bad{{color:#E36A6A}}
 .foot{{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:28px;padding-top:18px;
 border-top:1px solid var(--line);font-family:var(--mono);font-size:0.78rem}}
@@ -1022,8 +1026,7 @@ LOGIN_LIVE = """
 <div id="live" hidden>
   <div class="login-head"><h2>Log in to Skool</h2>
     <button class="login-x" id="leave" aria-label="Cancel the login">&times;</button></div>
-  <div class="login-bar"><span>Pick a field, then type or paste. On a keyboard, Esc
-    leads out of the picture to &times;.</span><button class="ghost login-paste" id="paste">Paste</button></div>
+  <p class="login-bar">Esc leads out of the picture to &times;.</p>
   <div id="stage" class="login-stage" hidden>
     <img id="screen" alt="Live picture of Skool's login page">
     <input id="kbd" type="text" aria-label="Typing goes to Skool. Escape leads out."
@@ -1070,11 +1073,11 @@ function loginWindow(el, onDone) {
   function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
   function show(live) { el.live.hidden = !live; el.before.hidden = live; el.stage.hidden = true; }
 
-  /* Picture and box are the same size (CSS), so the box is the picture. A
+  /* Picture and field are the same size (CSS), so the field is the picture. A
      mouse reports the corner of the pixel it is on: aim for its middle. */
   function mid(v) { return v % 1 ? v : v + 0.5; }
   function at(e) {
-    var r = el.img.getBoundingClientRect();
+    var r = el.kbd.getBoundingClientRect();
     return { x: (mid(e.clientX) - r.left) / r.width * size.width,
              y: (mid(e.clientY) - r.top) / r.height * size.height };
   }
@@ -1131,21 +1134,37 @@ function loginWindow(el, onDone) {
     sock.close();
   }
 
-  /* Pointer and touch map to the same mouse events. Focus goes to the input
-     field, never to the picture: only a field raises a phone's keyboard, and
-     only a field can be pasted into. */
-  el.img.addEventListener('pointerdown', function (e) {
-    e.preventDefault(); focusField();
-    var p = at(e); send({ type: 'mousePressed', x: p.x, y: p.y });
+  /* The input field lies over the whole picture, so a finger lands on a real
+     field and the phone opens its keyboard by itself. Never call focus() or
+     preventDefault() here: on an iPhone that kept the keyboard shut
+     (2026-12-30). A long press brings up the phone's own paste menu.
+
+     A mouse goes through as it is. A finger may also be moving the page, so
+     it counts as a press once it lifts, rests, or drags sideways. */
+  var finger = null, held = false;
+  function press(p) { held = true; send({ type: 'mousePressed', x: p.x, y: p.y }); }
+  function release(p) { held = false; send({ type: 'mouseReleased', x: p.x, y: p.y }); }
+  function hold() { if (finger && !held) press(finger.at); }
+  function lift() { if (finger) clearTimeout(finger.timer); finger = null; }
+  el.kbd.addEventListener('pointerdown', function (e) {
+    if (!size) return;
+    if (e.pointerType === 'mouse') { press(at(e)); return; }
+    lift();
+    finger = { at: at(e), x: e.clientX, timer: setTimeout(hold, 350) };
   });
-  el.img.addEventListener('pointerup', function (e) {
-    e.preventDefault();
-    var p = at(e); send({ type: 'mouseReleased', x: p.x, y: p.y });
+  el.kbd.addEventListener('pointermove', function (e) {
+    if (finger && Math.abs(e.clientX - finger.x) > 10) hold();
+    if (held) { var p = at(e); send({ type: 'mouseMoved', x: p.x, y: p.y }); }
   });
-  el.img.addEventListener('pointermove', function (e) {
-    if (e.buttons) { var p = at(e); send({ type: 'mouseMoved', x: p.x, y: p.y }); }
+  window.addEventListener('pointerup', function (e) {
+    hold(); lift();
+    if (held) release(at(e));
   });
-  el.img.addEventListener('wheel', function (e) {
+  window.addEventListener('pointercancel', function (e) {
+    lift();
+    if (held) release(at(e));
+  });
+  el.kbd.addEventListener('wheel', function (e) {
     e.preventDefault();
     var p = at(e);
     send({ type: 'scroll', x: p.x, y: p.y, deltaX: e.deltaX, deltaY: e.deltaY });
@@ -1190,20 +1209,6 @@ function loginWindow(el, onDone) {
   });
   el.kbd.addEventListener('compositionend', flush);
 
-  /* For phones: a picture has no long-press menu to paste from. */
-  el.paste.addEventListener('click', function () {
-    focusField();
-    var no = function () {
-      say('Your browser keeps the clipboard closed. Tap the field in the picture, then press Ctrl+V (Cmd+V on a Mac) ' +
-          'or paste from your phone keyboard.');
-    };
-    if (!navigator.clipboard || !navigator.clipboard.readText) { no(); return; }
-    navigator.clipboard.readText().then(function (t) {
-      t = t.replace(/[^\S ]+/g, ' ').trim(); /* a copied line break would be typed too */
-      if (t) send({ type: 'insertText', text: t });
-    }, no);
-  });
-
   el.start.addEventListener('click', start);
   return { stop: stop, say: say, live: function () { return !!ws; } };
 }
@@ -1212,7 +1217,7 @@ function loginWindow(el, onDone) {
 var $ = function (id) { return document.getElementById(id); };
 var skool = loginWindow({
   before: $('before'), live: $('live'), stage: $('stage'), img: $('screen'), kbd: $('kbd'),
-  paste: $('paste'), leave: $('leave'), start: $('go'), msg: $('msg')
+  leave: $('leave'), start: $('go'), msg: $('msg')
 }, function () {
   /* The page itself says "Connected" and the next step, now and after a reload. */
   history.replaceState(null, '', '/connect');

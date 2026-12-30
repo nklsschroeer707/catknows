@@ -25,7 +25,7 @@ from playwright.sync_api import sync_playwright
 import catknows.dashboard as dashboard
 
 SIZES = [(1440, 900), (1366, 650), (768, 1024), (390, 664), (390, 844)]
-W, H = 420, 760  # what remote_login streams
+W, H = 420, 640  # what remote_login streams
 ADDRESS = "https://mcp.catknows.app/mcp"
 QUESTION = "What needs me on Skool today?"
 PRIMARY = "rgb(224, 69, 112)"  # --brand-deep, the ground of a big button
@@ -51,9 +51,9 @@ window.WebSocket.prototype.close = function(){
 
 # The names of the same parts in each window.
 WINDOWS = {
-    "home": dict(img="#sscreen", kbd="#skbd", leave="#skool-close", paste="#spaste",
+    "home": dict(img="#sscreen", kbd="#skbd", leave="#skool-close",
                  msg="#smsg", start="#sstart", stage="#sstage"),
-    "connect": dict(img="#screen", kbd="#kbd", leave="#leave", paste="#paste",
+    "connect": dict(img="#screen", kbd="#kbd", leave="#leave",
                     msg="#msg", start="#go", stage="#stage"),
 }
 
@@ -112,7 +112,7 @@ def is_open(page, w):
 
 # -- 1. a click lands where the picture shows it --------------------------------
 
-DOTS = [(60, 100), (210, 380), (400, 700)]
+DOTS = [(60, 100), (210, 320), (400, 600)]
 
 PAINT = """([w,h,x,y]) => { const c=document.createElement('canvas'); c.width=w; c.height=h;
   const g=c.getContext('2d'); g.fillStyle='#000'; g.fillRect(0,0,w,h);
@@ -173,7 +173,7 @@ def test_click_lands_on_the_same_pixel_connect():
 def test_tap_focuses_a_real_input():
     for name in WINDOWS:
         with window(name, size=(390, 844), touch=True) as (page, w):
-            page.tap(w["img"])
+            page.tap(w["kbd"])
             assert focused(page) == w["kbd"], f"{name}: focus on {focused(page)}, no phone keyboard there"
             assert page.evaluate("document.activeElement.tagName") == "INPUT"
             assert page.get_attribute(w["kbd"], "aria-hidden") is None, "a focusable field must not be hidden"
@@ -186,40 +186,75 @@ def test_paste_by_keyboard():
     for name in WINDOWS:
         with window(name) as (page, w):
             page.evaluate("navigator.clipboard.writeText('geheim1 Ä$')")
-            page.click(w["img"])
+            page.click(w["kbd"])
             page.keyboard.press("Control+V")
             page.wait_for_timeout(50)
             assert [m["text"] for m in sent(page, "insertText")] == ["geheim1 Ä$"], name
             assert not sent(page, "keyDown"), f"{name}: a stray key goes along: {sent(page, 'keyDown')}"
 
 
-def test_paste_button():
-    """The way for phones: the picture has no long-press menu."""
+def test_no_paste_button():
+    """Niklas, 2026-12-30: the phone's own paste menu does it."""
     for name in WINDOWS:
         with window(name, size=(390, 844), touch=True) as (page, w):
-            page.evaluate("navigator.clipboard.writeText('geheim1\\n')")
-            page.tap(w["img"])
-            page.tap(w["paste"])
-            page.wait_for_timeout(100)
+            assert page.locator("button:visible", has_text="Paste").count() == 0, name
+            page.tap(w["kbd"])
+            page.evaluate("""s => { const k=document.querySelector(s); k.value='geheim1';
+              k.dispatchEvent(new InputEvent('input',{inputType:'insertFromPaste',bubbles:true})); }""", w["kbd"])
             assert [m["text"] for m in sent(page, "insertText")] == ["geheim1"], name
-            assert focused(page) == w["kbd"], f"{name}: typing goes on after the paste"
-            assert "geheim1" not in page.content(), f"{name}: the pasted text is on the page"
 
 
-def test_paste_button_refused_says_what_to_do():
+def test_finger_lands_on_a_real_field():
+    """An iPhone opens its keyboard for a field the finger itself landed on, not
+    for one a script focused. So: scripts may not focus here, and it must work."""
     for name in WINDOWS:
-        with window(name) as (page, w):
-            page.evaluate("Object.defineProperty(navigator, 'clipboard', {value: {readText: () => Promise.reject(new Error('no'))}})")
-            page.click(w["paste"])
-            page.wait_for_timeout(50)
-            assert "Ctrl+V" in page.text_content(w["msg"]), name
+        with window(name, size=(390, 664), touch=True) as (page, w):
+            page.evaluate("HTMLElement.prototype.focus = function () { window.__scripted = true; }; 0")
+            b = page.locator(w["img"]).bounding_box()
+            for x, y in DOTS:
+                at = [b["x"] + x / W * b["width"], b["y"] + y / H * b["height"]]
+                under = page.evaluate("p => '#' + document.elementFromPoint(...p).id", at)
+                assert under == w["kbd"], f"{name}: the finger lands on {under}"
+                page.evaluate("window.__sent.length = 0; document.activeElement.blur()")
+                page.touchscreen.tap(*at)
+                page.wait_for_timeout(60)
+                assert focused(page) == w["kbd"], f"{name}: focus on {focused(page)}"
+                assert [m["type"] for m in sent(page)] == ["mousePressed", "mouseReleased"], sent(page)
+                hit = sent(page)[0]
+                assert abs(hit["x"] - x) <= 2 and abs(hit["y"] - y) <= 2, f"{name}: {hit} for {x},{y}"
+            assert not page.evaluate("window.__scripted"), f"{name}: a script moved the focus"
+
+
+TOUCH = """([s, steps]) => { const k=document.querySelector(s), b=k.getBoundingClientRect();
+  for (const [type,x,y] of steps) k.dispatchEvent(new PointerEvent(type,{pointerType:'touch',
+    bubbles:true, buttons:1, clientX:b.x+x, clientY:b.y+y})); }"""
+
+
+def test_finger_moving_the_page_presses_nothing():
+    for name in WINDOWS:
+        with window(name, size=(390, 664), touch=True) as (page, w):
+            page.evaluate(TOUCH, [w["kbd"], [["pointerdown", 90, 90], ["pointermove", 91, 80], ["pointercancel", 0, 0]]])
+            page.wait_for_timeout(450)
+            assert not sent(page), f"{name}: {sent(page)}"
+            page.evaluate(TOUCH, [w["kbd"], [["pointerdown", 90, 90]]])
+            page.wait_for_timeout(450)  # a long press picks the Skool field, then the paste menu comes
+            page.evaluate(TOUCH, [w["kbd"], [["pointercancel", 90, 90]]])
+            assert [m["type"] for m in sent(page)] == ["mousePressed", "mouseReleased"], name
+
+
+def test_phone_shows_skool_large():
+    for name in WINDOWS:
+        with window(name, size=(390, 664), touch=True) as (page, w):
+            assert page.locator(w["img"]).bounding_box()["width"] >= 370, name
+            assert not page.locator(".login-bar").is_visible(), f"{name}: no Esc key on a phone"
+            assert page.locator(w["leave"]).is_visible() and page.locator(w["msg"]).is_visible(), name
 
 
 def test_altgr_characters_and_accents_arrive_once():
     """German keyboards type @ with AltGr, which Windows reports as Ctrl+Alt."""
     for name in WINDOWS:
         with window(name) as (page, w):
-            page.click(w["img"])
+            page.click(w["kbd"])
             stopped = page.evaluate("""s => { const k=document.querySelector(s);
               const go=o=>!k.dispatchEvent(new KeyboardEvent('keydown',Object.assign({bubbles:true,cancelable:true},o)));
               return [go({key:'@',ctrlKey:true,altKey:true}), go({key:'Dead'}), go({key:'F5'}), go({key:'Shift'})]; }""", w["kbd"])
@@ -230,7 +265,7 @@ def test_altgr_characters_and_accents_arrive_once():
 def test_shift_tab_goes_backwards_in_skool():
     for name in WINDOWS:
         with window(name) as (page, w):
-            page.click(w["img"])
+            page.click(w["kbd"])
             page.keyboard.press("Shift+Tab")
             tab = [m for m in sent(page, "keyDown") if m["key"] == "Tab"]
             assert tab and tab[0].get("modifiers") == 8, f"{name}: {tab}"
@@ -250,7 +285,7 @@ def test_click_beside_the_window_keeps_it():
 def test_x_ends_the_login_and_returns_focus():
     for name in WINDOWS:
         with window(name) as (page, w):
-            page.click(w["img"])
+            page.click(w["kbd"])
             page.click(w["leave"])
             page.wait_for_timeout(100)
             assert not page.is_visible(w["img"]), name
@@ -291,7 +326,6 @@ def test_keyboard_gets_out_and_back_in():
                 if seen[-1] == w["kbd"]:
                     break
             assert seen[-1] == w["kbd"], f"{name}: no way back into the picture: {seen}"
-            assert w["paste"] in seen, f"{name}: the paste button needs the keyboard too"
             page.keyboard.press("Escape")
             page.keyboard.press("Escape")
             page.wait_for_timeout(100)

@@ -74,7 +74,7 @@ def test_focus_target_is_editable():
     with sync_playwright() as pw:
         browser, page = _page(pw, touch=True)
         try:
-            page.tap("#screen")
+            page.tap("#kbd")
             focused = page.evaluate(
                 "document.activeElement.tagName + '#' + document.activeElement.id"
             )
@@ -88,7 +88,7 @@ def test_typing_sends_text():
     with sync_playwright() as pw:
         browser, page = _page(pw, touch=True)
         try:
-            page.tap("#screen")
+            page.tap("#kbd")
             page.keyboard.type("hunter2")
 
             texts = [m["text"] for m in _sent(page) if m["type"] == "insertText"]
@@ -102,7 +102,7 @@ def test_printable_characters_are_not_sent_twice():
     with sync_playwright() as pw:
         browser, page = _page(pw, touch=False)
         try:
-            page.click("#screen")
+            page.click("#kbd")
             page.keyboard.type("ab")
 
             typed = "".join(
@@ -120,7 +120,7 @@ def test_special_keys_still_go_as_key_events():
     with sync_playwright() as pw:
         browser, page = _page(pw, touch=False)
         try:
-            page.click("#screen")
+            page.click("#kbd")
             page.keyboard.press("Tab")
             page.keyboard.press("Enter")
             page.keyboard.press("Backspace")
@@ -136,7 +136,7 @@ def test_soft_keyboard_backspace_becomes_a_key():
     with sync_playwright() as pw:
         browser, page = _page(pw, touch=True)
         try:
-            page.tap("#screen")
+            page.tap("#kbd")
             # Exactly what a soft keyboard delete emits: an input event with that
             # inputType and no accompanying keydown.
             page.evaluate("""
@@ -156,7 +156,7 @@ def test_field_never_shows_what_was_typed():
     with sync_playwright() as pw:
         browser, page = _page(pw, touch=True)
         try:
-            page.tap("#screen")
+            page.tap("#kbd")
             page.keyboard.type("hunter2")
             assert page.input_value("#kbd") == "", "the hidden field kept the text"
         finally:

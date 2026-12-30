@@ -51,7 +51,8 @@ MAX_AGE = float(os.environ.get("CATKNOWS_LOGIN_MAX_AGE", "900"))
 # ends within seconds, an open login within one (connect_ws looks every second).
 WAIT_FOR_PROFILE = 45.0
 
-VIEWPORT = {"width": 420, "height": 760}  # phone-shaped: §2a wants mobile to work
+SCALE = 2  # phones have dense screens: at 1 the picture is blurred there
+VIEWPORT = {"width": 420, "height": 640}  # phone-shaped: §2a wants mobile to work
 
 
 class LoginError(RuntimeError):
@@ -247,8 +248,8 @@ class LoginManager:
             cdp.on("Page.screencastFrame", on_frame)
             await cdp.send(
                 "Page.startScreencast",
-                {"format": "jpeg", "quality": 60, "maxWidth": VIEWPORT["width"],
-                 "maxHeight": VIEWPORT["height"], "everyNthFrame": 1},
+                {"format": "jpeg", "quality": 60, "maxWidth": VIEWPORT["width"] * SCALE,
+                 "maxHeight": VIEWPORT["height"] * SCALE, "everyNthFrame": 1},
             )
             if boot.aborted:
                 raise LoginError("Login stopped.")
@@ -430,7 +431,10 @@ async def _open_profile(pw: Any, profile: Path) -> Any:
         user_data_dir=str(profile),
         headless=True,  # Xvfb is there, but headless screencasts fine
         viewport=VIEWPORT,
-        args=["--disable-blink-features=AutomationControlled"],
+        device_scale_factor=SCALE,
+        args=["--disable-blink-features=AutomationControlled",
+              # device_scale_factor alone leaves the streamed picture at 1x
+              f"--force-device-scale-factor={SCALE}"],
     )
 
 

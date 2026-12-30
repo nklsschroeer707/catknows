@@ -37,13 +37,14 @@ def _live(page, img):
 
 def _click(page, img, x, y):
     b = page.locator(img).bounding_box()
-    page.mouse.click(b["x"] + x / 420 * b["width"], b["y"] + y / 760 * b["height"])
+    page.mouse.click(b["x"] + x / 420 * b["width"], b["y"] + y / 640 * b["height"])
 
 
 def _sign_in(where):
     with site() as s, visitor(s) as page:
         img = _open(page, s, where)
         _live(page, img)
+        page.wait_for_function("s => document.querySelector(s).naturalWidth === 840", arg=img, timeout=5000)  # sharp on phones
         for text, y in ((MAIL, 125), (SECRET, 225)):
             page.evaluate("t => navigator.clipboard.writeText(t)", text)
             _click(page, img, 60, y)
