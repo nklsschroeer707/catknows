@@ -2564,22 +2564,27 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
             "voice_guide": text.strip(),
         }
 
-    def _local_paths(paths: str) -> list[str]:
-        """The attachment paths, refused outright on the hosted server.
+    def _refuse_local_file(what: str = "File attachments") -> None:
+        """Stop on the hosted server, before the disk is touched.
 
-        Attachments are LOCAL file paths, read off the disk of whoever runs
-        this server. Locally that is the user's own machine. On the hosted
-        server (per-user sessions on) it is MY disk: any signed-in user could
-        name /proc/self/environ or the session store and have the file mailed
-        to their own DMs, session key included. A remote user has no files
-        here anyway, so the hosted service takes no path attachments at all.
+        A path argument is read off the disk of whoever runs this server.
+        Locally that is the user's own machine. On the hosted server (per-user
+        sessions on) it is MY disk, with everybody's sessions on it. A remote
+        user has no files here anyway, so the hosted service takes no path at
+        all, and does not even say whether a file exists. Every tool argument
+        that names a file goes through here first (test_hosted_paths.py).
         """
-        items = _csv_arg(paths)
-        if items and sessions.enabled():
+        if sessions.enabled():
             raise ValueError(
-                "File attachments are not available on the hosted service. "
-                "Send the text without attachments, or add the file in Skool yourself."
+                f"{what} are not available on the hosted service. "
+                "Send the text without them, or add the file in Skool yourself."
             )
+
+    def _local_paths(paths: str) -> list[str]:
+        """The attachment paths, refused outright on the hosted server."""
+        items = _csv_arg(paths)
+        if items:
+            _refuse_local_file()
         return items
 
     def _attachment_preview(paths: str) -> list[dict]:
@@ -3404,6 +3409,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         if reminder_disabled >= 0:
             meta["reminder_disabled"] = reminder_disabled
         if cover_image:
+            _refuse_local_file("Cover pictures from a file")
             from .client import SkoolClient
             SkoolClient.check_calendar_cover(cover_image)
             meta["cover_image"] = _COVER_ON_CONFIRM

@@ -20,6 +20,10 @@ from, not a status report.
   read-only", so an unlisted tool is treated as a writer (fail closed: an
   extra confirmation prompt, never a silent write). Writes stay in
   `_DESTRUCTIVE`. Then run `python -m catknows.mcp_server --self-check`.
+- **No tool argument reaches this server's disk.** Whatever names a local file
+  goes through `_refuse_local_file()` first, before the file is even looked up.
+  `test_hosted_paths.py` walks every text argument of every tool; a new path
+  argument also belongs in its `PATHS`.
 - **`_LOCAL_READ`** holds hosted tools that never talk to Skool
   (`show_upgrade` reads this account's free-request count on the box): read
   only, and the one place `open_world_hint` is false.
