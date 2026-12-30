@@ -20,7 +20,7 @@ faq:
   - q: "Is Skool a CRM?"
     a: "Skool keeps your members, their join answers and who pays, spread over several pages. With a Skool MCP your AI reads all of it at once, so you can sort members, spot who went quiet and draft check-ins like you would in a CRM."
   - q: "Can you DM people on Skool with AI?"
-    a: "Yes, with catknows your AI can draft a DM and send it after you say yes. Every write shows you the exact text first."
+    a: "Yes, with catknows your AI can draft a DM, ask you, and then send it. Every write starts as a draft with the exact text."
   - q: "Is catknows affiliated with Skool?"
     a: "No. catknows is independent and unofficial, not affiliated with Skool. It only sees what your own Skool login sees."
 ---
@@ -58,7 +58,7 @@ To run your own community, use catknows, the unofficial Skool MCP. It works with
 | Work without a Skool login | ✓ | ✗ |
 
 <!-- Quelle: catalog.skool.com, Startseite + tools/list, gelesen 30.12.2026; catknows: docs/TOOLS.md (76 Werkzeuge) -->
-Before catknows writes anything, it makes your AI show you a draft and tells it to wait for your yes. Members, payments and join requests need the right role in that community, like on Skool itself.
+Before catknows writes anything, it gives your AI a draft and tells it to wait for your yes. The server refuses to send before that draft exists. Members, payments and join requests need the right role in that community, like on Skool itself.
 
 You can check everything yourself:
 
@@ -94,7 +94,7 @@ Not really. Skool keeps your members, their join answers and who pays, spread ov
 
 ### Can you DM people on Skool?
 
-Yes, and your AI can help. With writing on, catknows lets your AI draft a DM and send it after you say yes. Every write shows you the exact text first.
+Yes, and your AI can help. With writing on, catknows lets your AI draft a DM, ask you, and then send it. Every write starts as a draft with the exact text.
 
 ## How to set up a Skool MCP
 
@@ -201,7 +201,7 @@ The hosted version has no vault export, because my server isn't allowed to write
 
 ### How writing stays safe
 
-With writing on, three guards stay. Most AI apps ask your permission before every tool call. The writing tools are draft first: your AI shows you the exact text, and only after your yes does it call again to post. Emailing all members of a community is a separate switch on top.
+With writing on, three guards stay. The writing tools are draft first: the server refuses to send before a draft exists. Your AI app is what asks you, so keep its approval prompt on. If you set up a scheduled post, it goes out without another click. Emailing all members of a community is a separate switch on top.
 
 Test writing in a private community first. These posts and DMs go out as you.
 
@@ -224,7 +224,7 @@ Made your catknows account before 18 November 2026, 9am Berlin time? Then hosted
 
 Here is what happens with your data on the hosted version:
 
-- You type your Skool password on Skool's own login page, in a browser on my server that is streamed to your screen. I never store it.
+- You type your Skool password on Skool's own login page, in a browser on my server that is streamed to your screen. It passes through my server and is never stored.
 - I keep only the session that login creates, encrypted.
 - Your Skool data isn't stored. It's fetched when you ask, used for the answer, and gone. The server keeps your account email, your encrypted Skool session and 30 days of technical usage records. <!-- Quelle: deploy/web/faq.html Abschnitt „What is stored on the server?“, 20.12.2026 -->
 - The server is in Nürnberg, Germany, under GDPR, with a signed processing agreement with the hoster. Details are in the [privacy policy](/privacy) and the [processing agreement](/dpa).

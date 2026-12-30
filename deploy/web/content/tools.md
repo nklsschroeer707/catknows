@@ -14,7 +14,7 @@ catknows gives your AI 76 tools for Skool. 36 of them read and are on from the s
 
 You never call these by name. You ask your AI something like "who joined this week?" and it picks the tool. This list is for the curious, and for checking what is possible before you ask.
 
-Every write tool is draft first: your AI shows you what it would send, and only sends it after you say yes. Skool's terms may forbid automated access, and using catknows could put your account at risk. Read [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md) before you switch writing on.
+Every write tool is draft first: the server refuses to send before a draft exists. Your AI app is what asks you, so keep its approval prompt on. Skool's terms may forbid automated access, and using catknows could put your account at risk. Read [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md) before you switch writing on.
 
 The hosted server and your own install differ a little. Only on your own computer: `login_to_skool`: Log in to Skool (opens a browser window on first use). `update_catknows`: Update the local catknows install (git checkout: pull + reinstall; pip install: upgrade from PyPI). `pull_to_vault`: Pull the whole community (members, posts, comments) into an Obsidian vault of Markdown notes with YAML frontmatter. Only on the hosted server: `forget_skool_session`: Delete your stored Skool session from the server. `show_upgrade`: Show the catknows upgrade card (hosted only). So the hosted server has 75 tools, 35 of them without the write switch.
 

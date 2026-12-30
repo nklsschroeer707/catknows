@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>catknows link preview</title>
+<!-- The link preview og-image.jpg, 1200x630. Rendered by `build-assets.py og`,
+     which puts the Fraunces font of index.html in place of FONT_FACE. Previews
+     are often shown 400 px wide: nothing here is smaller than 34 px. Say only
+     what the product does today (test_true_sentences.py). -->
+<style>
+/* FONT_FACE */
+* { margin: 0; box-sizing: border-box; }
+body {
+  width: 1200px; height: 630px; overflow: hidden; position: relative;
+  background: radial-gradient(circle at 88% 46%, #3A1722 0, #1C1114 34%, #0F0E0C 62%);
+  color: #F5F0EB; font-family: "Fraunces", Georgia, serif; font-weight: 900;
+}
+.name { position: absolute; left: 72px; top: 54px; font-size: 54px; letter-spacing: -0.01em; }
+.name b { color: #FF5C8A; }
+h1 {
+  position: absolute; left: 72px; top: 164px; width: 760px;
+  font-size: 82px; line-height: 1.04; font-weight: 900; letter-spacing: -0.02em;
+}
+.what {
+  position: absolute; left: 72px; bottom: 56px;
+  font: 500 36px/1.2 "Liberation Sans", Arial, sans-serif; color: #CFC8C1;
+}
+/* The mark of the landing page, its right whiskers running off the edge. */
+svg { position: absolute; left: 442px; top: 28px; width: 1150px; height: 460px; }
+.line { fill: none; stroke: #F5F0EB; stroke-width: 6; stroke-linecap: round; }
+</style>
+<body>
+<p class="name">catknows<b>.</b></p>
+<h1>Your AI finds who needs a reply on Skool and drafts it.</h1>
+<svg viewBox="0 0 500 200" aria-hidden="true">
+  <path class="line" d="M156 78 C 174 81, 190 86, 205 92"/>
+  <path class="line" d="M150 100 C 170 101, 188 102, 205 104"/>
+  <path class="line" d="M156 124 C 174 122, 190 119, 206 114"/>
+  <path class="line" d="M482 62 C 420 58, 352 70, 295 92"/>
+  <path class="line" d="M490 96 C 424 94, 354 98, 295 104"/>
+  <path class="line" d="M480 132 C 418 132, 350 124, 294 114"/>
+  <path class="line" d="M250 108 C 250 132, 240 146, 226 146 C 214 146, 208 137, 208 128"/>
+  <path class="line" d="M250 108 C 250 132, 260 146, 274 146 C 286 146, 292 137, 292 128"/>
+  <path fill="#FF5C8A" d="M250 104 C 243 96, 232 92, 226 99 C 219 106, 224 116, 250 132 C 276 116, 281 106, 274 99 C 268 92, 257 96, 250 104 Z"/>
+</svg>
+<p class="what">The unofficial Skool MCP server &nbsp;·&nbsp; catknows.app</p>
+</body>
+</html>

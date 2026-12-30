@@ -4,7 +4,7 @@ title: "Create Skool calendar events from your AI chat"
 description: "create_calendar_event drafts a Skool event with time zone, place, reminder, access and repeats. You approve the draft, then it lands in your calendar."
 h1: "create_calendar_event, planning a Skool event by talking"
 label: create_calendar_event
-updated: 2026-12-22
+updated: 2026-12-30
 schema: article
 faq:
   - q: "Can I create repeating events?"
@@ -28,9 +28,9 @@ Repeats and access are where it helps most. The settings for "every second Thurs
 | Tool name | `create_calendar_event` |
 | Reads or writes | writes to Skool |
 | Needs the write switch | only with `CATKNOWS_ALLOW_WRITE=1` |
-| Draft first | yes, nothing happens until you confirm |
+| Draft first | yes, the first call changes nothing |
 | Runs on | self-hosted and hosted |
-| Gives back | a draft first, the result after you confirm |
+| Gives back | a draft first, the result on the second call |
 
 ## What to ask your AI
 
@@ -76,11 +76,11 @@ The table is simplified for reading: the real draft hands back the request catkn
 ## Limits and gotchas
 
 - Needs the write switch (`CATKNOWS_ALLOW_WRITE=1`). Skool's web app offers events to community admins.
-- Draft first. Nothing is created until your yes, and the draft carries a short "not verified" note your AI should show you.
+- Draft first. The first call creates nothing, and the draft carries a short "not verified" note your AI should show you.
 - Title at most 30 characters, description at most 300. Short titles read better in the calendar anyway.
 - Times and time zone go to Skool exactly as passed. Nothing is converted, so check the offset in the draft.
 - Skool calls (5) and webinars (6) take no link or address.
-- The cover picture is a file on the machine catknows runs on, uploaded only on your yes. It isn't cropped, so use the recommended size.
+- The cover picture is a file on the machine catknows runs on, uploaded when the event is created, not with the draft. It isn't cropped, so use the recommended size.
 
 > Skool's terms may forbid automated access, and using catknows could put your account at risk. Read [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md) before you switch writing on.
 

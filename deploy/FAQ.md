@@ -35,7 +35,7 @@ joins what Skool keeps on separate pages.
 
 Yes, when you ask it to. It can draft posts, comments and DMs, and build
 Classroom courses. Every write is draft first: your AI shows you the exact
-text, and nothing goes live until you say yes.
+text and asks you before it goes live.
 
 ## What it can’t do
 
@@ -122,7 +122,7 @@ No. That would defeat the point of having built this.
 
 Into Skool’s own login page. Connecting opens a real browser on my server,
 streamed to your screen, and you type it in there over an encrypted connection.
-The password is never stored. What I keep is the session cookie that login
+It passes through my server and is never stored. What I keep is the session cookie that login
 produces, encrypted at rest.
 
 ### What is stored on the server?
@@ -133,8 +133,10 @@ of technical usage records. The [privacy policy](PRIVACY.md) lists all of it.
 
 ### Can the AI act without me?
 
-No. Reads happen when you ask. Writes are draft first: the exact text is
-shown, and nothing is posted, sent or deleted without your explicit yes.
+It reads when you ask. Writes are draft first: the server refuses to send
+before a draft exists. Your AI app is what asks you, so keep its approval prompt
+on. If you set up a scheduled post, it goes out at its time without another
+click.
 
 ### Where does it run?
 

@@ -19,7 +19,7 @@ Standalone HTML, no dependencies, no build tooling on the host. Upload and done.
 | `lastmod.json`, `content/tools/lastmod.json` | not served | `build-pages.py`, `build-tools.py`: content hash and date per page |
 | `robots.txt` | `catknows.app/robots.txt` | hand-written |
 | `favicon.ico/.svg`, `apple-touch-icon.png`, `icon-512.png` | `catknows.app/…` | `build-assets.py` |
-| `og-image.jpg` | `catknows.app/media/og-image.jpg` | `build-assets.py`, from the poster |
+| `og-image.jpg` | `catknows.app/media/og-image.jpg` | `build-assets.py og`, from `og-image.html` (not served) |
 
 `index.html` is the landing page: the hero is one screen (the `.fold` wrapper
 pins it to `100dvh`), with the clip running full-bleed behind the copy; below

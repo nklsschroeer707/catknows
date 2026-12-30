@@ -4,11 +4,11 @@ title: "Skool join requests and answers, read by your AI"
 description: "list_join_requests shows pending Skool applications with every answered join question, source, location and Skool's spam flag. E-mails come masked."
 h1: "list_join_requests, your pending applications in one view"
 label: list_join_requests
-updated: 2026-12-20
+updated: 2026-12-30
 schema: article
 faq:
   - q: "Can my AI approve the requests too?"
-    a: "Yes, with `review_join_request`, once you switch writing on. It drafts each decision and waits for your yes, one person at a time."
+    a: "Yes, with `review_join_request`, once you switch writing on. It drafts each decision and asks you about it, one person at a time."
   - q: "Why are the e-mail addresses hidden?"
     a: "Deciding on a person almost never needs their address, so catknows masks it by default. You can ask for it in full when you need to write to someone."
   - q: "Does reading the queue change anything for the applicant?"

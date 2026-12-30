@@ -339,8 +339,9 @@ the claims.
 ## 8. The dashboard and the streamed Skool login
 
 Plan §2a: a browser opens **on the server**, is streamed to the user, and they
-log in to Skool inside it. Their password goes to Skool, never here — which is
-also why Google/Apple SSO simply works: from Skool's side it is a real browser.
+log in to Skool inside it. Their password is typed on Skool's own login page. It
+passes through this server as key presses and is never stored. Google/Apple SSO
+simply works, because from Skool's side it is a real browser.
 
 Why it has to be this way: Skool's `auth_token` is httpOnly and its WAF challenge
 only solves in a real browser, and a login on `skool.com` in the *user's own*

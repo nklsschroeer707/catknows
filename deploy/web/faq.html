@@ -127,7 +127,7 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <ul><li>Who joined this month but never posted?</li><li>Who was active in June but has gone quiet since?</li><li>Read the last 50 posts. What do my members actually struggle with?</li><li>Which questions in my community were asked twice but never answered?</li><li>Summarize my unread DMs and draft replies to the urgent ones.</li><li>Which communities rank above mine on Discovery, and what do they charge?</li><li>Write my monthly report: growth, top posts, who needs a check-in.</li></ul>
 <p>Each of these crosses at least two kinds of data. That is the trick: the AI joins what Skool keeps on separate pages.</p>
 <h3>Can it write, too?</h3>
-<p>Yes, when you ask it to. It can draft posts, comments and DMs, and build Classroom courses. Every write is draft first: your AI shows you the exact text, and nothing goes live until you say yes.</p>
+<p>Yes, when you ask it to. It can draft posts, comments and DMs, and build Classroom courses. Every write is draft first: your AI shows you the exact text and asks you before it goes live.</p>
 <h2>What it can’t do</h2>
 <h3>It only sees what you see</h3>
 <p>catknows works through your own Skool login. Communities you never joined show only what Skool shows everyone: the About page and the Discovery listing. There is no back door, which is the point.</p>
@@ -158,11 +158,11 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
 <p>No. That would defeat the point of having built this.</p>
 <h2>Is it safe?</h2>
 <h3>Where does my password go?</h3>
-<p>Into Skool’s own login page. Connecting opens a real browser on my server, streamed to your screen, and you type it in there over an encrypted connection. The password is never stored. What I keep is the session cookie that login produces, encrypted at rest.</p>
+<p>Into Skool’s own login page. Connecting opens a real browser on my server, streamed to your screen, and you type it in there over an encrypted connection. It passes through my server and is never stored. What I keep is the session cookie that login produces, encrypted at rest.</p>
 <h3>What is stored on the server?</h3>
 <p>Not your Skool data. It is fetched when you ask, used for the answer, and gone. The server keeps your account email, your encrypted Skool session, and 30 days of technical usage records. The <a href="/privacy">privacy policy</a> lists all of it.</p>
 <h3>Can the AI act without me?</h3>
-<p>No. Reads happen when you ask. Writes are draft first: the exact text is shown, and nothing is posted, sent or deleted without your explicit yes.</p>
+<p>It reads when you ask. Writes are draft first: the server refuses to send before a draft exists. Your AI app is what asks you, so keep its approval prompt on. If you set up a scheduled post, it goes out at its time without another click.</p>
 <h3>Where does it run?</h3>
 <p>On a server in Nürnberg, Germany, under GDPR, with a signed processing agreement with the hoster. Details are in the <a href="/privacy">privacy policy</a> and the <a href="/dpa">DPA</a>.</p>
 <h3>Can I disconnect?</h3>

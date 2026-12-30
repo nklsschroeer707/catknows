@@ -4,7 +4,7 @@ title: "Skool MCP for Cursor: mcp.json setup (now Grok Build)"
 description: "Put Skool into Cursor's mcp.json: global or per project, read-only or with writing, and pull a whole community into Markdown files in your repo."
 h1: "Skool MCP for Cursor: one entry in mcp.json"
 label: Cursor
-updated: 2026-12-20
+updated: 2026-12-30
 schema: howto
 faq:
   - q: "Where does the Skool MCP go in Cursor?"
@@ -68,7 +68,7 @@ Reading is on, writing is off. To let the agent post, comment or DM, add an `env
 }
 ```
 
-Without the switch Cursor sees 36 tools, with it 76. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 658fb0b, 0.3.0), list_tools gezählt 22.12.2026: 35 ohne, 75 mit Schreib-Schalter --> Every write is a draft first, then a second call with your yes. Try it in a private community, these posts go out as you. Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) --> Every tool, read and write, is listed on the [tools page](/tools).
+Without the switch Cursor sees 36 tools, with it 76. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 658fb0b, 0.3.0), list_tools gezählt 22.12.2026: 35 ohne, 75 mit Schreib-Schalter --> Every write is a draft first, and a second call sends it. Cursor is what asks you in between, so keep its approval prompt on. Try it in a private community, these posts go out as you. Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) --> Every tool, read and write, is listed on the [tools page](/tools).
 
 ## The editor trick: your community as files
 

@@ -50,11 +50,11 @@ The table is simplified for reading: the real draft hands back the request catkn
 
 ## limits
 - Needs the write switch (`CATKNOWS_ALLOW_WRITE=1`). Skool's web app offers events to community admins.
-- Draft first. Nothing is created until your yes, and the draft carries a short "not verified" note your AI should show you.
+- Draft first. The first call creates nothing, and the draft carries a short "not verified" note your AI should show you.
 - Title at most 30 characters, description at most 300. Short titles read better in the calendar anyway.
 - Times and time zone go to Skool exactly as passed. Nothing is converted, so check the offset in the draft.
 - Skool calls (5) and webinars (6) take no link or address.
-- The cover picture is a file on the machine catknows runs on, uploaded only on your yes. It isn't cropped, so use the recommended size.
+- The cover picture is a file on the machine catknows runs on, uploaded when the event is created, not with the draft. It isn't cropped, so use the recommended size.
 
 ## faq
 Q: Can I create repeating events?

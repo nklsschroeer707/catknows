@@ -43,7 +43,7 @@ After your yes the same call runs with `confirm=true` and comes back with `appro
 
 ## faq
 Q: Can I auto-approve everyone who applies?
-A: No. Every decision is drafted and needs your yes, one person at a time. I'd also not run it on a schedule: approving people should stay a human call.
+A: There is no button for that. Each call takes one person and starts with a draft. Your AI app is what asks you, so leave its approval prompt on. I'd also not run it on a schedule: approving people should stay a human call.
 Q: What happens if I pass the id of someone who is already a member?
 A: The tool refuses it. It only accepts ids that are waiting in the join queue at that moment.
 Q: Does the applicant get notified?

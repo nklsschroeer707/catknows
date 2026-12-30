@@ -4,7 +4,7 @@ title: "Skool MCP for Claude: connect Skool by hand"
 description: "Add Skool to Claude by hand: a custom connector in the Claude app, a config entry in Claude Desktop, or one command in Claude Code. Plus fixes."
 h1: "Skool MCP for Claude: three ways to plug Skool in"
 label: Claude
-updated: 2026-12-21
+updated: 2026-12-30
 schema: howto
 faq:
   - q: "Is there a Skool MCP for Claude?"
@@ -121,6 +121,6 @@ What each tool does is on the [tools page](/tools), and more questions like this
 
 Using ChatGPT too? The [ChatGPT guide](/skool-mcp/chatgpt) works differently, mostly because of plans. Working in an editor? See [Cursor](/skool-mcp/cursor).
 
-Your Skool login is secure, and your password is never stored. <!-- Quelle: catknows/remote_login.py (Login im Browser auf dem Server, Tasten nur durchgereicht), gelesen 30.12.2026 -->
+You type your Skool password on Skool's own login page, in a browser on my server. It passes through my server and is never stored. <!-- Quelle: catknows/remote_login.py (Login im Browser auf dem Server, Tasten nur durchgereicht), gelesen 30.12.2026 -->
 
 [Create my account](/auth/login?register=1)

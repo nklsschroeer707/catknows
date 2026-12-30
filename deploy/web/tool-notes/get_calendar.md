@@ -43,4 +43,4 @@ Each row also carries the `event_id`, and events of a series an `occurrence_id`.
 Q: Can it show events from all my communities at once?
 A: One community per call. Ask your AI to check each of your communities and it combines them into one list.
 Q: Can it add an event too?
-A: Yes, with `create_calendar_event`, once writing is switched on. It drafts the event first and waits for your yes.
+A: Yes, with `create_calendar_event`, once writing is switched on. It drafts the event first, then your AI asks you.

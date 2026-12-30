@@ -4,7 +4,7 @@ title: "Skool MCP update: 25% lighter tool list and 6 skills"
 description: "I cut the catknows tool list by a quarter, from 26,901 to 20,218 tokens in Claude Code, and added six skills. What changed and how to get it."
 h1: "catknows update: a lighter tool list and six skills"
 label: "Update: six skills"
-updated: 2026-12-20
+updated: 2026-12-30
 published: 2026-12-08
 schema: blogposting
 faq:
@@ -62,11 +62,11 @@ I also thought about moving all the how-to knowledge out of the tool description
 
 A skill is a little how-to your AI loads when it needs it, so you don't explain the same thing every time. You can read all six on [GitHub](https://github.com/nklsschroeer707/catknows/tree/main/catknows/skills).
 
-- post-safely: nothing goes out before your yes
+- post-safely: your AI shows you the draft and asks before it posts
 - know-your-members: find and understand your members
 - build-a-course: build a course in your classroom
 - review-join-requests: go through join requests one by one
-- message-safely: read your inbox, send DMs only after your yes
+- message-safely: read your inbox, draft DMs, and ask you before sending one
 - community-checkup: a quick health report on growth, activity, money and rank
 
 Two of them are about safety on purpose. When your AI can post and DM as you, I want the careful way to be the default way.

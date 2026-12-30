@@ -4,11 +4,11 @@ title: "Summarise a Skool comment thread with get_post_comments"
 description: "get_post_comments loads the whole nested comment thread of one Skool post, replies included, so your AI can summarise it or find open questions."
 h1: "get_post_comments, every reply under a Skool post"
 label: get_post_comments
-updated: 2026-12-22
+updated: 2026-12-30
 schema: article
 faq:
   - q: "Can the AI reply to a comment it found?"
-    a: "Yes, with the write switch on. It drafts the reply under the right comment and waits for your go. Replies stay one at a time, never a loop."
+    a: "Yes, with the write switch on. It drafts the reply under the right comment and asks you before posting. Replies stay one at a time, never a loop."
   - q: "Does it include likes on comments?"
     a: "Each comment carries its upvote count. Who liked the post itself comes from a separate likes tool."
 ---

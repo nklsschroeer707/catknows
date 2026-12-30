@@ -378,7 +378,7 @@ def _default_word(p: Param) -> str:
 def _returns_word(t: Tool) -> str:
     r = t.returns
     if t.draft_first:
-        return "a draft first, the result after you confirm"
+        return "a draft first, the result on the second call"
     if r.startswith("list"):
         return "a list of records (JSON)"
     if r == "str":
@@ -412,7 +412,7 @@ def page_markdown(tool: Tool, note: Note, by_name: dict[str, Tool], updated: str
         f"| Needs the write switch | {switch} |",
     ]
     if tool.write:
-        facts.append(f"| Draft first | {'yes, nothing happens until you confirm' if tool.draft_first else 'no'} |")
+        facts.append(f"| Draft first | {'yes, the first call changes nothing' if tool.draft_first else 'no'} |")
     facts += [f"| Runs on | {where_runs} |", f"| Gives back | {_returns_word(tool)} |"]
 
     rows = ["| Parameter | Type | Default | What it means |", "|---|---|---|---|"]
@@ -491,8 +491,8 @@ def overview_markdown(tools: list[Tool], notes: dict[str, Note], updated: str) -
         "and it picks the tool. This list is for the curious, and for checking what is possible "
         "before you ask.",
         "",
-        "Every write tool is draft first: your AI shows you what it would send, and only "
-        f"sends it after you say yes. {TERMS_LINE}",
+        "Every write tool is draft first: the server refuses to send before a draft exists. "
+        f"Your AI app is what asks you, so keep its approval prompt on. {TERMS_LINE}",
         "",
     ]
     if hosted_only or local_only:

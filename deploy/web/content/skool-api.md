@@ -4,7 +4,7 @@ title: "Skool API: does Skool have one, and how to get a key"
 description: "Skool has no public API. Here is what exists, how to get the Zapier API key, and how to reach your Skool data from Claude, ChatGPT or Python instead."
 h1: "Does Skool have an API?"
 label: Skool API
-updated: 2026-12-21
+updated: 2026-12-30
 schema: article
 faq:
   - q: "Does Skool have an API?"
@@ -54,7 +54,7 @@ None of those four jobs reads posts, comments, DMs, your Discovery rank or your 
 
 ## Do you need an API key for catknows?
 
-No. catknows uses your normal Skool login. On the hosted version you type your password on Skool's own login page, in a browser on my server. I never store it. Self-hosted, a browser window opens once on your own computer. How the login and your data are handled is on the [Skool MCP page](/skool-mcp#is-a-skool-mcp-safe).
+No. catknows uses your normal Skool login. On the hosted version you type your password on Skool's own login page, in a browser on my server. It passes through my server and is never stored. Self-hosted, a browser window opens once on your own computer. How the login and your data are handled is on the [Skool MCP page](/skool-mcp#is-a-skool-mcp-safe).
 
 ## What catknows does instead
 

@@ -17,7 +17,7 @@ related: list_posts, get_post_comments, send_dm, create_calendar_event
 - confirm: false gives you the draft and posts nothing. true posts it, after you approved.
 
 ## why
-`create_post` writes a real post into your Skool community, as you, visible to every member. Your AI drafts it, shows you exactly what would go out (title, text, category, poll options, files), and only posts after you say yes.
+`create_post` writes a real post into your Skool community, as you, visible to every member. Your AI drafts it, shows you exactly what would go out (title, text, category, poll options, files), asks you, and then posts it.
 
 Where this shines: you had a great call, you have messy notes, and you want a recap post in your own words before the energy is gone. Or a weekly win thread, a poll about the next workshop date, an announcement with a PDF. You talk it through with your AI, tweak the draft until it sounds like you, and it goes out without copy and paste gymnastics.
 

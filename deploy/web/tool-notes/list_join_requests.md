@@ -44,7 +44,7 @@ E-mail answers show up masked, like `a***@example.com`.
 
 ## faq
 Q: Can my AI approve the requests too?
-A: Yes, with `review_join_request`, once you switch writing on. It drafts each decision and waits for your yes, one person at a time.
+A: Yes, with `review_join_request`, once you switch writing on. It drafts each decision and asks you about it, one person at a time.
 Q: Why are the e-mail addresses hidden?
 A: Deciding on a person almost never needs their address, so catknows masks it by default. You can ask for it in full when you need to write to someone.
 Q: Does reading the queue change anything for the applicant?

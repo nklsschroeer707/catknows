@@ -4,11 +4,11 @@ title: "Approve or decline Skool join requests from your AI"
 description: "review_join_request approves or declines one pending Skool application. Draft first, one person per call, refuses ids that aren't in the queue."
 h1: "review_join_request, letting people in (or not) from the chat"
 label: review_join_request
-updated: 2026-12-20
+updated: 2026-12-30
 schema: article
 faq:
   - q: "Can I auto-approve everyone who applies?"
-    a: "No. Every decision is drafted and needs your yes, one person at a time. I'd also not run it on a schedule: approving people should stay a human call."
+    a: "There is no button for that. Each call takes one person and starts with a draft. Your AI app is what asks you, so leave its approval prompt on. I'd also not run it on a schedule: approving people should stay a human call."
   - q: "What happens if I pass the id of someone who is already a member?"
     a: "The tool refuses it. It only accepts ids that are waiting in the join queue at that moment."
   - q: "Does the applicant get notified?"
@@ -28,9 +28,9 @@ That sounds slower than a big "approve all" button, and it is a bit slower. It's
 | Tool name | `review_join_request` |
 | Reads or writes | writes to Skool |
 | Needs the write switch | only with `CATKNOWS_ALLOW_WRITE=1` |
-| Draft first | yes, nothing happens until you confirm |
+| Draft first | yes, the first call changes nothing |
 | Runs on | self-hosted and hosted |
-| Gives back | a draft first, the result after you confirm |
+| Gives back | a draft first, the result on the second call |
 
 ## What to ask your AI
 

@@ -4,7 +4,7 @@ title: "First DM to a Skool member, drafted with AI: start_dm"
 description: "start_dm opens a new Skool chat with one member and sends your approved first message. A few per day at most, it's the riskiest action on Skool."
 h1: "start_dm, the first message to someone new"
 label: start_dm
-updated: 2026-12-20
+updated: 2026-12-30
 schema: article
 faq:
   - q: "How many new DMs can I send per day?"
@@ -28,9 +28,9 @@ A first message to a stranger is the riskiest thing an account can do on Skool. 
 | Tool name | `start_dm` |
 | Reads or writes | writes to Skool |
 | Needs the write switch | only with `CATKNOWS_ALLOW_WRITE=1` |
-| Draft first | yes, nothing happens until you confirm |
+| Draft first | yes, the first call changes nothing |
 | Runs on | self-hosted and hosted |
-| Gives back | a draft first, the result after you confirm |
+| Gives back | a draft first, the result on the second call |
 
 ## What to ask your AI
 

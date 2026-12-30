@@ -4,7 +4,7 @@ title: "Skool MCP for ChatGPT: add Skool as a custom MCP server"
 description: "Connect Skool to ChatGPT by hand: which plans can add a custom MCP server, the exact clicks, the @ mention trick, and why the free plan gets stuck."
 h1: "Skool MCP for ChatGPT: connect Skool by hand"
 label: ChatGPT
-updated: 2026-12-21
+updated: 2026-12-30
 schema: howto
 faq:
   - q: "Can I use a Skool MCP with ChatGPT?"
@@ -58,7 +58,7 @@ ChatGPT doesn't use catknows on its own. In the prompt box type `@`, pick catkno
 @catknows Summarize my unread Skool DMs and draft replies to the urgent ones.
 ```
 
-That's one of the questions I steal from my own FAQ. <!-- Quelle: deploy/web/faq.html „Questions worth stealing“, origin/hosted-mcp c007683 --> ChatGPT reads your DMs through catknows and writes the drafts. Nothing gets sent until you say yes.
+That's one of the questions I steal from my own FAQ. <!-- Quelle: deploy/web/faq.html „Questions worth stealing“, origin/hosted-mcp c007683 --> ChatGPT reads your DMs through catknows and writes the drafts. You read them and tell it which ones to send.
 
 ## What ChatGPT asks before it acts
 
@@ -66,7 +66,7 @@ ChatGPT treats every tool without a read-only label as a write and asks before i
 
 Hosted, catknows has the same tools as your own install with writing on, minus the vault export. It adds two tools of its own: one makes it forget your Skool login, one shows the upgrade card. What each one does, and how many there are, is on the [tools page](/tools). <!-- Quelle: catknows/mcp_server.py (seo-website nach Merge tier-benefits, 20.12.2026): forget_skool_session nur bei sessions.enabled(), pull_to_vault nur ohne, 35 lesen + 49 schreiben -->
 
-On top of that, catknows itself is draft first. The AI shows you the exact post or DM, and only your yes sends it. Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) -->
+On top of that, catknows itself is draft first. The server refuses to send before a draft exists. ChatGPT is what asks you, so keep its approval prompt on. Skool's terms may forbid automated access, and using catknows could put your account at risk. Whether that's ok is your call. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). <!-- Quelle: LEGAL.md („could put your account at risk“) -->
 
 You can switch single tools off on the plugin's details page. Handy if you want ChatGPT to only ever read. <!-- Quelle: help.openai.com/en/articles/12584461 / developers.openai.com developer-mode („toggle tools on or off“), gelesen 20.12.2026 -->
 
@@ -98,6 +98,6 @@ OpenAI warns to only connect servers you trust. <!-- Quelle: developers.openai.c
 
 Want to run catknows for free on your own computer instead? That works with Claude Desktop, Claude Code or an editor, see the [free open-source guide](/skool-mcp/free-open-source).
 
-Your Skool login is secure, and your password is never stored. <!-- Quelle: catknows/remote_login.py (Login im Browser auf dem Server, Tasten nur durchgereicht), gelesen 30.12.2026 -->
+You type your Skool password on Skool's own login page, in a browser on my server. It passes through my server and is never stored. <!-- Quelle: catknows/remote_login.py (Login im Browser auf dem Server, Tasten nur durchgereicht), gelesen 30.12.2026 -->
 
 [Create my account](/auth/login?register=1)

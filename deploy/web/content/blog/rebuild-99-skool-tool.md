@@ -4,12 +4,12 @@ title: "I rebuilt a $99 a month Skool tool with one prompt"
 description: "Follow-up DMs, cancel alerts, keyword replies, member tags and planned posts for Skool, done with one AI prompt and catknows instead of $99 a month."
 h1: "I rebuilt a $99 a month Skool tool with one prompt"
 label: "$99 tool, one prompt"
-updated: 2026-12-20
+updated: 2026-12-30
 published: 2026-12-15
 schema: blogposting
 faq:
   - q: "Can AI send follow-up DMs on Skool?"
-    a: "Yes, with a Skool MCP server like catknows and a prompt. Your AI finds chats with no answer, drafts a follow-up for each person, and sends only the ones you say yes to."
+    a: "Yes, with a Skool MCP server like catknows and a prompt. Your AI finds chats with no answer, drafts a follow-up for each person, asks you, and sends the ones you pick."
   - q: "What does the prompt not do?"
     a: "It doesn't handle failed payments yet, it doesn't send the very first DM to a new member, and it never runs while you sleep. You start it once a day."
   - q: "Where do I get the prompt?"
@@ -19,7 +19,7 @@ faq:
 ## The short version
 
 - Some Skool tools charge $99 a month to send your follow-up DMs. I rebuilt most of that with one prompt and catknows, my open-source Skool MCP server.
-- You paste the prompt into Claude or ChatGPT, say "run my desk" once a day, read the list and say yes. Nothing goes out without your yes.
+- You paste the prompt into Claude or ChatGPT, say "run my desk" once a day, read the list and say yes. The prompt tells your AI to wait for that.
 - Safety rules are baked in: 5 messages a day in week one, then 10, only in daytime, minutes apart.
 - It can't do failed payments yet, and it never runs on its own.
 
@@ -72,7 +72,7 @@ These are inside the prompt, and I asked everyone to leave them in:
 - 2 follow-ups per person at most, and none after they answer
 - a full stop for the day when Skool gives an error
 
-Nothing goes out while you sleep. You say one sentence a day and you see every text before it leaves. I built it like that on purpose, because an account that sends like a robot is exactly the kind of thing I'd expect Skool to block.
+The desk runs when you start it, not while you sleep. You say one sentence a day, and the prompt tells your AI to show you every text before it sends. Your AI app should ask you too, so keep its approval prompt on. I built it like that on purpose, because an account that sends like a robot is exactly the kind of thing I'd expect Skool to block.
 
 The risk is real, too. catknows uses Skool's private endpoints. Skool's terms may forbid automated access, and using catknows could put your account at risk. The details are in [LEGAL.md](https://github.com/nklsschroeer707/catknows/blob/main/LEGAL.md). Test it in a small or private community first. These DMs go out as you.
 

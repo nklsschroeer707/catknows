@@ -269,11 +269,11 @@ env var in the MCP config:
 ```
 
 Without the flag the server has **36 tools** and your AI can't even see the
-write tools; with it, **76 tools**. With the flag, three guards remain: your
-MCP client asks permission before every tool call, the tools are draft-first
-(the AI must show you the draft, then call again with `confirm=true`; the
-server refuses a `confirm=true` that comes before its draft), and
-emailing all members (`notify_members`) is a separate explicit switch. Test in
+write tools; with it, **76 tools**. With the flag, three guards remain: the tools
+are draft-first (the first call only returns a draft, and the server refuses a
+`confirm=true` that comes before its draft), most MCP clients ask you before a
+tool call (that is what asks you, so keep it on), and emailing all members
+(`notify_members`) is a separate explicit switch. Test in
 a private community first — these post as *you*.
 
 #### One thing to know before you automate posting
@@ -355,7 +355,7 @@ Three doors, one engine — pick whichever fits your setup:
 
 - **Any AI, no terminal:** tell your connected AI *"update catknows"* — the
   `update_catknows` MCP tool first shows what's new (nothing changes), and
-  installs only when you confirm.
+  installs only when it is called again with `confirm=true`.
 - **Claude Code:** `/catknows-update`.
 - **Terminal:** `python -m catknows.update`.
 

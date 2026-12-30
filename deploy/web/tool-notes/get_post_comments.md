@@ -41,6 +41,6 @@ What the tool really returns is a list: one record per comment with its id, auth
 
 ## faq
 Q: Can the AI reply to a comment it found?
-A: Yes, with the write switch on. It drafts the reply under the right comment and waits for your go. Replies stay one at a time, never a loop.
+A: Yes, with the write switch on. It drafts the reply under the right comment and asks you before posting. Replies stay one at a time, never a loop.
 Q: Does it include likes on comments?
 A: Each comment carries its upvote count. Who liked the post itself comes from a separate likes tool.

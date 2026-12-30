@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """Render the site icons and the Open Graph image from material in the repo.
 
-    python3 deploy/web/build-assets.py      # needs Pillow (build time only)
+    python3 deploy/web/build-assets.py      # everything: Pillow and Playwright
+    python3 deploy/web/build-assets.py og   # only og-image.jpg: Playwright
 
 Writes into deploy/web/:
     favicon.svg            hand-drawn here: the cat mark's heart and snout
     favicon.ico            16/32/48 px, from docs/assets/Logo Square.png
     apple-touch-icon.png   180 px, same source
     icon-512.png           512 px, same source (Organization logo in JSON-LD)
-    og-image.jpg           1200x630, cut from header-poster.jpg
+    og-image.jpg           1200x630, og-image.html, photographed by Chromium
 
 The outputs are committed, so the server needs neither Pillow nor this
 script. Pillow is a build-time dependency only: `pip install pillow` on the
-machine that runs it. Re-run after changing the logo or the poster.
+machine that runs it (Playwright comes with catknows). Re-run after changing
+the logo or og-image.html. og-image.jpg carries the SHA-256 of its template in a
+JPEG comment, so test_true_sentences.py sees a preview nobody rendered again.
 
 The logo is white whiskers on transparency, invisible on a light tab bar, so
 every raster icon sits on the brand's dark ground (#0F0E0C).
@@ -20,13 +23,15 @@ every raster icon sits on the brand's dark ground (#0F0E0C).
 
 from __future__ import annotations
 
+import hashlib
+import re
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 LOGO = REPO / "docs" / "assets" / "Logo Square.png"
-POSTER = HERE / "header-poster.jpg"
+OG_TEMPLATE = HERE / "og-image.html"
 BG = (15, 14, 12, 255)
 
 # The heart and snout from the landing page's mark (index.html), cropped to a
@@ -50,7 +55,33 @@ def on_dark(img, size: int, crop: tuple[int, int, int, int] | None = None):
     return ground
 
 
+def render_og() -> None:
+    """og-image.html -> og-image.jpg, with the landing page's own headline font."""
+    from playwright.sync_api import sync_playwright
+
+    template = OG_TEMPLATE.read_bytes()
+    font = re.search(r'@font-face \{\s*font-family: "Fraunces";.*?\n\}',
+                     (HERE / "index.html").read_text(encoding="utf-8"), re.S)
+    if not font:
+        raise SystemExit("index.html has no embedded Fraunces @font-face any more")
+    page_html = template.decode("utf-8").replace("/* FONT_FACE */", font.group(0))
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1200, "height": 630})
+        page.set_content(page_html)
+        page.evaluate("document.fonts.ready")
+        jpg = page.screenshot(type="jpeg", quality=88)
+        browser.close()
+    note = b"og-image.html sha256 " + hashlib.sha256(template).hexdigest().encode()
+    segment = b"\xff\xfe" + (len(note) + 2).to_bytes(2, "big") + note
+    (HERE / "og-image.jpg").write_bytes(jpg[:2] + segment + jpg[2:])
+
+
 def main() -> int:
+    if sys.argv[1:] == ["og"]:
+        render_og()
+        print(f"deploy/web/og-image.jpg: {(HERE / 'og-image.jpg').stat().st_size:,} bytes")
+        return 0
     try:
         from PIL import Image
     except ImportError:
@@ -67,11 +98,7 @@ def main() -> int:
     on_dark(logo, 180).convert("RGB").save(HERE / "apple-touch-icon.png", optimize=True)
     on_dark(logo, 512).convert("RGB").save(HERE / "icon-512.png", optimize=True)
 
-    # 1920x960 poster -> 1260x630, then the middle 1200 px: same picture the
-    # landing opens with, at the size link previews ask for.
-    poster = Image.open(POSTER).convert("RGB").resize((1260, 630), Image.LANCZOS)
-    poster.crop((30, 0, 1230, 630)).save(HERE / "og-image.jpg", quality=84, optimize=True,
-                                         progressive=True)
+    render_og()
 
     for name in ("favicon.svg", "favicon.ico", "apple-touch-icon.png", "icon-512.png",
                  "og-image.jpg"):
