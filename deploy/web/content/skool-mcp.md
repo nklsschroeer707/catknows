@@ -43,10 +43,27 @@ Yes, but it's a search. Skool's own one at catalog.skool.com finds public groups
 
 To run your own community, use catknows, the unofficial Skool MCP. It works with your own members, posts, comments and DMs. It is independent and unofficial, not affiliated with Skool. It talks to the same private endpoints skool.com's own website uses, through your own logged-in session. So it sees what you see when you log in to Skool, and nothing more.
 
+### What Skool gives you and what catknows adds
+
+| What your AI can do | Skool's own MCP | catknows |
+|---|---|---|
+| Find communities, with prices and ratings | ✓ | ✓ |
+| Search posts and lessons in all public communities | ✓ | ✓ |
+| Search Skool's help articles | ✓ | ✓ |
+| Read the communities you're in, private ones too | ✗ | ✓ |
+| See who joined, who pays, who went quiet | ✗ | ✓ |
+| Read and answer your DMs | ✗ | ✓ |
+| Write posts, comments, courses and events | ✗ | ✓ |
+| Let people in who ask to join | ✗ | ✓ |
+| Work without a Skool login | ✓ | ✗ |
+
+<!-- Quelle: catalog.skool.com, Startseite + tools/list, gelesen 30.12.2026; catknows: docs/TOOLS.md (76 Werkzeuge) -->
+Before catknows writes anything, it makes your AI show you a draft and tells it to wait for your yes. Members, payments and join requests need the right role in that community, like on Skool itself.
+
 You can check everything yourself:
 
 - The code is open source under the MIT licence, on [GitHub](https://github.com/nklsschroeer707/catknows). The hosted service runs the code you can read.
-- It's on PyPI as `skool-mcp-server` (and `catknows`), version 0.2.1. <!-- Quelle: plan-skool-mcp-nummer-1-2026-12-20.md, Protokoll A1-Rest + A4, 20.12.2026 -->
+- It's on PyPI as `skool-mcp-server` (and `catknows`), version 0.3.0. <!-- Quelle: plan-skool-mcp-nummer-1-2026-12-20.md, Protokoll A1-Rest + A4, 20.12.2026 -->
 - It's listed in the MCP Registry at registry.modelcontextprotocol.io as `io.github.nklsschroeer707/catknows`. <!-- Quelle: plan-skool-mcp-nummer-1-2026-12-20.md, Protokoll A4, 20.12.2026 -->
 
 ## Is there a Skool API behind it?
@@ -166,7 +183,7 @@ Updating is `pip install -U skool-mcp-server`, or just tell your AI "update catk
 
 ## Which tools does the Skool MCP have?
 
-Run it yourself and catknows has 75 tools. Out of the box only the 35 reading tools are on. The 40 writing tools show up when you switch writing on, and until then your AI can't even see them. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 658fb0b, 0.3.0: 15 seltene Werkzeuge zu 4, get_community_report statt get_growth + get_admin_metrics), list_tools gezählt 22.12.2026: 35 ohne, 75 mit Schreib-Schalter -->
+Run it yourself and catknows has 76 tools. Out of the box only the 36 reading tools are on. The 40 writing tools show up when you switch writing on, and until then your AI can't even see them. <!-- Quelle: werkzeuge/catknows catknows/mcp_server.py (main 658fb0b, 0.3.0: 15 seltene Werkzeuge zu 4, get_community_report statt get_growth + get_admin_metrics), list_tools gezählt 22.12.2026: 35 ohne, 75 mit Schreib-Schalter -->
 
 | Area | Read (always on) | Write (with the switch) |
 |---|---|---|

@@ -78,7 +78,7 @@ GROUPS: list[tuple[str, str, list[str]]] = [
     ("Join requests", "join-requests", [
         "list_join_requests", "review_join_request", "get_join_questions", "set_join_questions"]),
     ("Posts and comments", "posts", [
-        "list_posts", "search_community", "get_post", "get_post_comments", "get_post_likes",
+        "list_posts", "search_community", "search_skool", "get_post", "get_post_comments", "get_post_likes",
         "get_file_download_url", "create_post", "create_comment", "edit_post", "edit_comment",
         "delete_post", "delete_comment", "vote_post", "pin_post", "pin_comment",
         "set_post_comments", "follow_post"]),

@@ -345,6 +345,8 @@ class Markdown:
         if len(cells) < 2 or not all(re.fullmatch(r":?-{3,}:?", c) for c in cells[1]):
             raise ContentError(f"{self.where}: a table needs a header row and a '|---|' separator")
         head, body = cells[0], cells[2:]
+        if any(c[:1] in ("✓", "✗") for r in body for c in r):
+            return self.compare_table(head, body)
         out = ['<div class="tablewrap"><table>', "<thead><tr>"]
         out += [f"<th>{self.inline(c)}</th>" for c in head]
         out.append("</tr></thead><tbody>")
@@ -357,6 +359,28 @@ class Markdown:
                 if h else f"<td>{self.inline(c)}</td>"
                 for h, c in zip(head, row)) + "</tr>")
         out.append("</tbody></table></div>")
+        return "".join(out)
+
+    def compare_table(self, head: list[str], body: list[list[str]]) -> str:
+        """Yes/no table: a cell is ✓ or ✗. The last column is ours and stands out.
+        The mark differs in shape and colour, and screen readers get a word."""
+        marks = {"✓": ("yes", "Yes", "M5 12.5l4.5 4.5L19 7.5"),
+                 "✗": ("no", "No", "M7 7l10 10M17 7L7 17")}
+        out = ['<table class="cmp"><thead><tr>']
+        out += [f'<th scope="col">{self.inline(c)}</th>' for c in head]
+        out.append("</tr></thead><tbody>")
+        for row in body:
+            if len(row) != len(head) or any(c not in marks for c in row[1:]):
+                raise ContentError(f"{self.where}: a ✓/✗ table needs one ✓ or ✗ "
+                                   f"per column after the first: {row}")
+            out.append(f'<tr><th scope="row">{self.inline(row[0])}</th>')
+            for c in row[1:]:
+                cls, word, path = marks[c]
+                out.append(f'<td><span class="mark {cls}"><svg viewBox="0 0 24 24" '
+                           f'aria-hidden="true"><path d="{path}"/></svg>'
+                           f'<span class="sr">{word}</span></span></td>')
+            out.append("</tr>")
+        out.append("</tbody></table>")
         return "".join(out)
 
     def list_block(self, lines: list[str], i: int) -> tuple[str, int]:
@@ -491,9 +515,9 @@ def _lint_claims(text: str, where: str) -> None:
                            f"({text[max(0, m.start() - 30):m.end() + 20]!r}). catknows is "
                            "independent and unofficial; only 'not official', 'no official', "
                            "'not an official', 'isn't official' or 'unofficial' are allowed")
-    if re.search(r"\b75\s+(MCP\s+)?tools\b", text) and not (
-            "35" in text and re.search(r"CATKNOWS_ALLOW_WRITE|write", text, re.I)):
-        raise ContentError(f"{where}: mentions 75 tools without saying that 35 are on "
+    if re.search(r"\b76\s+(MCP\s+)?tools\b", text) and not (
+            "36" in text and re.search(r"CATKNOWS_ALLOW_WRITE|write", text, re.I)):
+        raise ContentError(f"{where}: mentions 76 tools without saying that 36 are on "
                            "without the write switch (CATKNOWS_ALLOW_WRITE)")
     if m := _MARKER.search(text):
         raise ContentError(f"{where}: contains the editor marker {m.group(0)!r} "
@@ -601,6 +625,35 @@ PAGE_STYLE = build_legal.STYLE + """
        margin-bottom: 3px; }
   td:first-child[data-label]::before { display: none; }
 }
+/* Yes/no comparison: stays a three-column table on phones too. */
+.card table.cmp { display: table; width: 100%; table-layout: fixed;
+                  border-collapse: separate; border-spacing: 0; margin: 18px 0 22px; }
+.cmp thead { display: table-header-group; position: static; clip-path: none; }
+.cmp tbody { display: table-row-group; }
+.cmp tr { display: table-row; border: 0; }
+.cmp th, .cmp td { display: table-cell; width: auto; border: 0; background: none;
+                   border-bottom: 1px solid var(--line); padding: 13px 8px;
+                   vertical-align: middle; text-align: center; }
+.cmp th:first-child { width: 48%; text-align: left; padding-left: 0; }
+.cmp thead th { font-size: 0.86rem; line-height: 1.3; color: var(--dim);
+                font-weight: 600; vertical-align: bottom; }
+.cmp tbody th { color: var(--ink); font-weight: 500; font-size: 0.96rem; line-height: 1.4; }
+.cmp tr > :last-child { background: rgba(255, 92, 138, 0.08);
+                        border-left: 1px solid rgba(255, 92, 138, 0.35);
+                        border-right: 1px solid rgba(255, 92, 138, 0.35); }
+.cmp thead th:last-child { color: var(--ink); font-size: 0.95rem; padding-left: 2px; padding-right: 2px; font-weight: 700;
+                           border-top: 3px solid var(--brand); border-radius: 10px 10px 0 0; }
+.cmp tbody tr:last-child > * { border-bottom: 0; }
+.cmp tbody tr:last-child > :last-child { border-bottom: 1px solid rgba(255, 92, 138, 0.35);
+                                         border-radius: 0 0 10px 10px; }
+.mark { display: inline-flex; align-items: center; justify-content: center;
+        width: 30px; height: 30px; border-radius: 50%; }
+.mark svg { width: 18px; height: 18px; fill: none; stroke: currentColor;
+            stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.mark.yes { color: #6EE7A0; background: rgba(74, 222, 128, 0.16); }
+.mark.no { color: #8F8983; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip-path: inset(50%); white-space: nowrap; }
 """
 
 
