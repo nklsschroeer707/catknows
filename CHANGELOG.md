@@ -51,6 +51,12 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   It used to wait 30 seconds and ask up to two more times. Now it stops at once,
   as the version on your own computer does.
 
+### Fixed
+- **Reading a course stops at a block too.** With `community_slug`,
+  `get_course_tree` asked up to two more pages after Skool had blocked it or
+  the login had gone stale. Now only "action not permitted" leads to the
+  classroom page, so open courses of communities you have not joined still work.
+
 ## 2026-12-25 (on PyPI with 0.3.1)
 
 ### Fixed

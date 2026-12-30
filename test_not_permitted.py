@@ -115,7 +115,7 @@ def _course_tree_fallback() -> None:
         c.http_calls = []
 
         def api2(_path):
-            raise SkoolHTTPError("HTTP 401 — action not permitted", 401)
+            raise SkoolHTTPError("HTTP 401 — action not permitted", 401, "not_permitted")
 
         class H:
             get_api2 = staticmethod(api2)

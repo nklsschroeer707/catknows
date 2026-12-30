@@ -103,11 +103,18 @@ _BROWSER_PROFILES = [
 
 
 class SkoolHTTPError(RuntimeError):
-    """A Skool request failed after retries. `.status` is the HTTP code (0 = network)."""
+    """A Skool request failed after retries. `.status` is the HTTP code (0 = network).
 
-    def __init__(self, message: str, status: int = 0):
+    `.reason` tells the causes of a 401/403 apart (`_auth_rejected`):
+    "not_permitted" (the session is fine, this account may not see the object),
+    "blocked" (CloudFront's block after a burst of reads) or "stale" (any other
+    rejection). Empty on every other error. Code decides by it, never by the text.
+    """
+
+    def __init__(self, message: str, status: int = 0, reason: str = ""):
         super().__init__(message)
         self.status = status
+        self.reason = reason
 
 
 class SkoolSecurityChallenge(SkoolHTTPError):
@@ -232,7 +239,7 @@ def _auth_rejected(code: int, url: str, body: str = "") -> SkoolHTTPError:
             "it, or connecting the account that is in it, is the fix — "
             "re-logging in will not change this. Public info (about, "
             "discovery) works without membership.",
-            code,
+            code, "not_permitted",
         )
     if code == 403 and _WAF_BLOCK_MARKER in body.lower():
         return SkoolHTTPError(
@@ -241,7 +248,7 @@ def _auth_rejected(code: int, url: str, body: str = "") -> SkoolHTTPError:
             "not ask again. Do not retry right away: tell the user, wait a few "
             "minutes, then ask for less at once. The Skool login is probably "
             "fine; reconnect it only if this is still there later.",
-            code,
+            code, "blocked",
         )
     return SkoolHTTPError(
         f"HTTP {code} on {url} — auth or WAF rejected. The stored Skool "
@@ -249,7 +256,7 @@ def _auth_rejected(code: int, url: str, body: str = "") -> SkoolHTTPError:
         "login itself is still valid). Refresh it: hosted users reconnect "
         "their Skool login (forget_skool_session, then log in again); local "
         "users re-run the login (delete the profile dir if it persists).",
-        code,
+        code, "stale",
     )
 
 

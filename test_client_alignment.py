@@ -338,9 +338,9 @@ def test_categories_come_from_the_labels_endpoint_on_request():
     assert http.next == [], "the feed page is only the fallback"
 
 
-def test_categories_fall_back_to_the_feed_page_on_401_403_404():
-    for status in (401, 403, 404):
-        http = LabelsHTTP(SkoolHTTPError(f"HTTP {status}", status))
+def test_categories_fall_back_to_the_feed_page_on_not_permitted_and_404():
+    for status, reason in ((401, "not_permitted"), (403, "not_permitted"), (404, "")):
+        http = LabelsHTTP(SkoolHTTPError(f"HTTP {status}", status, reason))
         cats = _client(http).post_categories("some-group", via_api=True)
         assert cats == CATEGORIES, (status, cats)
         assert http.next == ["/some-group.json?group=some-group"], (status, http.next)
@@ -348,6 +348,7 @@ def test_categories_fall_back_to_the_feed_page_on_401_403_404():
 
 def test_categories_other_errors_are_not_swallowed():
     for err in (SkoolHTTPError("HTTP 500", 500), SkoolHTTPError("HTTP 429", 429),
+                SkoolHTTPError("HTTP 401", 401, "stale"), SkoolHTTPError("HTTP 403", 403, "blocked"),
                 SkoolHTTPError("network", 0)):
         http = LabelsHTTP(err)
         try:
@@ -454,7 +455,7 @@ def test_course_tree_still_falls_back_to_the_classroom_page():
 
         def get_api2(self, path):
             self.calls.append(path)
-            raise SkoolHTTPError("HTTP 401 action not permitted", 401)
+            raise SkoolHTTPError("HTTP 401 action not permitted", 401, "not_permitted")
 
     http = Refused()
     http.calls = []
