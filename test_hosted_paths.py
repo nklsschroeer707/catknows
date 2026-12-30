@@ -98,6 +98,16 @@ def _call(tool, args, client=NoSkool):
             return None, e, w.seen
 
 
+def the_calendar_help_says_so():
+    """The model reads the help first: it must not suggest a path that is refused."""
+    import asyncio
+
+    help_ = {t.name: " ".join(t.description.split()) for t in asyncio.run(m.mcp.list_tools())}
+    line = help_["create_calendar_event"].split("cover_image:", 1)[1]
+    assert "not on the hosted service" in line, line
+    assert "Same fields and limits as create_calendar_event" in help_["update_calendar_event"]
+
+
 def hosted_refuses_every_path():
     for tool, arg, rest in PATHS:
         for confirm in (False, True):
@@ -161,6 +171,7 @@ def locally_the_draft_shows_the_file():
 
 if __name__ == "__main__":
     without_a_file_nothing_changes()
+    the_calendar_help_says_so()
     if HOSTED:
         hosted_refuses_every_path()
         no_text_argument_of_any_tool_reaches_the_disk()

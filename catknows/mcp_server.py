@@ -3525,19 +3525,19 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
     ) -> dict:
         """Create a calendar event in the community.
 
-        title at most 30 characters, description at most 300. Empty / 0 / -1 means
-        "not sent". Skool requires title, start_time, end_time and timezone, sent
+        title max 30 characters, description max 300. Empty / 0 / -1 = not
+        sent. Skool requires title, start_time, end_time and timezone, sent
         as given (e.g. 2027-01-30T18:00:00+01:00 and Europe/Berlin).
         reminder_disabled: 0 = reminder email 1 day before, 1 = none.
         location_type: 1 Zoom, 2 Meet, 3 Address, 4 Link (location_info = the link
-        or address), 5 Skool call, 6 Skool webinar (5 and 6 take NO location_info).
+        or address), 5 Skool call, 6 Skool webinar (5, 6: NO location_info).
         privacy: JSON text, {"privacy_type": 0} all members, 1 on/above a level (+
         "min_access_level" 1-9), 2 a course (+ "access_course"), 3 on/above a tier
         (+ "min_tier" 1-3).
         recurrence: JSON text of {"frequency": "daily" | "weekly" | "monthly" |
         "yearly", "interval", "days", "month_day", "position", "until", "count"}.
-        cover_image: path of ONE local picture (at most 20 MB, best 1460 x 752 px,
-        not cropped).
+        cover_image: ONE local picture file, not on the hosted service (max 20 MB,
+        best 1460 x 752 px, not cropped).
         """
         event = _calendar_event_object(title, description, start_time, end_time, timezone,
                                        reminder_disabled, location_type, location_info,
