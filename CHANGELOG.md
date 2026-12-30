@@ -50,6 +50,9 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 - **After a block from Skool (403) catknows no longer asks again by itself.**
   It used to wait 30 seconds and ask up to two more times. Now it stops at once,
   as the version on your own computer does.
+- **Security hardening of sign-in and the login window.** You use them as before.
+- **Calendar covers can't come from a file on the hosted server.** Add them in
+  Skool.
 
 ### Fixed
 - **Reading a course stops at a block too.** With `community_slug`,
@@ -60,6 +63,8 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   whether the community slug is correct.
 - **"What needs me today?" stops when Skool blocks or the login is stale**, and
   says so. Owners could be told that they do not run their community.
+- **The advice in a block or login error arrives whole.** Its end, what to do
+  now, was cut off.
 
 ## 2026-12-25 (on PyPI with 0.3.1)
 

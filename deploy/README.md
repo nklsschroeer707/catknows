@@ -713,15 +713,19 @@ browser exploit and that session.
 ## Updating
 
 ```bash
-sudo -u catknows git -C /opt/catknows pull
-sudo -u catknows /opt/catknows/.venv/bin/pip install -e ".[hosted]"
-sudo -u catknows /opt/catknows/.venv/bin/python -c "import mcp.server.apps"   # 2.x present?
-systemctl restart catknows-mcp catknows-dashboard
+cd /opt/catknows                                  # pip needs the folder
+systemctl stop catknows-mcp catknows-dashboard    # old code must not load new files
+sudo -u catknows git pull --ff-only
+sudo -u catknows git rev-parse HEAD               # the commit you released?
+sudo -u catknows .venv/bin/pip install -e ".[hosted]"
+sudo -u catknows .venv/bin/python -c "import mcp.server.apps"   # 2.x present?
+systemctl start catknows-mcp catknows-dashboard
 # billing.py or sessions.py changed? The root receiver runs its own copy:
 cd /usr/local/src/catknows && git pull -q && sh deploy/billing/install.sh
 ```
 
-Restart both units every time. The dashboard is a second process and does not
+The site and the tools are down in between, so pick a quiet hour. Restart both
+units every time. The dashboard is a second process and does not
 pick up changes from the MCP restart; it imports `sessions`, `billing` and
 `quota` (free requests), not only `dashboard.py` and `remote_login.py`.
 Website files (`deploy/web/`) are served by the dashboard from `/opt/catknows`,
