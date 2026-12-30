@@ -92,6 +92,9 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
         font-family: var(--mono); font-size: 0.74rem; }
 .foot a { color: var(--dim); text-decoration: none; }
 .foot a:hover { color: var(--ink); text-decoration: underline; }
+.card > p + ul:first-of-type { list-style: none; margin-left: 0; }
+.card > p + ul:first-of-type li { margin-bottom: 0; }
+.card > p + ul:first-of-type a { display: inline-block; padding: 10px 0; min-height: 44px; }
 </style>
 </head>
 <body>
@@ -118,56 +121,61 @@ th { background: #221F1C; color: var(--ink); font-weight: 600; }
     <p>what to ask, what it costs, what it can’t do</p>
   </div>
   <div class="card">
-<p>This page answers what people actually asked in the first weeks of the hosted service: the questions worth trying, the limits, the price, and where your password goes. If yours is missing, post it in the community and it will end up here.</p>
-<h2>What can I ask?</h2>
+<p>This page answers what people actually asked in the first weeks of the hosted service: the questions worth trying, the limits, the price, and where your password goes. If yours is missing, write me: my email is in the <a href="https://catknows.app/impressum">imprint</a>.</p>
+<ul><li><a href="#where-does-my-password-go">Where does my password go?</a></li><li><a href="#can-the-ai-act-without-me">Can the AI act without me?</a></li><li><a href="#what-does-it-cost">What does it cost?</a></li><li><a href="#what-if-i-cancel">What if I cancel?</a></li><li><a href="#do-i-need-my-own-community">Do I need my own community?</a></li></ul>
+<h2 id="what-can-i-ask">What can I ask?</h2>
 <p>Not just single numbers. catknows is not a fixed report: your AI reads the raw data behind your account, members, posts, comments, DMs, the Discovery charts, and reasons across all of it at once. That is what sets it apart from every dashboard: you can ask questions no Skool tool has a column for.</p>
-<h3>Where do I start?</h3>
+<p>Ask in any language your AI speaks.</p>
+<h3 id="where-do-i-start">Where do I start?</h3>
 <p>First check the connection: ask <strong>“Which Skool communities am I in?”</strong> A list with your roles and member counts means it works. Then ask something a dashboard cannot answer.</p>
-<h3>Questions worth stealing</h3>
+<h3 id="questions-worth-stealing">Questions worth stealing</h3>
 <ul><li>Who joined this month but never posted?</li><li>Who was active in June but has gone quiet since?</li><li>Read the last 50 posts. What do my members actually struggle with?</li><li>Which questions in my community were asked twice but never answered?</li><li>Summarize my unread DMs and draft replies to the urgent ones.</li><li>Which communities rank above mine on Discovery, and what do they charge?</li><li>Write my monthly report: growth, top posts, who needs a check-in.</li></ul>
 <p>Each of these crosses at least two kinds of data. That is the trick: the AI joins what Skool keeps on separate pages.</p>
-<h3>Can it write, too?</h3>
+<h3 id="do-i-need-my-own-community">Do I need my own community?</h3>
+<p>No. catknows also reads the communities you joined. Who pays, join requests and other admin numbers need the right role there, like on Skool itself.</p>
+<h3 id="can-it-write-too">Can it write, too?</h3>
 <p>Yes, when you ask it to. It can draft posts, comments and DMs, and build Classroom courses. Every write is draft first: your AI shows you the exact text first. The asking is done by your AI app, so keep its approval prompt on.</p>
-<h2>What it can’t do</h2>
-<h3>It only sees what you see</h3>
+<h2 id="what-it-cant-do">What it can’t do</h2>
+<h3 id="it-only-sees-what-you-see">It only sees what you see</h3>
 <p>catknows works through your own Skool login. Communities you never joined show only what Skool shows everyone: the About page and the Discovery listing. There is no back door, which is the point.</p>
-<h3>Video transcripts</h3>
+<h3 id="video-transcripts">Video transcripts</h3>
 <p>Transcripts work for videos hosted on Skool itself. Videos embedded from YouTube, Loom or Vimeo have no transcript to fetch.</p>
-<h3>Freshness</h3>
+<h3 id="freshness">Freshness</h3>
 <p>Answers are cached for up to ten minutes, so a number you changed on Skool a moment ago can lag briefly. Any write clears the cache.</p>
-<h3>Very large lists</h3>
+<h3 id="very-large-lists">Very large lists</h3>
 <p>One call returns at most a few hundred rows. When a list was cut short, the result says so instead of pretending it saw everything.</p>
-<h3>Phones</h3>
-<p>The streamed Skool login is happiest in a desktop browser. Everything after that first connection works anywhere your AI does.</p>
-<h2>What does it cost?</h2>
-<h3>Running it yourself</h3>
+<h3 id="phones">Phones</h3>
+<p>The streamed Skool login is happiest in a desktop browser, and you add catknows to your AI there too. After that it is also in the Claude phone app.</p>
+<h2 id="what-does-it-cost">What does it cost?</h2>
+<h3 id="running-it-yourself">Running it yourself</h3>
 <p>Nothing. The open-source tool on your own machine is free and stays free, whatever happens to the rest.</p>
-<h3>Hosted</h3>
-<p>Free to start: every Skool account gets 25 free requests a month. One request is one thing your AI does with catknows, like reading your members or sending a DM. They come back on the 1st of each month (UTC). You don&#x27;t need to be in the community for that, just a catknows account and your Skool connected.</p>
+<h3 id="hosted">Hosted</h3>
+<p>Free to start: every Skool account gets 25 free requests a month. One request is one thing your AI does with catknows, like reading your members or sending a DM. They come back on the 1st of each month (UTC). You don&#x27;t need to join my community for that, just a catknows account and your Skool connected.</p>
 <p>Unlimited is $7 a month or $77 a year. You pay inside <a href="https://www.skool.com/cat-knows-1423/about">catknows</a>, my community on Skool: Premium (or VIP) unlocks hosted without a limit. Skool takes the payment, so there is no checkout on https://catknows.app and I never see your card.</p>
 <p>Use the same Skool account there that you connected to catknows. That is how the server knows it is you: when you join or upgrade in the community it usually checks within minutes, and within six hours at the latest.</p>
-<h3>What happens after 25 requests?</h3>
+<h3 id="what-happens-after-25-requests">What happens after 25 requests?</h3>
 <p>Your AI tells you the free requests for this month are used and gives you the link to the <a href="https://www.skool.com/cat-knows-1423/plans">plans in the catknows community</a>. Nothing gets deleted. Next month you have 25 again, or you upgrade and it works again, usually within minutes. Your catknows page shows how many you have used.</p>
-<h3>I signed up early</h3>
+<h3 id="i-signed-up-early">I signed up early</h3>
 <p>If you made your catknows account before 18 November 2026, 9am Berlin time, hosted stays free and unlimited for you. No upgrade needed.</p>
-<h3>What if I cancel?</h3>
+<h3 id="what-if-i-cancel">What if I cancel?</h3>
 <p>Hosted keeps working until your paid period ends. After that you are on the free plan with 25 requests a month, and you get one email. Your account, your login and your connected Skool session stay, nothing gets deleted. Upgrade again and it is unlimited again, usually within minutes.</p>
-<h3>What is VIP then?</h3>
+<h3 id="what-is-vip-then">What is VIP then?</h3>
 <p>$67 a month, and it gets you nothing extra on purpose. Hosted is included, same as Premium. You would be paying so that everyone else does not have to.</p>
-<h3>Will the free version quietly get worse?</h3>
+<h3 id="will-the-free-version-quietly-get-worse">Will the free version quietly get worse?</h3>
 <p>No. That would defeat the point of having built this.</p>
-<h2>Is it safe?</h2>
-<h3>Where does my password go?</h3>
+<h2 id="is-it-safe">Is it safe?</h2>
+<h3 id="where-does-my-password-go">Where does my password go?</h3>
 <p>Into Skool’s own login page. Connecting opens a real browser on my server, streamed to your screen, and you type it in there over an encrypted connection. It passes through my server and is never stored. What I keep is the login: an encrypted cookie, and the browser profile that stays logged in to Skool so your connection holds.</p>
-<h3>What is stored on the server?</h3>
-<p>Not your Skool data. It is fetched when you ask, used for the answer, and gone. The server keeps your account email, your Skool login (an encrypted cookie and the logged-in browser profile), and 30 days of technical usage records. The <a href="/privacy">privacy policy</a> lists all of it.</p>
-<h3>Can the AI act without me?</h3>
+<h3 id="what-is-stored-on-the-server">What is stored on the server?</h3>
+<p>Not your Skool data. It is fetched when you ask, used for the answer, and gone. What a tool returns lands in your AI chat, so Anthropic, OpenAI or whoever makes your AI gets it. Their privacy terms apply there, not mine.</p>
+<p>The server keeps your account email, your Skool login (an encrypted cookie and the logged-in browser profile), and 30 days of technical usage records. The <a href="/privacy">privacy policy</a> lists all of it.</p>
+<h3 id="can-the-ai-act-without-me">Can the AI act without me?</h3>
 <p>It reads when you ask. Writes are draft first: the server refuses to send before a draft exists. Your AI app is what asks you, so keep its approval prompt on. If you set up a scheduled post, it goes out at its time without another click.</p>
-<h3>Where does it run?</h3>
+<h3 id="where-does-it-run">Where does it run?</h3>
 <p>On a server in Nürnberg, Germany, under GDPR, with a signed processing agreement with the hoster. Details are in the <a href="/privacy">privacy policy</a> and the <a href="/dpa">DPA</a>.</p>
-<h3>Can I disconnect?</h3>
+<h3 id="can-i-disconnect">Can I disconnect?</h3>
 <p>Any time. Disconnecting deletes both from the server: the cookie and the browser profile. Logging out of all devices on Skool kills every session copy anywhere, including mine.</p>
-<h3>Is the code really public?</h3>
+<h3 id="is-the-code-really-public">Is the code really public?</h3>
 <p>Yes: <a href="https://github.com/nklsschroeer707/catknows">github.com/nklsschroeer707/catknows</a>. The hosted service runs the code you can read.</p>
   </div>
   <a class="back" href="/">&larr; Home</a>

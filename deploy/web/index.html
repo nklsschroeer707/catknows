@@ -172,7 +172,12 @@ header > .account { justify-self: end; }
   border: 1px solid var(--line); border-radius: 8px;
   padding: 8px 10px; font-family: var(--mono); font-size: 0.78rem;
 }
-.acct-input::placeholder { color: var(--muted); }
+.acct-panel label { margin-bottom: -4px; }
+.acct-panel form p { color: #CFC8C1; }
+/* What a stranger taps in here is at least a fingertip high. */
+#login-form .acct-input, #login-form .acct-btn { min-height: 44px; }
+.acct-panel > a.acct-btn { min-height: 44px; display: grid; place-items: center; }
+.acct-panel > .acct-links > a[data-popup] { display: inline-block; padding: 14px 0; }
 .acct-input:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .acct-err { color: #E36A6A; font-size: 0.74rem; display: none; }
 .acct-sep {
@@ -410,11 +415,10 @@ footer .unofficial { color: var(--brand); }
 .jobs > li:hover button::after, .jobs button.done::after { opacity: 1; }
 .jobs button.done::after { color: var(--ok); }
 .jobs button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 8px; }
-/* What paid Skool tools sell this as, struck through (2026-11-16, catknows community tone). */
+/* What the question replaces. Was struck through until 2026-12-30: read as "not available". */
 .job-was {
-  margin: 10px 13px 0; font-family: var(--mono); font-size: 0.66rem; letter-spacing: .06em;
-  color: #C9C3BD; text-decoration: line-through; text-decoration-color: var(--brand);
-  text-decoration-thickness: 2px;
+  margin: 10px 13px 0; font-family: var(--mono); font-size: 0.76rem;
+  color: #C9C3BD;
 }
 /* The result, set apart from the question so the two never read as one block. */
 .job-out {
@@ -530,6 +534,16 @@ footer .unofficial { color: var(--brand); }
 .lede { font-size: 0.86rem; line-height: 1.5; color: #CFC8C1; margin: 4px 0 6px; max-width: 46ch; }
 .lede a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 .works-line { font-family: var(--mono); font-size: 0.68rem; color: var(--dim); margin-top: 4px; }
+.guides {
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px;
+  font-family: var(--mono); font-size: 0.74rem; color: #CFC8C1;
+}
+.guides a {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: var(--ink); text-underline-offset: 3px;
+}
+.guides a:hover { color: var(--brand); }
+.guides .works-line { margin: 0; }
 .faqline {
   text-align: center; margin-top: 20px;
   font-family: var(--mono); font-size: 0.7rem; color: var(--dim);
@@ -716,15 +730,19 @@ input, textarea { cursor: text; }
       <!-- default: not signed in; the script swaps this after /auth/status -->
       <!-- method=post: a submit without the script must not put the password in the URL -->
       <form id="login-form" method="post" action="/auth/password">
-        <input class="acct-input" type="email" name="email" placeholder="email"
+        <strong>Sign in to catknows</strong>
+        <label for="acct-email">Email</label>
+        <input class="acct-input" type="email" name="email" id="acct-email"
                required autocomplete="email">
-        <input class="acct-input" type="password" name="password" placeholder="password"
-               required autocomplete="current-password">
+        <label for="acct-password">catknows password</label>
+        <input class="acct-input" type="password" name="password" id="acct-password"
+               required autocomplete="current-password" aria-describedby="acct-which">
+        <p id="acct-which">Not your Skool password.</p>
         <button class="acct-btn" type="submit">Sign in</button>
         <div class="acct-err" id="login-err" role="alert"></div>
       </form>
       <div class="acct-sep">new here?</div>
-      <a class="acct-btn ghost" href="/auth/login?register=1" data-popup>Create account</a>
+      <a class="acct-btn ghost" href="/auth/login?register=1" data-popup>Create a catknows account</a>
       <div class="acct-links" style="margin-top:8px">
         <a href="/auth/login" data-popup>Forgot password?</a>
       </div>
@@ -755,7 +773,7 @@ input, textarea { cursor: text; }
     <li><span>Create an account</span></li>
     <li><span>Connect Skool</span></li>
     <li>
-      <span>Add it to your AI</span>
+      <span>Last, add it to your AI</span>
       <button type="button" class="copy" id="copy-mcp"
               data-url="https://mcp.catknows.app/mcp">
         <code>https://mcp.catknows.app/mcp</code>
@@ -771,7 +789,15 @@ input, textarea { cursor: text; }
   <!-- Only AI apps with a measured connection (vault gemini-dcr, 17.11.2026).
        Add one when its first real connection shows up, not before. -->
   <p class="works-line">Works with Claude, ChatGPT, Gemini and Meta AI.
-     ChatGPT needs a Business, Enterprise or Edu plan, in the browser.</p>
+     ChatGPT needs a Business, Enterprise or Edu plan.
+     You set it up once, in a browser on a computer.</p>
+  <nav class="guides" aria-label="Setup guides">
+    <span>Step by step:</span>
+    <a href="/skool-mcp/claude">Claude</a>
+    <a href="/skool-mcp/chatgpt">ChatGPT</a>
+    <a href="/skool-mcp/cursor">Cursor</a>
+    <span class="works-line">No guide for Gemini and Meta AI yet.</span>
+  </nav>
 </main>
 
 </div>
@@ -780,7 +806,7 @@ input, textarea { cursor: text; }
      was making the hero block long enough to fight the headline. -->
 <p class="fineprint">
   <span>Hosted in Germany. I do not store your Skool data.</span>
-  <span>Disconnect any time, and your Skool login is deleted. I <a href="/faq">never store your password</a>.</span>
+  <span>Disconnect any time, and your Skool login is deleted. I <a href="/faq#where-does-my-password-go">never store your password</a>.</span>
 </p>
 
 <a class="more" href="#ask">MORE &darr;</a>
@@ -803,7 +829,7 @@ input, textarea { cursor: text; }
 <!-- Below the fold. A section after the footer is odd markup, but the footer
      is the hero screen's bottom edge and that screen is measured to the pixel;
      moving it under this section would change what every visitor sees first. -->
-<!-- 2. Three questions with their result, the rest folded away. Click copies
+<!-- 2. Four questions with their result, the rest folded away. Click copies
      the question (same handler for .jobs and .prompts). -->
 <section class="ask" id="ask" aria-labelledby="ask-title">
   <div class="ask-shell">
@@ -813,29 +839,33 @@ input, textarea { cursor: text; }
        Your AI makes them when you ask. Tap a question to copy it.</p>
     <ol class="jobs">
       <li>
-        <p class="job-was">churn alerts</p>
+        <p class="job-was">Instead of churn alerts</p>
         <button type="button" data-state="copy">Who pays me but has gone quiet since last month?</button>
         <p class="job-out">You get the names. Say hi before they leave.</p>
       </li>
       <li>
-        <p class="job-was">niche research</p>
+        <p class="job-was">Instead of niche research</p>
         <button type="button" data-state="copy">Show me the top Skool communities about [my topic]. What do they charge?</button>
         <p class="job-out">You get names, sizes and prices. You see where you fit.</p>
       </li>
       <li>
-        <p class="job-was">affiliate picks</p>
+        <p class="job-was">Instead of affiliate picks</p>
         <button type="button" data-state="copy">Which communities in [category] earn the most and grow the fastest?</button>
         <p class="job-out">You get the top earners. You promote the ones that fit you.</p>
+      </li>
+      <li>
+        <p class="job-was">Instead of scrolling</p>
+        <button type="button" data-state="copy">What did I miss in my Skool communities this week?</button>
+        <p class="job-out">Works without a community of your own, in the ones you joined.</p>
       </li>
     </ol>
     <details class="more-q">
       <summary>More questions</summary>
       <ul class="prompts">
-        <li><button type="button" data-state="copy">Sort my members into fans, lurkers and people about to leave.</button></li>
-        <li><button type="button" data-state="copy">Build me a dashboard: members, MRR, churn, top posts.</button></li>
+        <li><button type="button" data-state="copy">Sort my members into active, quiet and about to leave.</button></li>
+        <li><button type="button" data-state="copy">Build me a dashboard: members, monthly income, who left, top posts.</button></li>
         <li><button type="button" data-state="copy">Read the join answers. Who could buy my coaching?</button></li>
         <li><button type="button" data-state="copy">I am number [12] in my category. What do the five above me do differently?</button></li>
-        <li><button type="button" data-state="copy">What did I miss in my Skool communities this week?</button></li>
         <li><button type="button" data-state="copy">Which questions were asked twice and never answered?</button></li>
       </ul>
     </details>
@@ -965,7 +995,7 @@ input, textarea { cursor: text; }
       <p class="modal-note">You type your password on Skool's own login page, in a
         browser on my server. It passes through my server and is never stored.
         I keep the login session, so your AI stays connected. Disconnect deletes it.</p>
-      <p class="modal-note">ChatGPT needs a Business, Enterprise or Edu plan, and you add catknows in the browser, not in the phone app.</p>
+      <p class="modal-note">After this you add catknows to your AI once, in a browser on a computer. ChatGPT needs a Business, Enterprise or Edu plan.</p>
       <p><button class="acct-btn" id="sstart" type="button">Log in to Skool</button></p>
     </div>
     <div id="slive" hidden>

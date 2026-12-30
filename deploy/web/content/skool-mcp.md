@@ -126,7 +126,7 @@ Step by step for each app:
 https://mcp.catknows.app/mcp
 ```
 
-In Claude: on claude.ai, click your name at the bottom left, then Settings, Connectors and Add custom connector. Name it catknows, paste the address, click Add and Connect, then log in with your catknows account.
+In Claude: open [claude.ai/customize/connectors](https://claude.ai/customize/connectors), click "+ Add", then "Add custom connector". Paste the address, click "Continue", then "Add" and Connect, and log in with your catknows account. <!-- wie skool-mcp/claude.md, Way 1, dort mit Quellen -->
 
 In ChatGPT: go to [chatgpt.com/plugins](https://chatgpt.com/plugins), click the plus button and pick "Add custom MCP server". Name it catknows, paste the address and log in with your catknows account. You don't need Developer Mode for this. As of December 2026, OpenAI lists custom MCP servers for Business and Enterprise/Edu, in the browser only. If you don't see the button, your plan can't do it. <!-- Quelle: help.openai.com/en/articles/12584461 + developers.openai.com/api/docs/guides/developer-mode, gelesen 20.12.2026 (Gegenprüfung B5 Punkt 3 und 9) -->
 
@@ -218,7 +218,7 @@ Test writing in a private community first. These posts and DMs go out as you.
 
 As of December 2026, hosted Skool tools with MCP access cost anywhere from about $15 to $299 a month. <!-- Quelle: raw/catknows-seo/2026-12-20/j-konkurrenz-komplett-funktionsluecken.md Zeilen Nr. 3, 4, 8 ($15 bis $299/Monat), 20.12.2026; Gegenprüfung Punkt 1 --> VIP is for people who want to chip in so everyone else doesn't have to.
 
-Made your catknows account before 18 November 2026, 9am Berlin time? Then hosted is free for you. <!-- Quelle: deploy/web/faq.html Abschnitt „I signed up early“, 20.12.2026 --> If you cancel, hosted keeps working until your paid period ends. Then the tools pause and you get one email. Your account and your Skool connection stay, and nothing gets deleted.
+Made your catknows account before 18 November 2026, 9am Berlin time? Then hosted is free for you. <!-- Quelle: deploy/web/faq.html Abschnitt „I signed up early“, 20.12.2026 --> If you cancel, hosted keeps working until your paid period ends. After that you are on the free plan with 25 requests a month, and you get one email. <!-- Quelle: catknows/billing.py (State.refused, MAIL_BODY) + quota.py, gelesen 30.12.2026 --> Your account and your Skool connection stay, and nothing gets deleted.
 
 ## Is a Skool MCP safe?
 
@@ -251,7 +251,7 @@ In the catknows community, the owner of a Skool community with 2,600+ members wr
 - Video transcripts work for videos hosted on Skool. Videos from YouTube, Loom or Vimeo have no transcript to fetch.
 - Answers are cached for up to ten minutes, so a number you just changed can lag a little. Any write clears the cache.
 - One call returns at most a few hundred rows. When a list was cut short, the result says so.
-- The streamed Skool login works best in a desktop browser. Everything after that works wherever your AI does.
+- The streamed Skool login works best in a desktop browser, and you add catknows to your AI there too. After that it's also in the Claude phone app.
 
 <!-- Quelle Liste (zehn Minuten, einige hundert Zeilen): deploy/web/faq.html Abschnitt „What it can’t do“, 20.12.2026 -->
 

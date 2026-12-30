@@ -2,8 +2,14 @@
 
 This page answers what people actually asked in the first weeks of the hosted
 service: the questions worth trying, the limits, the price, and where your
-password goes. If yours is missing, post it in the community and it will end
-up here.
+password goes. If yours is missing, write me: my email is in the
+[imprint](https://catknows.app/impressum).
+
+- [Where does my password go?](#where-does-my-password-go)
+- [Can the AI act without me?](#can-the-ai-act-without-me)
+- [What does it cost?](#what-does-it-cost)
+- [What if I cancel?](#what-if-i-cancel)
+- [Do I need my own community?](#do-i-need-my-own-community)
 
 ## What can I ask?
 
@@ -11,6 +17,8 @@ Not just single numbers. catknows is not a fixed report: your AI reads the raw
 data behind your account, members, posts, comments, DMs, the Discovery charts,
 and reasons across all of it at once. That is what sets it apart from every
 dashboard: you can ask questions no Skool tool has a column for.
+
+Ask in any language your AI speaks.
 
 ### Where do I start?
 
@@ -30,6 +38,11 @@ dashboard cannot answer.
 
 Each of these crosses at least two kinds of data. That is the trick: the AI
 joins what Skool keeps on separate pages.
+
+### Do I need my own community?
+
+No. catknows also reads the communities you joined. Who pays, join requests and
+other admin numbers need the right role there, like on Skool itself.
 
 ### Can it write, too?
 
@@ -62,8 +75,8 @@ result says so instead of pretending it saw everything.
 
 ### Phones
 
-The streamed Skool login is happiest in a desktop browser. Everything after
-that first connection works anywhere your AI does.
+The streamed Skool login is happiest in a desktop browser, and you add catknows
+to your AI there too. After that it is also in the Claude phone app.
 
 ## What does it cost?
 
@@ -76,8 +89,8 @@ whatever happens to the rest.
 
 Free to start: every Skool account gets 25 free requests a month. One request
 is one thing your AI does with catknows, like reading your members or sending a
-DM. They come back on the 1st of each month (UTC). You don't need to be in
-the community for that, just a catknows account and your Skool connected.
+DM. They come back on the 1st of each month (UTC). You don't need to join
+my community for that, just a catknows account and your Skool connected.
 
 Unlimited is $7 a month or $77 a year. You pay inside
 [catknows](https://www.skool.com/cat-knows-1423/about), my community on Skool: Premium
@@ -129,6 +142,9 @@ connection holds.
 ### What is stored on the server?
 
 Not your Skool data. It is fetched when you ask, used for the answer, and gone.
+What a tool returns lands in your AI chat, so Anthropic, OpenAI or whoever makes
+your AI gets it. Their privacy terms apply there, not mine.
+
 The server keeps your account email, your Skool login (an encrypted cookie and
 the logged-in browser profile), and 30 days of technical usage records. The [privacy policy](PRIVACY.md) lists all of it.
 
