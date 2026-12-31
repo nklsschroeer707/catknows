@@ -2430,9 +2430,8 @@ with 106 courses): without `p` the page holds the first 30, `&p=2` the next 30
 with no overlap, `&p=4` the last 16; `pageProps.page` names the page. The top
 level of `pageProps` carries no total. The About page counts them
 (`numCourses`, §6.3); whether `pageProps.currentGroup.metadata` has it here too
-is not measured, so nothing relies on it. Not measured either: what a page past
-the last one answers, and whether api2 `/groups/{gid}/courses` pages (compare
-`len(courses)` with `num_all_courses`).
+is not measured, so nothing relies on it. A page past
+the last one carries an empty `allCourses` (measured on a classroom of exactly 30).
 
 `client.classroom(slug)` walks the pages: 0.8 s apart, at most 10 (300
 courses), until a page holds fewer than 30, is empty or repeats. Up to 29

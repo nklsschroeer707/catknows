@@ -2022,8 +2022,9 @@ class SkoolClient:
                 rows = _dig(self.http.get_next(f"{path}&p={page}", slug),
                             "pageProps", "allCourses")
             except SkoolHTTPError as e:
-                # What Skool answers past the last page is not measured. A 404
-                # there must not cost the caller the pages already served.
+                # Past the last page Skool answers an empty list (measured on a
+                # classroom of exactly 30). Should it ever be a 404, that must
+                # not cost the caller the pages already served.
                 if e.status != 404:
                     raise
                 rows = None
