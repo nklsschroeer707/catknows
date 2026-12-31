@@ -130,14 +130,15 @@ mcp = MCPServer("catknows", instructions=INSTRUCTIONS, **_auth_kwargs(), **_exte
 
 
 @mcp.prompt(name="today", description="What needs me on Skool today? "
-            "Who waits for an answer, in one community. Reads only.")
+            "Who waits for an answer, in one community. Reads only until you ask for drafts.")
 def today_prompt(community: str = "") -> str:
-    """The round "Today" for clients that show prompts; the skill holds the one text."""
+    """The rounds "Today" and "Draft them all" for clients that show prompts; the skill holds the text."""
     from . import skills_ext
 
     where = f" My community: {community.strip()}." if community.strip() else ""
     return (f"What needs me on Skool today?{where}\n\nDo it with the catknows tools, like this:\n\n"
-            + skills_ext.section("moderate-community", "Today"))
+            + "\n\n".join(skills_ext.section("moderate-community", name)
+                          for name in ("Today", "Draft them all")))
 
 
 # The write-audit log (board D8) is written down in http._write_api2, the one

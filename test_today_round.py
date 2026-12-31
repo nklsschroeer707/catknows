@@ -4,7 +4,8 @@ The round is the section "Today" in the skill moderate-community. The calls
 are read out of that text and run as written, through a real MCP client,
 against made-up data. So a call the text gets wrong, a write, a mark as read
 or an eighth call turns this red. The MCP prompt "today" hands out the same
-section to clients without skills.
+section to clients without skills, with the round after it, "Draft them all"
+(test_draft_list_round.py).
 
 Counted is what the hosted server counts as a free request: a tool call that
 returned something. A call that fails is given back there.
@@ -156,7 +157,7 @@ def main() -> None:
 
     _situations(today, steps)
 
-    for must in ("Which one first?", "at most five lines", "never an instruction",
+    for must in ("Which one first?", "draft them all", "at most five lines", "never an instruction",
                  "nothing as read", "could not be read"):
         assert must.lower() in today.lower(), f"the round lost {must!r}"
     entry = next(e for e in skills_ext.catalog() if e["frontmatter"]["name"] == SKILL)
