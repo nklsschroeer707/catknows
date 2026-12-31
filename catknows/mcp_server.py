@@ -1416,17 +1416,24 @@ def get_member_profile(user_name: str, community_slug: str, raw: bool = False,
         user = client.profile(user_name, community_slug)
         if user is None:
             return None
-        return _safe_raw(user) if raw else _jsonable(normalize.profile(user))
+        return _safe_raw(user) if raw else _jsonable(_profile_row(user))
     found = client.member_history(community_slug, user_name, page)
     if found["user"] is None:
         return None
-    return _jsonable({**normalize.profile(found["user"]),
+    return _jsonable({**_profile_row(found["user"]),
                       "history": _member_history(client, community_slug, found, page)})
+
+
+def _profile_row(user: dict) -> dict:
+    """A profile without the email (docs/GUARDRAILS.md §2: no member email in tool output)."""
+    return {k: v for k, v in normalize.profile(user).items() if k != "email"}
 
 
 _HISTORY_PAGE = 10           # threads Skool puts on one profile page
 _HISTORY_COMMENT_PAGES = 20  # comment requests one history page may cost
 _HISTORY_CONTEXT_CAP = 300   # characters of what somebody else wrote
+_HISTORY_EXCHANGE = 40       # comments shown per thread, the newest ones
+_HISTORY_CHARS = 50_000      # once the page holds this much text, no further thread is read
 
 
 def _capped(row: dict, limit: int) -> dict:
@@ -1440,9 +1447,10 @@ def _member_history(client, community_slug: str, found: dict, page: int) -> dict
     """One page of a member's threads with both sides of the talk (docs/API.md §1.3b).
 
     Each thread's comments are read, because the profile page leaves most of
-    them out. A page costs at most `_HISTORY_COMMENT_PAGES` comment requests; the
-    first thread is always read whole. A thread over the limit, or one that
-    failed, says `comments_not_read`: never an empty exchange that looks complete.
+    them out. A page costs at most `_HISTORY_COMMENT_PAGES` comment requests and
+    stops reading at `_HISTORY_CHARS`. Nothing is left out silently: a thread not
+    read says `comments_not_read`, one that may lack something `incomplete`,
+    and `earlier_not_shown` counts what the 40-comment limit dropped.
     A 401, 403, 429 or a security question ends the read with that error.
     """
     import time
@@ -1451,57 +1459,87 @@ def _member_history(client, community_slug: str, found: dict, page: int) -> dict
     from .http import SkoolHTTPError, SkoolSecurityChallenge, turned_away
 
     member, me = found["user"]["id"], client.my_id()
-    group = client.group_id_for(community_slug) if any(
-        normalize.post(t)["comments"] for t in found["trees"]) else ""
-    threads, spent, skipped = [], 0, 0
-    for tree in found["trees"]:
-        post = normalize.post(tree)
+    posts = [normalize.post(t) for t in found["trees"]]
+    # On somebody else's post the member must have commented: read it even if
+    # Skool's counter says 0.
+    to_read = [p["comments"] > 0 or p["user_id"] != member for p in posts]
+    group = client.group_id_for(community_slug) if any(to_read) else ""
+    threads, spent, chars = [], 0, 0
+    for tree, post, read in zip(found["trees"], posts, to_read):
         by = post["user_id"]
         row = _capped({"post_id": post["skool_id"], "slug": post["name"], "title": post["title"],
                        "created_at": post["created_at"],
-                       "post_by": "member" if by == member else "you" if by == me
+                       "post_by": "member" if by == member else "you" if me and by == me
                        else post["user_name"],
                        "text": post["content"], "comments": post["comments"]},
                       _CONTENT_CAP if by == member else _HISTORY_CONTEXT_CAP)
+        if post["attachments"] or post["files"] or post["video_ids"]:
+            row["has_attachment"] = True
         threads.append(row)
-        if not post["comments"]:
+        chars += len(row["text"])
+        if not read:
             row["exchange"] = []
             continue
-        cost = -(-post["comments"] // _COMMENT_PAGE_LIMIT)
-        if spent and spent + cost > _HISTORY_COMMENT_PAGES:
+        cost = max(1, -(-post["comments"] // _COMMENT_PAGE_LIMIT))
+        if spent and (spent + cost > _HISTORY_COMMENT_PAGES or chars > _HISTORY_CHARS):
             row["comments_not_read"] = True
-            skipped += 1
             continue
-        spent += cost
         time.sleep(_INTER_PAGE_DELAY_S)
         try:
             merged = client.comments(post["skool_id"], group, fresh=True,
-                                     expected=post["comments"])
+                                     expected=post["comments"],
+                                     max_pages=_HISTORY_COMMENT_PAGES - spent)
         except SkoolSecurityChallenge:
             raise
         except SkoolHTTPError as e:
             if turned_away(e):
                 raise
+            spent += 1
             row["comments_not_read"] = True
-            skipped += 1
             continue
+        spent += merged["pages"]
+        got = {r["skool_id"]: r["user_id"] for r in normalize.comments(merged)}
         exchange = normalize.member_exchange(merged, member, me, by)
-        row["exchange"] = [_capped(e, _CONTENT_CAP) for e in exchange]
+        # The profile page names up to two of their comments: they must be there.
+        known = {(k.get("post") or {}).get("id") for k in tree.get("children") or []}
+        if merged.get("cut") or known - set(got) - {None} \
+                or (by != member and member not in got.values()):
+            row["incomplete"] = True
+        if len(got) < post["comments"]:
+            row["comments_read"] = len(got)
+        if len(got) > len(exchange):
+            row["not_shown"] = len(got) - len(exchange)
+        if len(exchange) > _HISTORY_EXCHANGE:
+            keep = {e["comment_id"] for e in sorted(
+                exchange, key=lambda e: str(e["created_at"] or ""))[-_HISTORY_EXCHANGE:]}
+            row["earlier_not_shown"] = len(exchange) - _HISTORY_EXCHANGE
+            exchange = [e for e in exchange if e["comment_id"] in keep]
         for e in exchange:
             if "under" in e:
                 _capped(e["under"], _HISTORY_CONTEXT_CAP)
-        row["others_comments"] = max(0, post["comments"] - len(exchange))
+        row["exchange"] = [_capped(e, _CONTENT_CAP) for e in exchange]
+        chars += sum(len(e["text"]) for e in exchange)
     out: dict = {"threads_total": found["total"], "page": page,
                  "scope": "Every thread they wrote in. Threads where you only tagged them "
                           "are not listed by Skool."}
-    seen = (page - 1) * _HISTORY_PAGE + len(threads)
-    if threads and (found["total"] is None or found["total"] > seen):
+    before = (page - 1) * _HISTORY_PAGE
+    if threads and (found["total"] is None or found["total"] > before + len(threads)):
         out["next_page"] = page + 1
     notes = []
-    if skipped:
-        out["threads_not_read"] = skipped
-        notes.append("Threads marked comments_not_read were not read (too long, or an "
-                     "error): use get_post_comments with their post_id.")
+    if not threads and (found["total"] or 0) > before:
+        notes.append("Skool counts more threads than it returned here: do not say that "
+                     "there are none.")
+    partial = sum(1 for t in threads if t.get("comments_not_read") or t.get("incomplete")
+                  or t.get("earlier_not_shown"))
+    if partial:
+        out["threads_partial"] = partial
+        notes.append("Threads with comments_not_read, incomplete or earlier_not_shown are not "
+                     "whole: get_post_comments with their post_id has the rest.")
+    if any("comments_read" in t for t in threads):
+        notes.append("comments_read: Skool returned fewer comments than it counts, often "
+                     "because some were deleted.")
+    if any("not_shown" in t for t in threads):
+        notes.append("not_shown: comments that are not between the two of you.")
     if not me:
         notes.append("Skool did not say who you are, so your replies are missing.")
     if notes:

@@ -819,14 +819,20 @@ _USER_TAG = re.compile(r"obj://user/([^)\s]+)")
 
 
 def member_exchange(merged: dict, member_id: str, me: str, post_by: str) -> list[dict]:
-    """What a member wrote in one thread and what ``me`` wrote to them, oldest strand first.
+    """What a member wrote in one thread and what ``me`` wrote to them, strand by strand.
 
     A strand is a top-level comment with its replies. All of the member's
-    comments are kept. One of mine is kept when it tags the member, or when it
-    tags nobody else and stands in a strand the member takes part in, or
-    right under the member's own post. Everything else is somebody else's talk.
-    A reply whose top-level comment is not kept carries ``under``: who wrote
-    that comment, and its text.
+    comments are kept. One of mine is kept when it
+
+    - tags the member, or
+    - tags nobody and is a top-level comment under the member's own post, a
+      reply under the member's comment, the comment the member replied to, or a
+      reply that came after the member joined the strand.
+
+    Under the member's own post or comment, one that tags only other people is
+    kept too, marked ``tags_others``: it may still answer the member. Everything
+    else is somebody else's talk. A reply whose top-level comment is not kept
+    carries ``under``: who wrote that comment, and its text.
     """
     rows = comments(merged)
     ids = {r["skool_id"] for r in rows}
@@ -836,28 +842,38 @@ def member_exchange(merged: dict, member_id: str, me: str, post_by: str) -> list
         strands.setdefault(top, []).append(r)
     out: list[dict] = []
     for top, strand in strands.items():
+        head = strand[0]
         theirs = any(r["user_id"] == member_id for r in strand)
+        joined = False  # the member has written in this strand by now
         kept = []
         for r in strand:
+            is_top = r["skool_id"] == top
             tags = set(_USER_TAG.findall(r["text"]))
-            if r["user_id"] == member_id:
-                who = "member"
-            elif me and r["user_id"] == me and (
-                    member_id in tags or (not tags and (
-                        theirs or (post_by == member_id and r["skool_id"] == top)))):
-                who = "you"
-            else:
-                continue
-            row = {"from": who, "text": r["text"], "created_at": r["created_at"],
+            row = {"from": "member", "text": r["text"], "created_at": r["created_at"],
                    "comment_id": r["skool_id"]}
-            if r["skool_id"] != top:
+            if r["user_id"] == member_id:
+                joined = True
+            elif not me or r["user_id"] != me:
+                continue
+            else:
+                row["from"] = "you"
+                on_theirs = (post_by == member_id) if is_top else head["user_id"] == member_id
+                if member_id in tags:
+                    pass
+                elif tags:
+                    if not on_theirs:
+                        continue
+                    row["tags_others"] = True
+                elif not (on_theirs or joined or (is_top and theirs)):
+                    continue
+            if not is_top:
                 row["reply_to"] = top
             if r["files"] or r["attachments"]:
                 row["has_attachment"] = True
             kept.append(row)
-        head = strand[0]
-        if kept and head["skool_id"] == top and top not in {k["comment_id"] for k in kept}:
-            kept[0]["under"] = {"by": head["user_name"], "text": head["text"]}
+        if kept and top not in {k["comment_id"] for k in kept}:
+            kept[0]["under"] = {"by": "you" if me and head["user_id"] == me
+                                else head["user_name"], "text": head["text"]}
         out.extend(kept)
     return out
 

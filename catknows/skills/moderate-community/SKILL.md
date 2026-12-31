@@ -15,8 +15,9 @@ Every write tool works this way: posts, comments, edits, deletes, DMs, join
 decisions, pins.
 
 1. **Read first.** The thread you answer (`get_post`, `get_post_comments`),
-   the chat you reply in (`read_dms`), what this member and the user already
-   talked about (`get_member_profile`, `history_page=1`), a few recent posts before a new one
+   the chat you reply in (`read_dms`), for an answer to one member what the two
+   already talked about (`get_member_profile`, `history_page=1`: once per
+   person, the newest 10 threads), a few recent posts before a new one
    (`list_posts`), and `get_community_rules` once.
 2. **Draft.** Call the tool with `confirm=false`. Nothing is sent.
 3. **Clean up.** If the draft carries `before_you_show_this` or
