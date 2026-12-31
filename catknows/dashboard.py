@@ -804,7 +804,9 @@ async def connect_ws(ws: WebSocket):
         session = started
         frames = asyncio.ensure_future(pump_frames())
         valid = lambda: saved or sessions.login_open(subject, session.ticket)  # noqa: E731
-        while not reader.done() and not frames.done() and valid() and session.online and session.time_left > 0:
+        # Once saved the browser is closing: wait for the "done", not for its network.
+        while (not reader.done() and not frames.done() and valid()
+               and (saved or session.online) and session.time_left > 0):
             await asyncio.wait({reader, frames}, timeout=min(1, session.time_left),
                                return_when=asyncio.FIRST_COMPLETED)
         if not valid():

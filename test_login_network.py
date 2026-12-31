@@ -29,6 +29,7 @@ import errno
 import ipaddress
 import os
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -653,6 +654,127 @@ def test_people_are_told_when_the_proxy_stops_during_a_login():
             assert ws.said[-1] == {"type": "error", "message": remote_login.NO_SAFE_WAY_OUT}, ws.said[-1]
             assert not m._sessions
 
+    with _env():
+        asyncio.run(go())
+
+
+def _kill_driver():
+    """Playwright's own process, not the browser."""
+    children = subprocess.run(["pgrep", "-P", str(os.getpid()), "-f", "run-driver"],
+                              capture_output=True, text=True, check=True).stdout.split()
+    assert len(children) == 1, children
+    os.kill(int(children[0]), signal.SIGKILL)
+
+
+@contextlib.contextmanager
+def _proxies():
+    """Every proxy started meanwhile."""
+    all_, start = [], safe_proxy.SafeProxy.start
+
+    async def remember(self):
+        all_.append(self)
+        return await start(self)
+
+    with patch.object(safe_proxy.SafeProxy, "start", remember):
+        yield all_
+
+
+def _closed(port) -> bool:
+    try:
+        socket.create_connection(("127.0.0.1", port), 1).close()
+    except ConnectionRefusedError:
+        return True
+    return False
+
+
+def test_when_playwright_dies_the_proxy_ends_too():
+    async def go():
+        m = remote_login.LoginManager()
+        with world(), patch.object(remote_login, "manager", m), _proxies() as proxies:
+            # It dies during a login: the window notices, and nothing stays open.
+            s = await m.start("u1")
+            port = s.context.safe_proxy.port
+            assert s.online and not _closed(port)
+            _kill_driver()
+            await asyncio.sleep(1)
+            noticed = not s.online
+            await m.finish("u1")
+            assert _closed(port) and not s.online, "the proxy outlived the login"
+            assert noticed, "the window still calls itself online"
+
+            # Even where nobody noticed: closing the login closes the proxy.
+            s = await m.start("u1")
+            port = s.context.safe_proxy.port
+
+            async def broken(*a, **kw):
+                raise RuntimeError("the driver is gone")
+
+            with patch.object(type(s.context), "close", broken):
+                await m.finish("u1")
+            assert _closed(port), "the proxy outlived the login"
+
+            # It dies while the browser starts, or during a silent refresh.
+            for run in (lambda: m.start("u1"), lambda: remote_login._refresh(m.profile_dir("u2"))):
+                proxies.clear()
+                Outside.asked.clear()
+                task = asyncio.ensure_future(run())
+                while not proxies or not Outside.asked:
+                    await asyncio.sleep(0.01)
+                port = proxies[0].port
+                _kill_driver()
+                assert isinstance((await asyncio.gather(task, return_exceptions=True))[0], Exception)
+                assert _closed(port)
+            assert not m._sessions
+
+    with _env():
+        asyncio.run(go())
+
+
+def test_a_finished_login_is_reported_however_slowly_the_browser_closes():
+    """The proxy ends with the browser, a little before Playwright has stopped.
+    That is no lost connection: the login is saved, and the window must say so."""
+    from catknows import dashboard
+
+    said = []
+
+    class Socket:
+        cookies, headers = {dashboard.COOKIE: "sid"}, {}
+
+        async def accept(self):
+            pass
+
+        async def close(self, code=1000):
+            pass
+
+        async def receive_json(self):
+            await asyncio.sleep(60)
+
+        async def send_json(self, msg):
+            said.append(msg["type"])
+            if msg["type"] == "ready":
+                pw = m.get("u1").playwright
+                stop = pw.stop
+
+                async def slow():
+                    await asyncio.sleep(2.5)
+                    await stop()
+
+                pw.stop = slow
+
+    async def logged_in(subject):
+        return "auth_token=a.b.c"
+
+    async def nobody(subject):
+        return {}
+
+    async def go():
+        me = {"sid": {"subject": "u1", "email": "a@b.c", "cleared": True, "exp": 9e12}}
+        with world(), patch.object(remote_login, "manager", m), patch.object(dashboard, "_logins", me), \
+                patch.object(m, "check_login", logged_in), patch.object(m, "whoami", nobody):
+            await asyncio.wait_for(dashboard.connect_ws(Socket()), 30)
+        assert said[-1] == "done", said
+
+    m = remote_login.LoginManager()
     with _env():
         asyncio.run(go())
 

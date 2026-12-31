@@ -97,7 +97,7 @@ class LoginSession:
         # running, so failures here are swallowed one at a time.
         for shut in (
             lambda: self.cdp.detach(),
-            lambda: self.context.close(),
+            lambda: _close_browser(self.context),
             lambda: self.playwright.stop(),
         ):
             with contextlib.suppress(Exception):
@@ -124,7 +124,7 @@ class _Boot:
         self.aborted = True
         if self.context is not None:
             with contextlib.suppress(Exception):
-                await self.context.close()
+                await _close_browser(self.context)
         await self.over.wait()
 
 
@@ -262,10 +262,9 @@ class LoginManager:
                 raise LoginError("Login stopped.")
             return session
         except BaseException:
-            for shut in (boot.context.close if boot.context else None, pw.stop):
+            for shut in (lambda: _close_browser(boot.context), pw.stop):
                 with contextlib.suppress(Exception):
-                    if shut:
-                        await shut()
+                    await shut()
             _release(boot)
             if "ERR_PROXY_CONNECTION_FAILED" in str(sys.exc_info()[1]):
                 raise LoginError(NO_SAFE_WAY_OUT) from None
@@ -462,8 +461,23 @@ async def _open_profile(pw: Any, profile: Path) -> Any:
         proxy.close()
         raise
     ctx.on("close", proxy.close)
+    # Without Playwright's driver nobody steers the browser any more, and no
+    # "close" comes. Not a public name: should it change, the proxy still ends
+    # in _close_browser(), only the login window notices later.
+    with contextlib.suppress(AttributeError):
+        pw._impl_obj._connection._transport.on_error_future.add_done_callback(proxy.close)
     ctx.safe_proxy = proxy
     return ctx
+
+
+async def _close_browser(ctx: Any) -> None:
+    """The browser and its proxy, whatever becomes of the browser's own closing."""
+    if ctx is None:
+        return
+    try:
+        await ctx.close()
+    finally:
+        ctx.safe_proxy.close()
 
 
 # -- taking it all back ---------------------------------------------------------
@@ -765,7 +779,7 @@ async def _refresh(profile: Path) -> str | None:
             session = _cookies_to_session(await ctx.cookies())
             return session.cookie_header if session.is_valid else None
         finally:
-            await ctx.close()
+            await _close_browser(ctx)
     finally:
         with contextlib.suppress(Exception):
             await pw.stop()
