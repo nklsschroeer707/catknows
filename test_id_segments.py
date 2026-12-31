@@ -48,6 +48,9 @@ class RecordingHTTP:
     def build_id(self, slug):
         return "build"
 
+    def uncache(self, path):
+        return 0  # nothing is cached here
+
     def get_api2(self, path):
         self.calls.append(("GET", path))
         if path.startswith("/groups/") and path.count("/") == 2:

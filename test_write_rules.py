@@ -17,6 +17,7 @@ stays free of Skool calls):
 Run: python test_write_rules.py    (no network, no pytest)
 """
 
+import json
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlsplit
 
@@ -69,6 +70,9 @@ class _FakeHTTP:
             raise SkoolHTTPError("404 post not found", 404)
         return self.by_id[pid]
 
+    def uncache(self, q):
+        return 0  # nothing is cached here
+
     def get_next(self, q, slug):
         self.log.append(("NEXT", q))
         query = parse_qs(urlsplit(q).query)["q"][0].lower()
@@ -88,6 +92,75 @@ def _client(**kw):
 
 EXISTS = {POST: {"id": POST}, TOP: {"id": TOP, "parent_id": POST, "user_id": ANN},
           REPLY: {"id": REPLY, "parent_id": TOP, "user_id": BEA}}
+
+
+# -- what a confirm reads is Skool's state now, not the read cache ----------------
+
+def _cached(answers: dict):
+    """A client on the real HTTP layer with its cache; `answers` is Skool, and can change."""
+    from catknows.http import SkoolHTTP
+
+    def get(url, **kw):
+        path = url.split("skool.com", 1)[1].split("?")[0]
+        found = answers.get(path)
+        return type("R", (), {"status_code": 200 if found is not None else 404,
+                              "text": json.dumps(found if found is not None else {"e": 1})})()
+
+    http = SkoolHTTP(type("S", (), {"cookie_header": "c=1", "auth_token": "t", "waf_token": "w"})())
+    http._http = type("T", (), {"get": staticmethod(get)})()
+    http.writes = []
+    http.post_api2 = lambda path, body: http.writes.append(body) or {}
+    c = SkoolClient.__new__(SkoolClient)
+    c.http = http
+    return c
+
+
+def _skool():
+    return {"/self": {"id": ME}, "/groups/s": {"id": "g1", "metadata": {}},
+            f"/posts/{POST}": EXISTS[POST], f"/posts/{TOP}": EXISTS[TOP],
+            f"/posts/{POST}/comments": _tree(_node(TOP, ANN, "Ann", "Lee", "2026-12-22T10:00:00"))}
+
+
+def test_confirm_sees_a_reply_made_by_hand_after_the_thread_was_read():
+    skool = _skool()
+    c = _cached(skool)
+    c.comments(POST, "g1")
+    assert c.comment_checks("s", POST, "Hi", TOP)["stop"] == ""
+    skool[f"/posts/{POST}/comments"] = _tree(_node(
+        TOP, ANN, "Ann", "Lee", "2026-12-22T10:00:00",
+        children=[_node(MINE, ME, "Me", "", "2026-12-22T11:00:00")]))
+    top, = c.comments(POST, "g1")["post_tree"]["children"]
+    assert top["children"] == [], "a plain read stays cached"
+    assert c.comment_checks("s", POST, "Hi", TOP)["stop"] == "already_answered"
+
+
+def test_confirm_sees_a_post_or_comment_deleted_after_it_was_read():
+    for gone, stop in ((POST, "post_deleted"), (TOP, "comment_deleted")):
+        skool = _skool()
+        c = _cached(skool)
+        c.post_by_id(gone)
+        del skool[f"/posts/{gone}"]
+        assert c.post_by_id(gone)["id"] == gone, "a plain read stays cached"
+        assert c.comment_checks("s", POST, "Hi", TOP)["stop"] == stop
+
+
+def test_confirm_sees_an_email_sent_after_the_group_was_read():
+    skool = _skool()
+    c = _cached(skool)
+    c.http.get_api2("/groups/s")
+    skool["/groups/s"] = {"id": "g1", "metadata": {"last_notify_all": "2026-12-22T10:00:00"}}
+    out = c.post_checks("s", "Hi", labels="a" * 32, notify_members=True, now=NOW)
+    assert out["stop"] == "email_cooldown", out
+
+
+def test_an_edit_keeps_what_was_changed_by_hand_after_the_read():
+    skool = {"/posts/p1": {"id": "p1", "metadata": {"title": "Old", "content": "a"}}}
+    c = _cached(skool)
+    c.post_by_id("p1")
+    skool["/posts/p1"] = {"id": "p1", "metadata": {"title": "New by hand", "content": "a"}}
+    c.update_post("p1", content="b")
+    body, = c.http.writes
+    assert body["title"] == "New by hand" and body["content"] == "b", body
 
 
 # -- plain @names --------------------------------------------------------------

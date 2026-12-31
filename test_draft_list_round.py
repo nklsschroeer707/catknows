@@ -216,6 +216,7 @@ RULES = (
     "one after another",
     "30 minutes",
     "Stop at once",
+    "offer the rest without new chats and wait for a new yes",
     "AUTH-SEC",
     "403, 429",
     "what went out and what did not",
@@ -257,9 +258,13 @@ def test_the_skill_does_not_contradict_the_list():
     skill = " ".join((skills_ext.SKILLS_DIR / SKILL / "SKILL.md").read_text("utf-8").split())
     assert "you handle one item at a time" not in skill
     assert "The user reads the exact text first, every time" in skill
+    scout = " ".join((skills_ext.SKILLS_DIR / "community-scout" / "SKILL.md").read_text("utf-8").split())
     dms = skill.split("### Direct messages", 1)[1].split("### Pin", 1)[0]
     for limit in ("Skool allows 10 new chats a week", "at most three a day", "existing chats do not count"):
         assert limit in dms, f"both places must give the same limit: {limit!r}"
+        assert limit in scout, f"community-scout must give the same limit: {limit!r}"
+    assert "start no more new chats; existing chats go on" in dms and "stop for today" not in skill
+    assert "it ends new chats, not existing ones" in skill.split("## Stop signs", 1)[1]
     loop = skill.split("## The write loop", 1)[1].split("## What the tools handle", 1)[0]
     assert "draft it again" in loop, "the server refuses a changed text without its own draft"
 

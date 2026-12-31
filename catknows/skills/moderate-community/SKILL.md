@@ -216,7 +216,8 @@ again and ask again.
 
 **Stop at once** on an error with AUTH-SEC, 403, 429, "refused" or "not
 permitted". Send nothing more, do not retry, and say what went out and what did
-not. After a timeout, say the text may have arrived; do not send it again.
+not. If it was the limit for new chats, offer the rest without new chats and
+wait for a new yes. After a timeout, say the text may have arrived; do not send it again.
 
 **Report per number**, one line each: sent, left out, or not sent and why. If a
 first DM returns `new_conversation` false, say an older chat was already there.
@@ -273,7 +274,8 @@ with no chat yet is first contact, see below.
 - **First contact.** `start_dm` with the member's `skool_id`. It is the riskiest
   action on Skool, each one written for that one person. Skool allows 10 new
   chats a week; we advise at most three a day. Messages in existing chats do
-  not count. If Skool says the limit for new chats is reached, stop for today.
+  not count. Once Skool says that limit is reached, start no more new chats;
+  existing chats go on.
 - **Attachments** are file paths on the machine catknows runs on. Where
   there are none, the user adds the file in Skool.
 - **Marking as read** only when the user asks. `mark_read` without an id
@@ -302,7 +304,8 @@ Stop and tell the user. Do not work around it.
 
 - An error naming `AUTH-SEC`: Skool wants to see the human in Skool.
 - HTTP 403 or 429, or "try again later" more than once: pause all writing
-  for this session.
+  for this session. Only the limit for new chats is different: it ends new
+  chats, not existing ones.
 - 401 "action not permitted": this account may not do that here. Logging in
   again will not help.
 - The community is archived: readable, not writable.

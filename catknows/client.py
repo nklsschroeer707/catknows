@@ -745,7 +745,8 @@ class SkoolClient:
 
     # -- comments --------------------------------------------------------------
 
-    def comments(self, post_skool_id: str, group_skool_id: str) -> dict:
+    def comments(self, post_skool_id: str, group_skool_id: str, *,
+                 fresh: bool = False) -> dict:
         """Every comment on a post, all pages merged into one tree.
 
         Skool returns ~30 top-level comments per call; the response's ``last``
@@ -756,6 +757,7 @@ class SkoolClient:
         (post.user_id, post.created_at) unlike the Next.js endpoints.
 
         Returns ``{"post_tree": {"children": [...]}, "pinned_post_tree": ...}``.
+        ``fresh=True`` drops each page's cached copy first (a check before a write).
         """
         post = _id_segment(post_skool_id, "post_skool_id")
         group = _id_segment(group_skool_id, "group_skool_id")
@@ -774,6 +776,8 @@ class SkoolClient:
                 # Pinned comments (and their replies) are NOT in post_tree and
                 # only come back when asked for (catnose 2026-11-01).
                 q += "&pinned=true"
+            if fresh:
+                self.http.uncache(q)
             data = self.http.get_api2(q)
 
             if page_idx == 0:
@@ -2965,9 +2969,9 @@ class SkoolClient:
         return users, complete
 
     def _gone(self, post_id: str) -> dict | None:
-        """``GET /posts/{id}``, or None when Skool answers 404 (deleted, §5.9)."""
+        """``GET /posts/{id}``, never cached, or None when Skool answers 404 (deleted, §5.9)."""
         try:
-            return self.post_by_id(post_id) or {}
+            return self.post_by_id(post_id, fresh=True) or {}
         except SkoolHTTPError as e:
             if e.status == 404 and not isinstance(e, SkoolSecurityChallenge):
                 return None
@@ -2987,6 +2991,9 @@ class SkoolClient:
         author of that comment tagged first, unless that is the sender or the
         text tags them already. A reply to a reply gets its tag from
         :meth:`reply_target`, as before.
+
+        Post, comment and thread are read past the cache: the user may have
+        answered by hand since the thread was read for the draft.
         """
         out = {"stop": "", "content": content, "tagged": [], "not_tagged": []}
         if self._gone(post_id) is None:
@@ -3003,7 +3010,7 @@ class SkoolClient:
                             "Nothing was sent.")}
         top = target.get("parent_id") or post_id
         top = parent_comment_id if top == post_id else top
-        tree = self.comments(post_id, self.group_id_for(community_slug))
+        tree = self.comments(post_id, self.group_id_for(community_slug), fresh=True)
         thread = _thread(tree, top)
         me = self.my_id()
         node = next((p for p in thread if p.get("id") == parent_comment_id), {})
@@ -3049,6 +3056,7 @@ class SkoolClient:
             out["labels"] = self.resolve_category(community_slug, labels)
         if notify_members:
             slug = _id_segment(community_slug, "community_slug")
+            self.http.uncache(f"/groups/{slug}")  # an email sent by hand since then counts
             group = self.http.get_api2(f"/groups/{slug}") or {}
             last = _when(_notify_all(group))
             if last:
@@ -3063,14 +3071,18 @@ class SkoolClient:
         out.update(self.resolve_mentions(community_slug, content))
         return out
 
-    def post_by_id(self, post_id: str) -> dict:
+    def post_by_id(self, post_id: str, *, fresh: bool = False) -> dict:
         """One post or comment by its id: ``GET api2 /posts/{id}``.
 
         Verified 2026-08-17. Returns the flat object (``metadata.title`` /
         ``metadata.content``, ``label_id``, ``root_id``), which is what an edit
-        needs to keep the fields it isn't changing.
+        needs to keep the fields it isn't changing. ``fresh=True`` drops a
+        cached copy first (for a write that depends on it).
         """
-        return self.http.get_api2(f"/posts/{_id_segment(post_id, 'post_id')}")
+        path = f"/posts/{_id_segment(post_id, 'post_id')}"
+        if fresh:
+            self.http.uncache(path)
+        return self.http.get_api2(path)
 
     def update_post(self, post_id: str, *, title: str | None = None,
                     content: str | None = None, labels: str | None = None,
@@ -3092,7 +3104,8 @@ class SkoolClient:
         A comment is a post, so this edits comments too (measured: same
         endpoint, ``title`` empty, no ``labels``).
         """
-        current = self.post_by_id(post_id) or {}
+        # Fresh: every field goes back, so an old copy would undo an edit made by hand.
+        current = self.post_by_id(post_id, fresh=True) or {}
         meta = current.get("metadata") or {}
 
         def keep(passed, *names, default=""):
