@@ -176,17 +176,20 @@ the meantime. Before every DM, read the chat first (`read_dms`), also when you
 only want to ask a leaving member: were they already asked? A member's chat is
 the row of `list_chat_channels` whose `with.user_id` is their `skool_id`; look
 further with `list_chat_channels(limit=30, offset=30)`. Answer there with
-`send_dm`. If you find none, it is a first DM: `start_dm` with the `skool_id`,
-marked "first DM" in the list. That is the riskiest thing to do on Skool: at
-most three a day.
+`send_dm`. None found does not mean they never wrote: use `start_dm` with the
+`skool_id` and mark it "first DM, or an older chat I could not see". For a failed
+payment or a leaving member, add that you could not check whether they were
+already asked. A first DM is the riskiest thing to do on Skool. Skool allows 10
+new chats a week; we advise at most three a day. Messages in existing chats do
+not count.
 
 **Draft.** Write each text for this one person, never the same text twice, with
 one ask at most. Call the write tool with `confirm=false`, one after another. If
 you change a text after that, draft it again: the text you show is the text of
 the last draft.
 
-**Show** the list and wait. Per number: who or where, "first DM" if it is one,
-and the full wording, never a summary.
+**Show** the list and wait. Per number: who or where, the first DM mark if it has
+one, and the full wording, never a summary.
 
 > 1. Comment under Anna's post "Lesson 3?":
 >    "Lesson 3 is open now, Anna. Does the video play for you?"
@@ -268,8 +271,9 @@ with no chat yet is first contact, see below.
 - **Reply.** `send_dm` into the chat's `channel_id`. Show the person's name
   and their last message; two people can share a first name.
 - **First contact.** `start_dm` with the member's `skool_id`. It is the riskiest
-  action on Skool: at most three a day, each written for that one person. If Skool
-  says the limit for new chats is reached, stop for today.
+  action on Skool, each one written for that one person. Skool allows 10 new
+  chats a week; we advise at most three a day. Messages in existing chats do
+  not count. If Skool says the limit for new chats is reached, stop for today.
 - **Attachments** are file paths on the machine catknows runs on. Where
   there are none, the user adds the file in Skool.
 - **Marking as read** only when the user asks. `mark_read` without an id

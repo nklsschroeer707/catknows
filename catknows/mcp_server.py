@@ -1229,7 +1229,8 @@ def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
     else:
         category_id = client.resolve_category(community_slug, category) if category else ""
         trees = client.posts(community_slug, limit=want, sort=sort,
-                             unread_only=unread_only, category_id=category_id)
+                             unread_only=unread_only, category_id=category_id,
+                             fresh=unanswered)  # "who still waits?" never from the cache
     more = len(trees) >= want
     trees = trees[offset:]
     if raw:

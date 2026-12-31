@@ -379,7 +379,8 @@ class SkoolClient:
 
     def posts(self, community_slug: str, *, all_pages: bool = True,
               limit: int | None = None, sort: str = "activity",
-              unread_only: bool = False, category_id: str = "") -> list[dict]:
+              unread_only: bool = False, category_id: str = "",
+              fresh: bool = False) -> list[dict]:
         """All top-level posts of a community (raw ``pageProps.postTrees[]``).
 
         Each tree has a ``post`` object (id, name, postType, groupId, userId,
@@ -399,6 +400,8 @@ class SkoolClient:
         ``unread_only`` is the "Unread" tab (Skool pairs it with "newest",
         whatever else is asked), ``category_id`` a label id from
         :meth:`post_categories`. Every page carries the same filters.
+        ``fresh=True`` drops each page's cached copy first ("who still waits?"
+        must not be answered from a copy up to ``CACHE_TTL_S`` old).
         """
         if sort not in POST_SORTS:
             raise ValueError(f"sort must be one of {', '.join(POST_SORTS)}")
@@ -416,22 +419,24 @@ class SkoolClient:
         while True:
             q = (f"/{slug}.json?group={slug}{filters}"
                  + (f"&p={page}" if page > 1 else ""))
+            if fresh:
+                self.http.uncache(q)
             data = self.http.get_next(q, slug)
             trees = _dig(data, "pageProps", "postTrees") or []
-            fresh = []
+            new = []
             for tree in trees:
                 post_id = (tree.get("post") or {}).get("id")
                 if post_id in seen:
                     continue
                 if post_id:
                     seen.add(post_id)
-                fresh.append(tree)
-            out.extend(fresh)
+                new.append(tree)
+            out.extend(new)
             if limit is not None and len(out) >= limit:
                 return out[:limit]
             # Empty page = past the end; all-duplicates = feed is repeating
             # itself (also an end signal, and guards against looping forever).
-            if not all_pages or not trees or not fresh:
+            if not all_pages or not trees or not new:
                 break
             page += 1
             time.sleep(_INTER_PAGE_DELAY_S)

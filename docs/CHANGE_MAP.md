@@ -89,9 +89,10 @@ that skill (approval is bound to the file's SHA-256).
   is public (nothing private, no names of other tools, tone per `BRAND.md`).
 - A new or renamed skill: also `INSTRUCTIONS` (`ms` ~58) and README "Skills
   that come with it".
-- The section "Today" of `moderate-community` is also the text of the MCP
-  prompt `today`; `test_today_round.py` runs the calls written in it (at most
-  7, reads only).
+- The sections "Today" and "Draft them all" of `moderate-community` are also
+  the text of the MCP prompt `today`; `test_today_round.py` runs the calls
+  written in "Today" (at most 7, reads only), `test_draft_list_round.py` the
+  reads and rules of "Draft them all".
 - Checks: `test_skills_ext.py` (served bytes, manifest),
   `test_server_discover.py` (skill catalog budget 1,400 characters, 1,316
   used).

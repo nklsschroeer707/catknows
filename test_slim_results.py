@@ -38,7 +38,8 @@ class _Client:
     def __init__(self, trees=()):
         self.trees = list(trees)
 
-    def posts(self, slug, limit=None, sort="activity", unread_only=False, category_id=""):
+    def posts(self, slug, limit=None, sort="activity", unread_only=False, category_id="",
+              fresh=False):
         return self.trees[:limit]
 
     def post_categories(self, slug):

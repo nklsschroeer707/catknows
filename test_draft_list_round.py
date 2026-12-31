@@ -127,6 +127,37 @@ def test_an_expired_list_sends_nothing():
     assert all(o["status"].startswith("DRAFT") for o in out) and client.sent == [], out
 
 
+def test_open_posts_are_read_fresh_other_reads_stay_cached():
+    """A post made after the last read must show up: the look before sending depends on it."""
+    from catknows.client import SkoolClient
+    from catknows.http import SkoolHTTP
+
+    trees, urls = [], []
+
+    def get(url, **kw):
+        urls.append(url)
+        page = {"pageProps": {"postTrees": [] if "&p=" in url else trees,
+                              "currentGroup": {"labels": []}}}
+        return type("R", (), {"status_code": 200, "text": json.dumps(page)})()
+
+    http = SkoolHTTP(type("S", (), {"cookie_header": "c=1", "auth_token": "t", "waf_token": "w"})())
+    http._http, http._build_id = type("T", (), {"get": staticmethod(get)})(), "b1"
+    client = SkoolClient.__new__(SkoolClient)
+    client.http, client.my_id = http, lambda: "me"
+    real, m._get_client = m._get_client, lambda: client
+    try:
+        assert m.list_posts(SLUG, sort="new", limit=30, unanswered=True) == []
+        trees.append(today_round._tree(1, ANNA, 0))
+        assert m.list_posts(SLUG, sort="new", limit=30) == [], "a plain read stays cached"
+        found = m.list_posts(SLUG, sort="new", limit=30, unanswered=True)
+        assert [p["skool_id"] for p in found] == ["p1"], found
+        before = len(urls)
+        m.list_posts(SLUG, sort="new", limit=30)
+        assert len(urls) == before, "a plain read stays cached"
+    finally:
+        m._get_client = real
+
+
 def _section() -> str:
     return " ".join(skills_ext.section(SKILL, HEADING).split())
 
@@ -168,7 +199,11 @@ RULES = (
     "No discount",
     "no date",
     "Welcome in public",
+    "Skool allows 10 new chats a week",
     "at most three a day",
+    "existing chats do not count",
+    '"first DM, or an older chat I could not see"',
+    "could not check whether they were already asked",
     "never the same text twice",
     "`confirm=false`",
     "with exactly the arguments of its draft",
@@ -222,6 +257,9 @@ def test_the_skill_does_not_contradict_the_list():
     skill = " ".join((skills_ext.SKILLS_DIR / SKILL / "SKILL.md").read_text("utf-8").split())
     assert "you handle one item at a time" not in skill
     assert "The user reads the exact text first, every time" in skill
+    dms = skill.split("### Direct messages", 1)[1].split("### Pin", 1)[0]
+    for limit in ("Skool allows 10 new chats a week", "at most three a day", "existing chats do not count"):
+        assert limit in dms, f"both places must give the same limit: {limit!r}"
     loop = skill.split("## The write loop", 1)[1].split("## What the tools handle", 1)[0]
     assert "draft it again" in loop, "the server refuses a changed text without its own draft"
 
