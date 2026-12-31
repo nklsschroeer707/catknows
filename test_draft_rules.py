@@ -53,7 +53,8 @@ class _Fake:
     def group_id_for(self, slug, for_write=False):
         return "g1"
 
-    def post_by_id(self, pid):
+    def post_by_id(self, pid, *, fresh=False):
+        self.fresh = fresh
         return {"metadata": {"content": "old"}}
 
     def create_poll(self, slug, options):
@@ -151,6 +152,17 @@ def test_edits_link_in_draft_and_confirm():
     assert d["would_edit"]["changes"]["content"]["to"] == "[a.io](https://a.io/)", d
     _with(c, lambda: _fn(m.edit_comment)("s", "c1", content="https://a.io/", confirm=True))
     assert c.sent == [("edit", {"content": "[a.io](https://a.io/)"})], c.sent
+
+
+def test_edit_and_delete_drafts_show_the_current_text():
+    """Read past the cache: the text may have changed by hand in the last ten minutes."""
+    for call in (lambda: _fn(m.edit_post)("s", "p1", content="new"),
+                 lambda: _fn(m.edit_comment)("s", "c1", content="new"),
+                 lambda: _fn(m.delete_post)("s", "p1"),
+                 lambda: _fn(m.delete_comment)("s", "c1")):
+        c = _Fake()
+        _with(c, call)
+        assert c.fresh is True and not c.sent
 
 
 if __name__ == "__main__":

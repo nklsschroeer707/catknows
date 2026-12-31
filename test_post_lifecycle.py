@@ -30,6 +30,9 @@ class _FakeHTTP:
     def __init__(self):
         self.writes, self.deletes, self.delete_bodies = [], [], []
 
+    def uncache(self, path):
+        return 0  # nothing is cached here
+
     def get_api2(self, path):
         return CURRENT
 

@@ -56,8 +56,9 @@ out of scope.
 The best first step is usually a helpful reply in a thread where the person
 is already talking. Every reply or message is a draft the user reads and
 approves, one at a time (the loop in `moderate-community`). A first DM
-(`start_dm`) is the riskiest action on Skool: a few per day, each written for
-that one person. Skool watches for bulk messaging, so a list of people to
+(`start_dm`) is the riskiest action on Skool, each one written for that one
+person. Skool allows 10 new chats a week; we advise at most three a day.
+Messages in existing chats do not count. Skool watches for bulk messaging, so a list of people to
 message is a list for the user to work through, not a batch to send.
 
 In someone else's community, check `get_community_rules` before anything

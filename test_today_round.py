@@ -74,6 +74,9 @@ class _HTTP:
         return {"pageProps": {"postTrees": trees[(page - 1) * 30:page * 30],
                               "currentGroup": {"labels": []}}}
 
+    def uncache(self, q):
+        return 0  # nothing is cached here
+
     def get_api2(self, path, **kw):
         self.gets.append(path)
         if path.startswith("/self/chat-channels") and not self.chats:

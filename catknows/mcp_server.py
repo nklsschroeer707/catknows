@@ -793,7 +793,8 @@ def list_posts(community_slug: str, limit: int = 25, raw: bool = False,
     else:
         category_id = client.resolve_category(community_slug, category) if category else ""
         trees = client.posts(community_slug, limit=want, sort=sort,
-                             unread_only=unread_only, category_id=category_id)
+                             unread_only=unread_only, category_id=category_id,
+                             fresh=unanswered)  # "who still waits?" never from the cache
     more = len(trees) >= want
     trees = trees[offset:]
     if raw:
@@ -2305,7 +2306,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         Shared by edit_post and edit_comment: a comment IS a post on Skool, so
         the draft, the lookup and the write are the same in both directions.
         """
-        current = _get_client().post_by_id(post_id) or {}
+        current = _get_client().post_by_id(post_id, fresh=True) or {}
         meta = current.get("metadata") or {}
         change: dict = {}
         if title is not None:
@@ -2357,7 +2358,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
 
     def _delete_draft(post_id: str, kind: str) -> dict:
         """What exactly would be deleted — id alone is not reviewable."""
-        current = _get_client().post_by_id(post_id) or {}
+        current = _get_client().post_by_id(post_id, fresh=True) or {}
         meta = current.get("metadata") or {}
         return {
             f"{kind}_id": post_id,

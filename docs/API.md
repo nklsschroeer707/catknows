@@ -1298,8 +1298,8 @@ object. (`?follow=true` subscribes you to the thread.)
   request. A top-level comment has no thread read and no such check.
 - **Who is the sender:** the session token's `user_id` (a JWT claim, as the
   autopilot reads it), `/self` only when the token can't be read. A reply's
-  confirm reads the post, the comment replied to (cached from the draft), the
-  group (needed for the write anyway) and the comment tree; the separate
+  confirm reads the post, the comment replied to and the comment tree past the
+  cache, and the group (needed for the write anyway); the separate
   `/self` read is gone.
 - **Tag the author:** a reply to a top-level comment starts with a tag of that
   comment's author, unless it is the sender or the text tags them already
