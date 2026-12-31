@@ -70,6 +70,16 @@ anything in this section.
   `test_write_gap.py`. Don't add random pauses, fake fingerprints or anything
   else that hides automation: what protects the account is one approved write
   at a time, not looking human.
+- **Optional DM limits, off by default** (`catknows/dm_limit.py`):
+  `CATKNOWS_DM_PER_DAY` caps sent DMs (`send_dm` and `start_dm` together)
+  over a rolling 24 h, `CATKNOWS_NEW_CHATS_PER_WEEK` newly opened chats over
+  7 days (Skool's own limit is 10 a week), per Skool account (user id from the
+  token). Enforced in `http._write_api2`; the
+  `precheck` in the two tools only stops earlier, before a read or an upload.
+  Counts what Skool accepted, in memory only: a restart resets it,
+  then only Skool's own 429 stops new chats. Don't store
+  the count without changing the privacy policy first. Raises `DmLimitReached`
+  (a `ValueError`). `test_dm_limit.py`.
 - **Writes into an archived community refuse up front**
   (`group_id_for(for_write=True)`). Archived communities stay readable, so
   reads keep calling it without the flag.

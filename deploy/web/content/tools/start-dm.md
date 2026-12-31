@@ -1,14 +1,14 @@
 ---
 slug: tools/start-dm
 title: "First DM to a Skool member, drafted with AI: start_dm"
-description: "start_dm opens a new Skool chat with one member and sends your approved first message. A few per day at most, it's the riskiest action on Skool."
+description: "start_dm opens a new Skool chat with one member and sends your approved first message. Skool allows 10 new chats a week, so pick them well."
 h1: "start_dm, the first message to someone new"
 label: start_dm
-updated: 2026-12-30
+updated: 2026-12-31
 schema: article
 faq:
-  - q: "How many new DMs can I send per day?"
-    a: "I don't know Skool's exact number. Keep it to a few personal messages a day. When Skool answers with its limit, catknows stops and tells you."
+  - q: "How many new chats can I start on Skool?"
+    a: "Skool allows 10 new chats a week. That number comes from Skool's own page. Once it's reached, catknows stops and tells you, and you can still write in the chats you already have."
   - q: "Can I use this for cold outreach to members of other communities?"
     a: "Please don't. Unasked first messages look like spam to everyone, Skool included, and they put your account at risk. Use it for people who'd be glad to hear from you."
   - q: "What if we already have a chat?"
@@ -21,7 +21,7 @@ faq:
 
 When I'd use it: a new member introduced themselves and mentioned something you can genuinely help with. Or someone did great in a challenge and deserves a personal "that was awesome". Your AI looks the person up, drafts a message that refers to what they wrote, and you approve it word by word.
 
-A first message to a stranger is the riskiest thing an account can do on Skool. It's exactly what spammers do, and Skool has a limit for new conversations. That's why this tool is built to be slow: one person per call, a draft every time, and when Skool says "limit reached" catknows stops and tells you to try again tomorrow.
+A first message to a stranger is the riskiest thing an account can do on Skool. It's exactly what spammers do, and Skool allows 10 new chats a week. That's why this tool is built to be slow: one person per call and a draft every time. When Skool says the limit is reached, catknows stops and tells you. Then open no more new chats for now. The chats you already have keep working.
 
 | At a glance | |
 |---|---|
@@ -63,8 +63,8 @@ The table is simplified for reading: the real draft is called `would_send`, name
 ## Limits and gotchas
 
 - Needs the write switch (`CATKNOWS_ALLOW_WRITE=1`).
-- A few per day, never in bulk. Not in a loop, not on a schedule, not for "everyone who joined this week".
-- If Skool's limit for new conversations is reached (HTTP 429), nothing was sent. Stop for today. Don't retry with this person or anyone else.
+- Skool allows 10 new chats a week. Never in bulk, not in a loop, not on a schedule, not for "everyone who joined this week".
+- If that limit is reached (HTTP 429), nothing was sent. Don't open a new chat with this person or anyone else for now. Chats you already have go on, with [`send_dm`](/tools/send-dm).
 - You must share a community with the person, and you name that community.
 - The draft also carries a short "not verified" note, because first contact through this tool hasn't been run live yet. Your AI should show it to you.
 
