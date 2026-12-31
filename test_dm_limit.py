@@ -1,7 +1,7 @@
-"""The optional daily DM limit: per Skool account, rolling 24 hours, off by default.
+"""The optional DM limits: per Skool account, rolling windows, off by default.
 
-CATKNOWS_DM_PER_DAY caps the sent DMs (send_dm and start_dm together),
-CATKNOWS_NEW_CHATS_PER_DAY the newly opened chats. At the limit nothing goes to
+CATKNOWS_DM_PER_DAY caps the sent DMs of 24 hours (send_dm and start_dm together),
+CATKNOWS_NEW_CHATS_PER_WEEK the newly opened chats of 7 days. At the limit nothing goes to
 Skool and the error says from when it works again. Offline: transport and both
 clocks are faked.
 
@@ -33,10 +33,11 @@ from catknows.auth import Session  # noqa: E402
 from catknows.client import SkoolClient  # noqa: E402
 from catknows.http import SkoolHTTPError, SkoolSecurityChallenge  # noqa: E402
 
-DMS, CHATS = "CATKNOWS_DM_PER_DAY", "CATKNOWS_NEW_CHATS_PER_DAY"
+DMS, CHATS = "CATKNOWS_DM_PER_DAY", "CATKNOWS_NEW_CHATS_PER_WEEK"
 ANNA, BEN = "a" * 32, "b" * 32
 START = datetime(2026, 12, 31, 10, 0, tzinfo=timezone.utc).timestamp()
 HOUR = 3600
+DAY = 24 * HOUR
 _now = [START]
 dm_limit._now = lambda: _now[0]
 http_mod._clock = lambda: _now[0]
@@ -186,8 +187,11 @@ def test_the_new_chat_limit_counts_only_new_chats():
         _start(c, "new1")
         text = _refused(lambda: _start(c, "new2"))
         assert skool.opened == ["old1", "old2", "new1"], "the stopped one never reached Skool"
-        assert "limit of 1 newly opened chat in 24 hours" in text, text
-        assert "send_dm" in text, "existing chats stay reachable, and the text says how"
+        assert text == (
+            "This Skool account has reached the catknows limit of 1 newly opened chat in 7 days, "
+            "so nothing was sent. The next new chat can be opened from 10:00 UTC on January 7, "
+            "2027 (in about 7 days). Do not retry before then. People you already have a chat "
+            "with can still be reached with send_dm."), text
         c.send_dm("ch-new1", "still fine")
         assert len(skool.sent) == 4
 
@@ -199,7 +203,29 @@ def test_with_both_limits_reached_the_later_time_is_named():
         _now[0] += HOUR
         c.send_dm("ch", "hi")
         text = _refused(lambda: _start(c, "u2"))
-        assert "1 direct message in 24 hours" in text and "from 11:00 UTC" in text, text
+        assert "from 10:00 UTC on January 7, 2027 (in about 6 days 23 h)" in text, text
+        assert "send_dm" not in text, "with the DM limit full send_dm is no way out"
+        _now[0] = START + 6.5 * DAY
+        c.send_dm("ch", "hi")
+        text = _refused(lambda: _start(c, "u2"))
+        assert "1 direct message in 24 hours" in text and "on January 7" in text, text
+
+
+def test_new_chats_are_counted_over_seven_days():
+    with _limits(dms=50, chats=1):
+        c, skool = _client()
+        _start(c, "u1")
+        _now[0] = START + 7 * DAY - 1
+        _refused(lambda: _start(c, "u2"))
+        _now[0] = START + 7 * DAY
+        _start(c, "u2")
+        assert skool.opened == ["u1", "u2"]
+
+
+def test_the_waiting_time_is_readable():
+    said = {1: "1 min", 60: "1 h", 125: "2 h 5 min", 23 * 60: "23 h", 1440: "1 day",
+            1441: "1 day 1 h", 6 * 1440 + 90: "6 days 2 h", 7 * 1440 - 1: "7 days"}
+    assert {k: dm_limit._duration(k) for k in said} == said
 
 
 def test_the_window_is_rolling():
@@ -370,7 +396,7 @@ def test_old_entries_are_dropped_for_every_account():
         for i in range(30):
             _start(_client(f"{i:032x}")[0], "u1")
         assert len(dm_limit._used) == 60
-        _now[0] += 24 * HOUR
+        _now[0] += 7 * DAY
         _client(BEN)[0].send_dm("ch", "hi")
         assert list(dm_limit._used) == [("dm", BEN)], dm_limit._used
 

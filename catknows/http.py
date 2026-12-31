@@ -719,7 +719,7 @@ class SkoolHTTP:
 
         For the same reason the write gap lives here: at least `WRITE_GAP_S`
         between two writes of the same account, failed ones included, since
-        Skool saw them too. And so does the optional daily DM limit
+        Skool saw them too. And so does the optional DM limit
         (`catknows/dm_limit.py`): it stops a DM here before it waits or is sent.
 
         A credential in the request or the answer (the course share key and the

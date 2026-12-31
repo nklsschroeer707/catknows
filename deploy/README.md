@@ -787,20 +787,21 @@ there). `CATKNOWS_WRITE_ALLOW_SLUGS` is a comma-separated exemption list for the
 control experiment — those communities still write normally. Remove the two
 variables (the normal state) to restore full posting.
 
-### Daily DM limit (off)
+### DM limits (off)
 
-Two optional limits per Skool account over the last 24 hours, in
-`/etc/catknows/env`, read after a restart:
+Two optional limits per Skool account, in `/etc/catknows/env`, read after a
+restart:
 
 | Variable | Limits |
 |---|---|
-| `CATKNOWS_DM_PER_DAY` | sent direct messages, `send_dm` and `start_dm` together |
-| `CATKNOWS_NEW_CHATS_PER_DAY` | newly opened chats (`start_dm` to somebody new) |
+| `CATKNOWS_DM_PER_DAY` | sent direct messages in the last 24 hours, `send_dm` and `start_dm` together |
+| `CATKNOWS_NEW_CHATS_PER_WEEK` | newly opened chats in the last 7 days (`start_dm` to somebody new); Skool itself allows 10 a week |
 
 Whole numbers from 1. Unset means no limit; an unreadable value or 0 also means
 no limit, with one line in the journal at the next DM. At the limit nothing goes
 to Skool and the user reads from when it works again. The count is kept in
-memory only, so a restart sets it back to zero.
+memory only, so a restart sets it back to zero, also in the middle of the week;
+then Skool's own limit answers with HTTP 429, and `start_dm` says so.
 
 ### The write-audit log (board D8)
 

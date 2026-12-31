@@ -1,10 +1,12 @@
-"""An optional daily limit for direct messages, per Skool account (off by default).
+"""Optional limits for direct messages, per Skool account (off by default).
 
-    CATKNOWS_DM_PER_DAY          sent DMs, send_dm and start_dm together
-    CATKNOWS_NEW_CHATS_PER_DAY   newly opened chats (start_dm to somebody new)
+    CATKNOWS_DM_PER_DAY           sent DMs, send_dm and start_dm together
+    CATKNOWS_NEW_CHATS_PER_WEEK   newly opened chats (start_dm to somebody new)
 
 Whole numbers from 1. Unset means no limit; anything else also means no limit,
-with one line on stderr. The window is the last 24 hours, not a calendar day.
+with one line on stderr. The windows are the last 24 hours and the last 7 days,
+not a calendar day or week. A week for new chats because Skool counts them so:
+"You get 10 new chat conversations per week" (its page code, not seen live).
 
 Enforced in `http._write_api2`, which every write passes, so tools, CLI and
 Python callers cannot get around it. `precheck` only says no earlier, before a
@@ -17,6 +19,9 @@ then a new login starts at zero.
 The count lives in this process's memory and nowhere else: no new stored user
 data. The price: **a restart sets every count back to zero**, and two processes
 (the server and a script next to it) count apart. It is a brake, not a ledger.
+For new chats that matters most: any restart within the week forgets the chats
+opened before it. Then only Skool's own limit stops the account, with HTTP 429,
+and `start_dm` says so in plain words.
 
 What counts is what Skool accepted. A refusal, a security question and a network
 error use nothing up; after a network error Skool may still have the message, so
@@ -37,13 +42,13 @@ from datetime import datetime, timezone
 
 from .auth import token_user_id
 
-WINDOW_S = 24 * 3600
+_WINDOW_S = {"dm": 24 * 3600, "chat": 7 * 24 * 3600}
 # An opened chat keeps a DM place for its first message, so that no other message
 # takes the last one in between and an empty chat stays behind. start_dm sends
 # right after opening; a caller that opens and never sends blocks it this long.
 HOLD_S = 60
 
-_ENV = {"dm": "CATKNOWS_DM_PER_DAY", "chat": "CATKNOWS_NEW_CHATS_PER_DAY"}
+_ENV = {"dm": "CATKNOWS_DM_PER_DAY", "chat": "CATKNOWS_NEW_CHATS_PER_WEEK"}
 _DM_PATH = re.compile(r"/channels/([^/?#]+)/messages(?:\?.*)?")
 _OPEN_PATH = re.compile(r"/users/[^/?#]+/chat-request(?:\?.*)?")
 
@@ -85,6 +90,9 @@ def _limit(kind: str) -> int:
 
 
 def _duration(minutes: int) -> str:
+    if minutes >= 24 * 60:
+        d, h = divmod(math.ceil(minutes / 60), 24)
+        return f"{d} day{'' if d == 1 else 's'}" + (f" {h} h" if h else "")
     h, m = divmod(minutes, 60)
     return " ".join(p for p in (f"{h} h" if h else "", f"{m} min" if m or not h else "") if p)
 
@@ -95,10 +103,10 @@ def _refusal(kind: str, limit: int, free_at: float, now: float, dm_free: bool) -
     when = (f"{at:%H:%M} UTC on {at:%B} {at.day}, {at.year} "
             f"(in about {_duration(max(1, math.ceil(minute - now / 60)))})")
     s = "" if limit == 1 else "s"
-    what, then = ((f"direct message{s}", f"The next one can go out from {when}.")
+    what, then = ((f"direct message{s} in 24 hours", f"The next one can go out from {when}.")
                   if kind == "dm" else
-                  (f"newly opened chat{s}", f"The next new chat can be opened from {when}."))
-    text = (f"This Skool account has reached the catknows limit of {limit} {what} in 24 hours, "
+                  (f"newly opened chat{s} in 7 days", f"The next new chat can be opened from {when}."))
+    text = (f"This Skool account has reached the catknows limit of {limit} {what}, "
             f"so nothing was sent. {then} Do not retry before then.")
     if kind == "chat" and dm_free:
         text += " People you already have a chat with can still be reached with send_dm."
@@ -157,12 +165,12 @@ def place(method: str, path_and_query: str, session):
         held = next((p for p in _used.get(("dm", account), ())
                      if message and p.channel == message[1] and p.until > now), None)
         if held:
-            held.channel, held.until = "", now + WINDOW_S
+            held.channel, held.until = "", now + _WINDOW_S["dm"]
             taken["dm"] = held
         else:
             _check(kinds, account, now)
             for kind in kinds:
-                taken[kind] = _Place(now + WINDOW_S)
+                taken[kind] = _Place(now + _WINDOW_S[kind])
                 _used.setdefault((kind, account), []).append(taken[kind])
 
     kept: set[str] = set()
@@ -172,11 +180,11 @@ def place(method: str, path_and_query: str, session):
         done = _now()
         with _lock:
             if message:
-                taken["dm"].until = done + WINDOW_S
+                taken["dm"].until = done + _WINDOW_S["dm"]
                 kept.add("dm")
                 return
             if "chat" in taken and answer.get("created") is not False:
-                taken["chat"].until = done + WINDOW_S
+                taken["chat"].until = done + _WINDOW_S["chat"]
                 kept.add("chat")
             channel = answer.get("channel")
             channel = channel.get("id") if isinstance(channel, dict) else ""
