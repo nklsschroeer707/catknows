@@ -17,7 +17,7 @@ Arguments: `?` = optional.
 | Tool | Kind | Arguments | What it does |
 |---|---|---|---|
 | `get_calendar` | read | community_slug, cal_date? | Get the community calendar: a compact list of events (title, start/end, description, location, cover). |
-| `get_classroom` | read | community_slug | Get the community classroom: the course list with titles, descriptions, module counts and access flags. |
+| `get_classroom` | read | community_slug, offset? | Get the community classroom: the course list with titles, descriptions, module counts and access flags. |
 | `get_community_about` | read | community_slug | Get a community's public About info (description, About text, pricing, size, owner, media) — works without joining it. |
 | `get_community_levels` | read | community_slug | Get a community's level names (what each of its 9 levels is called), as Skool sends them. |
 | `get_community_report` | read | community_slug, charts? | How a community is doing, in one call: size, growth, activity, money, members coming and going, top members, recent posts, rank. |

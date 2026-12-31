@@ -1447,14 +1447,26 @@ def get_calendar(community_slug: str, cal_date: int = 0, raw: bool = False) -> d
     return {"num_events": len(events), "events": events}
 
 
+# About 57,000 characters when every description is full: the size of one
+# get_course_tree reading (_READ_CHARS).
+_COURSES_PER_ANSWER = 100
+
+
 @mcp.tool()
-def get_classroom(community_slug: str, raw: bool = False) -> dict:
-    """Get the community classroom: the course list with titles, descriptions, module counts and access flags."""
+def get_classroom(community_slug: str, raw: bool = False, offset: int = 0) -> dict:
+    """Get the community classroom: the course list with titles, descriptions, module counts and access flags.
+
+    num_courses counts all courses. At most 100 per answer: with next_offset,
+    call again with offset=next_offset. incomplete: there may be more courses.
+    """
     data = _get_client().classroom(community_slug)
     if raw:
         return _safe_raw(data)
+    listed = ((data.get("pageProps") or {}).get("allCourses")) or []
+    offset = _offset(offset)
+    end = offset + _COURSES_PER_ANSWER
     courses = []
-    for c in ((data.get("pageProps") or {}).get("allCourses")) or []:
+    for c in listed[offset:end]:
         md = c.get("metadata") or {}
         desc = (md.get("desc") or "").strip()
         courses.append(
@@ -1468,7 +1480,22 @@ def get_classroom(community_slug: str, raw: bool = False) -> dict:
                 "is_draft": c.get("state") == 1,
             }
         )
-    return {"num_courses": len(courses), "courses": courses}
+    out = {"num_courses": len(listed), "courses": courses}
+    notes = []
+    if end < len(listed):
+        out["next_offset"] = end
+        notes.append(f"These are courses {offset + 1}-{end} of {len(listed)}. Call again "
+                     f"with offset={end} for the next ones.")
+    if getattr(listed, "incomplete", False):
+        out["incomplete"] = True
+        why = {"cap": "catknows stops there",
+               "repeated": "then Skool repeated a page it had already served",
+               "missing": "Skool did not serve the page after them"}[listed.stopped]
+        notes.append(f"There are at least {len(listed)} courses; {why}, so there may be more. "
+                     "The Classroom tab on Skool shows them all.")
+    if notes:
+        out["note"] = " ".join(notes)
+    return out
 
 
 # The two doors to a course disagree on spelling: the API answers snake_case,
@@ -1538,8 +1565,8 @@ def _read_course(client, data: dict, spec: str, community_slug: str) -> dict:
     start, stop = _page_slice(spec, pages)
     course_name = root.get("name") or ""
     if not course_name and community_slug:
-        for c in ((client.classroom(community_slug).get("pageProps") or {})
-                  .get("allCourses") or []):
+        listed = client.classroom(community_slug, until=lambda c: c.get("id") == root.get("id"))
+        for c in (listed.get("pageProps") or {}).get("allCourses") or []:
             if c.get("id") == root.get("id"):
                 course_name = c.get("name") or ""
     chars = videos = 0
@@ -1604,8 +1631,10 @@ def _read_course(client, data: dict, spec: str, community_slug: str) -> dict:
 
 
 def _course_by_title(client, course: str, community_slug: str) -> tuple[str, str]:
-    """(course id, "") as given, or the id of the course with this title (one classroom read).
+    """(course id, "") as given, or the id of the course with this title.
 
+    Reads the classroom up to the page with the exact title; a part of a title
+    needs every page, since a later course may carry it exactly.
     The second value names the course a partial title matched, "" otherwise:
     the answer has to say which course was read when the user's words were not
     its exact title.
@@ -1615,11 +1644,18 @@ def _course_by_title(client, course: str, community_slug: str) -> tuple[str, str
         return course.lower(), ""
     if not community_slug:
         raise ValueError("A course title needs community_slug; or pass the id from get_classroom.")
-    courses = [(c.get("id", ""), (c.get("metadata") or {}).get("title", ""), c.get("name", ""))
-               for c in ((client.classroom(community_slug).get("pageProps") or {})
-                         .get("allCourses") or [])]
     want = course.casefold()
-    for partial, test in ((False, lambda t, n: t.casefold() == want or n.casefold() == want),
+
+    def row(c):
+        return c.get("id", ""), (c.get("metadata") or {}).get("title", ""), c.get("name", "")
+
+    def exact(title, name):
+        return title.casefold() == want or name.casefold() == want
+
+    data = client.classroom(community_slug, until=lambda c: exact(*row(c)[1:]))
+    listed = (data.get("pageProps") or {}).get("allCourses") or []
+    courses = [row(c) for c in listed]
+    for partial, test in ((False, exact),
                           (True, lambda t, n: want in t.casefold())):
         hits = [(cid, title) for cid, title, name in courses if test(title, name)]
         if len(hits) == 1:
@@ -1627,7 +1663,10 @@ def _course_by_title(client, course: str, community_slug: str) -> tuple[str, str
         if hits:
             break
     titles = "; ".join(title for _, title, _ in courses) or "none"
-    raise ValueError(f"No single course matches {course!r} in {community_slug}. Courses: {titles}")
+    partly = (" (not every course was read, there may be more; pass the course id)"
+              if getattr(listed, "incomplete", False) else "")
+    raise ValueError(f"No single course matches {course!r} in {community_slug}{partly}. "
+                     f"Courses: {titles}")
 
 
 @mcp.tool()
