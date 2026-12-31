@@ -745,8 +745,29 @@ class SkoolClient:
 
     # -- comments --------------------------------------------------------------
 
+    def member_history(self, community_slug: str, user_name: str, page: int = 1) -> dict:
+        """One page of the threads a member takes part in, raw (docs/API.md §1.3b).
+
+        ``{"user", "trees", "total"}``: threads by the member's last activity
+        in them, newest first. The list of threads is complete, but a tree carries at most two
+        of the member's own comments and nobody else's (measured 2026-12-31),
+        so a caller that wants the conversation reads :meth:`comments`. Never
+        from the cache: it is read right before an answer.
+        """
+        slug = _id_segment(community_slug, "community_slug")
+        handle = _id_segment(user_name, "user_name")
+        q = (f"/@{handle}.json?g={slug}&group=@{handle}"
+             + (f"&p={page}" if page > 1 else ""))
+        self.http.uncache(q)
+        props = self.http.get_next(q, slug).get("pageProps") or {}
+        user = props.get("currentUser")
+        if not user or not user.get("id"):
+            user = _dig(props, "renderData", "user")
+        return {"user": user if (user and user.get("id")) else None,
+                "trees": props.get("postTrees") or [], "total": props.get("total")}
+
     def comments(self, post_skool_id: str, group_skool_id: str, *,
-                 fresh: bool = False) -> dict:
+                 fresh: bool = False, expected: int | None = None) -> dict:
         """Every comment on a post, all pages merged into one tree.
 
         Skool returns ~30 top-level comments per call; the response's ``last``
@@ -758,6 +779,8 @@ class SkoolClient:
 
         Returns ``{"post_tree": {"children": [...]}, "pinned_post_tree": ...}``.
         ``fresh=True`` drops each page's cached copy first (a check before a write).
+        ``expected`` is the post's own comment count: once that many are in, the
+        walk ends without the extra request that would only find an empty page.
         """
         post = _id_segment(post_skool_id, "post_skool_id")
         group = _id_segment(group_skool_id, "group_skool_id")
@@ -789,6 +812,9 @@ class SkoolClient:
             all_children.extend(children)
 
             last = data.get("last")
+            if expected is not None and len(_comment_ids(all_children, pinned_tree)) >= expected:
+                last_cursor = last if isinstance(last, int) else last_cursor
+                break
             if not isinstance(last, int):
                 break
             last_cursor = last
@@ -3698,6 +3724,17 @@ def _own_reply_after(thread: list[dict], me: str, author: str) -> dict:
         return {"comment_id": p.get("id", ""), "created_at": p.get("created_at", ""),
                 "content": text[:300]}
     return {}
+
+
+def _comment_ids(children: list, pinned_tree: dict | None) -> set:
+    """The ids of all comments in these nodes, replies and pinned ones included."""
+    ids: set = set()
+    stack = [*children, *((pinned_tree or {}).get("children") or [])]
+    while stack:
+        node = stack.pop()
+        ids.add((node.get("post") or {}).get("id"))
+        stack.extend(node.get("children") or [])
+    return ids - {None}
 
 
 def _find_comment_user(tree: dict, comment_id: str) -> dict:

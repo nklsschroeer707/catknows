@@ -31,7 +31,7 @@ Arguments: `?` = optional.
 | `get_leaderboard` | read | community_slug, period? | A community's leaderboard: who has the most points. |
 | `get_member_course_progress` | read | community_slug, member_id | How far ONE member is in each course of your community (admin only). |
 | `get_member_invoices` | read | community_slug, member_id, invoice_id?, limit?, offset?, product_type? | One member's invoices and payment attempts in your community (admin only). |
-| `get_member_profile` | read | user_name, community_slug | Get one member's profile (bio, socials, stats). user_name is their Skool handle. |
+| `get_member_profile` | read | user_name, community_slug, history_page | Get one member's profile, and with history_page all they wrote here plus your replies. user_name is their Skool handle. history_page=1: the newest 10 threads, go on with `next_page`. |
 | `get_notification_settings` | read |  | Get the logged-in account's notification switches (chat-emails, new-follower, global-likes), each "on" or "off". |
 | `get_notifications` | read | limit?, category?, community_slug?, cursor? | Your Skool notifications (the bell), newest first. |
 | `get_post` | read | community_slug, post_name | Get ONE post with its file attachments (name, type, download URL) and video ids. |

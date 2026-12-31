@@ -815,6 +815,53 @@ def _walk_comments(nodes: list, explicit_parent: str, out: list) -> None:
             _walk_comments(sub, skool_id, out)
 
 
+_USER_TAG = re.compile(r"obj://user/([^)\s]+)")
+
+
+def member_exchange(merged: dict, member_id: str, me: str, post_by: str) -> list[dict]:
+    """What a member wrote in one thread and what ``me`` wrote to them, oldest strand first.
+
+    A strand is a top-level comment with its replies. All of the member's
+    comments are kept. One of mine is kept when it tags the member, or when it
+    tags nobody else and stands in a strand the member takes part in, or
+    right under the member's own post. Everything else is somebody else's talk.
+    A reply whose top-level comment is not kept carries ``under``: who wrote
+    that comment, and its text.
+    """
+    rows = comments(merged)
+    ids = {r["skool_id"] for r in rows}
+    strands: dict[str, list[dict]] = {}
+    for r in rows:
+        top = r["parent_id"] if r["parent_id"] in ids else r["skool_id"]
+        strands.setdefault(top, []).append(r)
+    out: list[dict] = []
+    for top, strand in strands.items():
+        theirs = any(r["user_id"] == member_id for r in strand)
+        kept = []
+        for r in strand:
+            tags = set(_USER_TAG.findall(r["text"]))
+            if r["user_id"] == member_id:
+                who = "member"
+            elif me and r["user_id"] == me and (
+                    member_id in tags or (not tags and (
+                        theirs or (post_by == member_id and r["skool_id"] == top)))):
+                who = "you"
+            else:
+                continue
+            row = {"from": who, "text": r["text"], "created_at": r["created_at"],
+                   "comment_id": r["skool_id"]}
+            if r["skool_id"] != top:
+                row["reply_to"] = top
+            if r["files"] or r["attachments"]:
+                row["has_attachment"] = True
+            kept.append(row)
+        head = strand[0]
+        if kept and head["skool_id"] == top and top not in {k["comment_id"] for k in kept}:
+            kept[0]["under"] = {"by": head["user_name"], "text": head["text"]}
+        out.extend(kept)
+    return out
+
+
 def like(user: dict, post_skool_id: str) -> dict:
     """Flatten one raw ``users[]`` liker into a like record (mixed case)."""
     return {

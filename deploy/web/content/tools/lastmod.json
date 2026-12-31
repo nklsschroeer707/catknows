@@ -1,7 +1,7 @@
 {
  "tools": {
   "date": "2026-12-31",
-  "sha256": "554ce4b1694481027c1aed631e1759172f101a0962256a7fece2e79acf4d7449"
+  "sha256": "2d561cd22ab403e8709d0ef90a38de564ec82e236a0481f5541ffce0de632560"
  },
  "tools/create-calendar-event": {
   "date": "2026-12-30",

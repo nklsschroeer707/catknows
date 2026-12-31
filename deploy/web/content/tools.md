@@ -38,7 +38,7 @@ Tools with a link have their own page with examples. 22 have one so far.
 |---|---|---|
 | [`list_members`](/tools/list-members) | on by default | List members of a Skool community: name, role, points, level, last-active, and more. |
 | [`search_members`](/tools/search-members) | on by default | Find members of one community by name with Skool's @mention search: id, handle, name, points, level. |
-| `get_member_profile` | on by default | Get one member's profile (bio, socials, stats). |
+| `get_member_profile` | on by default | Get one member's profile, and with history_page all they wrote here plus your replies. |
 | `get_follows` | on by default | Who follows a Skool user (direction="followers") or whom they follow ("following"). |
 | [`get_member_course_progress`](/tools/get-member-course-progress) | on by default | How far one member is in each course of your community (admin only). |
 | [`get_member_invoices`](/tools/get-member-invoices) | on by default | One member's invoices and payment attempts in your community (admin only). |

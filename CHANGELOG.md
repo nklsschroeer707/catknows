@@ -12,6 +12,14 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 
 ## 2026-12-31
 
+### Added
+- **A member's whole history in your community.** `get_member_profile` with
+  `history_page=1` returns every thread the member wrote in, with all of their
+  comments and your replies to them, newest first, 10 threads per page.
+  Skool's own profile page shows at most two of their comments per thread and none
+  of your replies. A thread that could not be read says so. Threads where you only
+  tagged the member are not listed. Private messages are not part of it.
+
 ### Fixed
 - **A classroom with more than 30 courses is read whole.** Skool serves 30
   courses per page and catknows read only the first: `get_classroom` said
