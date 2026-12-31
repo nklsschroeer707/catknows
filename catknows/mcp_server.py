@@ -2344,7 +2344,7 @@ def _pull_to_vault(community_slug: str, vault_dir: str, include_comments: bool) 
                         f"posts: Skool answered HTTP {e.status or 202} while the comments "
                         "were read, so nothing more was requested. The notes already "
                         f"written stay in the vault; the rest was not pulled. {e}",
-                        e.status,
+                        e.status, e.reason,
                     )
                     stop.repeated_202 = getattr(e, "repeated_202", False)
                     raise stop from e
