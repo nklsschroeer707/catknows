@@ -746,6 +746,45 @@ def comments(merged: dict) -> list[dict]:
     return [c for c in out if not (c["skool_id"] in seen or seen.add(c["skool_id"]))]
 
 
+# Skool's paid tiers by number (docs/API.md §5.11, §7.7).
+_TIER_GATES = {1: "Standard and up", 2: "Premium and up", 3: "VIP only"}
+
+
+def course_access(md: dict) -> dict:
+    """Who can open a course, in words, from its ``metadata`` (docs/API.md §7.7).
+
+    ``access``, plus ``min_level`` / ``min_tier`` where Skool names one. What
+    Skool left out or catknows does not know is said, never guessed; 3 and 4
+    are read from Skool's page code only.
+    """
+    privacy = md.get("privacy")
+    level = _either(md, "minAccessLevel", "min_access_level", 0) or 0
+    tier = _either(md, "minTier", "min_tier", 0) or 0
+    if privacy == 0:
+        access = "open to all members"
+    elif privacy == 1:
+        access = (_TIER_GATES.get(tier, f"from tier {tier} up (name not known)") if tier
+                  else "private (Skool names no tier)")
+    elif privacy == 2:
+        access = ("open to all members (from level 1, where everyone starts)" if level == 1
+                  else f"from level {level}" if level
+                  else "from a level (Skool did not say which)")
+    elif privacy == 3:
+        access = "purchase (not tested by catknows)"
+    elif privacy == 4:
+        access = "opens after some time (not tested by catknows)"
+    elif privacy is None:
+        access = "unknown (Skool sent no privacy value)"
+    else:
+        access = f"unknown (Skool's privacy value {privacy})"
+    out = {"access": access}
+    if level:
+        out["min_level"] = level
+    if tier:
+        out["min_tier"] = tier
+    return out
+
+
 def _walk_comments(nodes: list, explicit_parent: str, out: list) -> None:
     for node in nodes:
         p = node.get("post") or {}

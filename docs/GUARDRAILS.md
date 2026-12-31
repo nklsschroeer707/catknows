@@ -176,6 +176,14 @@ anything in this section.
   forced off if a client sends it). It stays for Python callers and tests.
   What a user needs from a raw payload belongs in the compact answer (e.g.
   `about_text` of `get_community_about`).
+- **No MCP field name on top of an answer.** A text block whose JSON has
+  `content`, `structuredContent`, `isError` or `_meta` at the top can be taken
+  for the MCP result itself: ChatGPT showed `get_post` as `{}` (also reported
+  for other servers, not confirmed by OpenAI). `_wire_names` renames them on the
+  way out of every tool, each row of a list included; a post's `content` is
+  `text` over MCP. Python callers keep `content`. `get_post` also sends
+  structuredContent (its return type is `dict[str, Any]`; a bare `dict` sends
+  none). `test_wire_names.py`.
 - **Lean results.** A list row carries what a reader needs: `_post_row`
   (`list_posts`, `search_community`: no feed scaffolding, bodies cut at 1,000
   characters with `truncated`), `_channel_row` (`list_chat_channels`: who, a

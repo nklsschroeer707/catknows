@@ -321,6 +321,46 @@ def _without_hidden_args(fn):
     return served
 
 
+# Field names of an MCP result. A client that finds one on top of a text block's
+# JSON can take our answer for the envelope: ChatGPT showed get_post, with its
+# `content`, as {} (reported by others too, not confirmed by OpenAI).
+_ENVELOPE = {"content": "text", "structuredContent": "structured_content",
+             "isError": "is_error", "_meta": "meta"}
+
+
+def _renamed(row: dict) -> dict:
+    return {(k if k not in _ENVELOPE else
+             _ENVELOPE[k] if _ENVELOPE[k] not in row else f"{k}_value"): v
+            for k, v in row.items()}
+
+
+def _wire(out, top: bool = True):
+    """An answer as MCP sends it: no envelope name on top of any text block.
+
+    The top is the answer itself, or each row of a list (the SDK makes every row
+    a block of its own). A post's text is `text` further down too, so it has
+    one name in every tool; get_post_comments says `text` already. Anything else
+    below the top stays: a draft's `content` is the argument of that name.
+    """
+    if isinstance(out, list):
+        return [_wire(v, top) for v in out]
+    if not isinstance(out, dict):
+        return out
+    row = {k: _wire(v, False) if isinstance(v, (dict, list)) else v for k, v in out.items()}
+    return _renamed(row) if top or ("skool_id" in row and "content" in row) else row
+
+
+def _wire_names(fn):
+    """Serve `fn` with its answer passed through `_wire`; Python callers keep theirs."""
+
+    @functools.wraps(fn)
+    def served(*args, **kwargs):
+        return _wire(fn(*args, **kwargs))
+
+    served.wire_names = True
+    return served
+
+
 def _audited_tool(*d_args, **d_kwargs):
     """`mcp.tool()`, plus the audit context around every call.
 
@@ -337,7 +377,8 @@ def _audited_tool(*d_args, **d_kwargs):
             served = _without_hidden_args(audited)
         if "confirm" in params:
             served = _draft_gate(fn.__name__, served)
-        register(_tool_errors(served))
+        # _wire_names after everything that adds to the answer.
+        register(_tool_errors(_wire_names(served)))
         return audited
 
     return decorate
@@ -868,13 +909,12 @@ def get_file_download_url(file_id: str, expire: int = 0) -> dict:
 
 
 @mcp.tool()
-def get_post(community_slug: str, post_name: str, raw: bool = False) -> Any:
-    """Get ONE post with its file attachments (name, type, download URL) and video ids.
+def get_post(community_slug: str, post_name: str, raw: bool = False) -> dict[str, Any]:
+    """Get ONE post in full: its whole text (`text`), files with download URL, video ids.
 
-    Use this when a post has an attachment you need to read: the post LIST only
-    carries attachment ids, and the downloadable URL exists only here. Each
-    entry in `files` has a `url` you can fetch directly. `post_name` is the
-    post's URL slug (the `name` field from list_posts), not its id.
+    list_posts cuts a text at 1,000 characters; here it is complete. Each entry
+    in `files` has a `url` you can fetch directly. `post_name` is the post's URL
+    slug (the `name` field from list_posts), not its id.
     """
     pp = _get_client().post_detail(community_slug, post_name)
     if raw:
@@ -1458,6 +1498,8 @@ def get_classroom(community_slug: str, raw: bool = False, offset: int = 0) -> di
 
     num_courses counts all courses. At most 100 per answer: with next_offset,
     call again with offset=next_offset. incomplete: there may be more courses.
+    `access` says who can open a course (min_level, min_tier: the gate).
+    has_access: the connected account, not the members.
     """
     data = _get_client().classroom(community_slug)
     if raw:
@@ -1475,8 +1517,9 @@ def get_classroom(community_slug: str, raw: bool = False, offset: int = 0) -> di
                 "title": md.get("title", ""),
                 "description": desc[:300] + ("…" if len(desc) > 300 else ""),
                 "num_modules": md.get("numModules"),
-                "has_access": bool(md.get("hasAccess")),
+                "has_access": bool(md.get("hasAccess")),  # the connected account
                 "privacy": md.get("privacy"),  # 0=open, 1=private/tier, 2=level, 3=purchase, 4=time
+                **normalize.course_access(md),
                 "is_draft": c.get("state") == 1,
             }
         )

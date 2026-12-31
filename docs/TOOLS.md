@@ -34,7 +34,7 @@ Arguments: `?` = optional.
 | `get_member_profile` | read | user_name, community_slug | Get one member's profile (bio, socials, stats). user_name is their Skool handle. |
 | `get_notification_settings` | read |  | Get the logged-in account's notification switches (chat-emails, new-follower, global-likes), each "on" or "off". |
 | `get_notifications` | read | limit?, category?, community_slug?, cursor? | Your Skool notifications (the bell), newest first. |
-| `get_post` | read | community_slug, post_name | Get ONE post with its file attachments (name, type, download URL) and video ids. |
+| `get_post` | read | community_slug, post_name | Get ONE post in full: its whole text (`text`), files with download URL, video ids. |
 | `get_post_comments` | read | community_slug, post_id | Get the full nested comment thread of a post. post_id is the post's Skool id (from list_posts). |
 | `get_post_likes` | read | community_slug, post_id, limit?, cursor?, tab? | List who liked a post, ONE page at a time (id, handle, first/last name). |
 | `get_revenue_leaderboard` | read | category?, limit? | Skool's top-earning communities — the "games" leaderboard in the Skoolers community. |
