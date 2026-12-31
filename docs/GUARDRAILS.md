@@ -259,6 +259,11 @@ change.
   HTTP 401, 403 and 429 and on a 202 repeated until the retries are used up
   (`http.turned_away`); only other errors count as one failed entry.
   `test_auth_sec.py`, `test_batch_stop.py`.
+- **After a 401, 403 or 429 no second address is asked.** One exception:
+  `action not permitted` (`SkoolHTTPError.reason == "not_permitted"`). There the
+  session is fine, and a public page may still show the thing (`course_tree`,
+  `post_categories(via_api=True)`). Decide by `.reason`, never by the text.
+  `test_stop_on_rejection.py`.
 - **Slugs come from `list_my_communities`.** Every other tool needs a slug.
   Skool omits `role` for communities you own, so it's derived by comparing
   `metadata.owner` against your own `/self` id (`normalize.my_community`).

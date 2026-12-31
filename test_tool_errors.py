@@ -63,6 +63,61 @@ def test_skool_errors_keep_status_and_reason():
     assert "Skool refused (HTTP 400)" in text and "invalid request body" in text, text
 
 
+BLOCK = "<HTML><BODY><H1>403 ERROR</H1>\nRequest blocked.\n</BODY></HTML>"
+LONG = "https://www.skool.com/_next/data/" + "b" * 13 + "/" + "a-very-long-community-slug" * 3 + "/-/members.json"
+
+
+def test_what_skools_refusal_means_arrives_whole():
+    """The advice stands at the end: cut at 400 characters it was lost."""
+    from catknows.http import _auth_rejected
+
+    for url in ("https://api2.skool.com/posts/x", LONG, LONG + "?q=" + "z" * 5000):
+        for code, body, end in (
+                (403, BLOCK, "reconnect it only if this is still there later."),
+                (401, "", "delete the profile dir if it persists)."),
+                (401, "action not permitted", "works without membership.")):
+            text = _call(_auth_rejected(code, url, body), community_slug=SLUG, post_id=POST)
+            assert text.endswith(end), (len(url), text)
+            assert "https://" in text and len(text) < 950, (len(text), text)
+
+
+def test_a_long_address_is_masked_before_it_is_cut():
+    from catknows.http import _auth_rejected
+
+    for n in range(140, 210):
+        url = "https://api2.skool.com/x?q=" + "z" * n + "&email=anna.example@example.com&token=abc123secret"
+        text = m._error_text(_auth_rejected(403, url, BLOCK))
+        assert "anna.ex" not in text and "abc123" not in text, text
+
+
+def test_a_long_foreign_answer_stays_cut():
+    for error in (SkoolHTTPError("HTTP 500 on /x — " + "y" * 5000, 500),
+                  SkoolHTTPError("HTTP 403 on /x — " + "y" * 5000, 403), ValueError("y" * 5000)):
+        assert len(m._error_text(error)) == 400, error
+
+
+def test_a_refusal_inside_an_answer_arrives_whole_too():
+    """The report and the About of several communities carry the error themselves."""
+    from catknows.http import _auth_rejected
+
+    def refused(*a, **k):
+        raise _auth_rejected(403, LONG, BLOCK)
+
+    class Blocked:
+        def __getattr__(self, name):
+            return refused
+
+    real = m._get_client
+    m._get_client = lambda: Blocked()
+    try:
+        report = m.get_community_report(SLUG)["about"]["error"]
+        several = m.get_community_about("one, two")["communities"][0]["error"]
+    finally:
+        m._get_client = real
+    for text in (report, several):
+        assert text.endswith("still there later."), text
+
+
 def test_own_refusals_keep_their_text_and_addresses_are_masked():
     text = _call(ValueError("Nothing was changed: anna@example.com is not a member."),
                  community_slug=SLUG, post_id=POST)

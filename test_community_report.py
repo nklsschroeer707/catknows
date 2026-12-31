@@ -48,9 +48,10 @@ class _Client:
         if name in self.challenge:
             raise SkoolSecurityChallenge("AUTH-SEC-501", "GET", "/x")
         if name in self.refuse:
-            raise SkoolHTTPError('HTTP 401 on /x — Skool says "action not permitted".', 401)
+            raise SkoolHTTPError("HTTP 401 on /x", 401, "not_permitted")  # by .reason, not by the text
         if name in self.turn_away:
-            raise SkoolHTTPError("HTTP 429 on /x", 429)
+            # The address can hold the words; they do not decide.
+            raise SkoolHTTPError("HTTP 403 on /x?q=not permitted — blocked", 403, "blocked")
         if name in self.fail:
             raise SkoolHTTPError("HTTP 500 on /x", 500)
 

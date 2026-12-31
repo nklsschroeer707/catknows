@@ -34,6 +34,7 @@ import os
 import tempfile
 from argparse import Namespace
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ["CATKNOWS_PAGE_DELAY"] = "0"  # read at import: no real pauses in here
 
@@ -228,6 +229,26 @@ def test_pull_to_vault_stops_on_401_403_429_and_a_repeated_202():
                 f"{status}: no request for post p3 after the rejection on p2: {c.comment_calls}"
             written = _written_posts(Path(tmp), "some-community")
             assert len(written) == 2, f"{status}: p0 and p1 stay, p2 and later not written: {written}"
+
+
+def test_pull_to_vault_keeps_the_reason_and_the_advice_whole():
+    """`reason` decides how much of the text is shown, and the advice stands at its end."""
+    for status, body, reason, advice in (
+            (403, "Request blocked", "blocked", "only if this is still there later."),
+            (401, "action not permitted", "not_permitted", "works without membership."),
+            (403, "", "stale", "if it persists).")):
+        rejected = http_mod._auth_rejected(status, "https://api2.skool.com/posts/" + "x" * 300, body)
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(_PullClient, "comments", side_effect=rejected):
+            mcp_server._client = _PullClient(5, {})
+            try:
+                pull_to_vault("some-community", vault_dir=tmp)
+            except SkoolHTTPError as e:
+                assert e.reason == reason, (e.reason, reason)
+                shown = mcp_server._error_text(e)
+                assert "pull_to_vault stopped" in shown and shown.endswith(advice), shown
+            else:
+                raise AssertionError(f"{reason} must end the pull")
 
 
 def test_pull_to_vault_stops_on_a_429_with_an_empty_body():

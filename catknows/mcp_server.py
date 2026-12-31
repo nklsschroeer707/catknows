@@ -241,13 +241,18 @@ except ImportError:  # 1.x has no protocol error a tool raises
 # its type: its text was not written for a client.
 _SAFE_ERRORS = (ValueError, PermissionError, FileNotFoundError)
 _ERROR_TEXT_MAX = 400
+# For a 401/403: that text is all catknows' own (http._auth_rejected, nothing of
+# Skool's answer, the address shortened there), and what to do now stands at its end.
+_REFUSAL_TEXT_MAX = 1000
 
 
 def _error_text(e: BaseException) -> str:
     """A short, safe text for a failed tool call, for the model and the user."""
     from .http import SkoolHTTPError, _answer_excerpt
 
+    limit = _ERROR_TEXT_MAX
     if isinstance(e, SkoolHTTPError):
+        limit = _REFUSAL_TEXT_MAX if e.reason else limit
         status = f"HTTP {e.status}" if e.status else "no answer"
         text = f"Skool refused ({status}): {e}"
     elif isinstance(e, _SAFE_ERRORS):
@@ -257,7 +262,7 @@ def _error_text(e: BaseException) -> str:
                 "the server log has the details.")
     # The same masking every error text of the HTTP layer gets (emails, secret
     # query values), once more, in case a refusal quoted something.
-    return _answer_excerpt("", text, _ERROR_TEXT_MAX)
+    return _answer_excerpt("", text, limit)
 
 
 def _tool_errors(fn):
@@ -980,7 +985,8 @@ def get_community_about(community_slug: str, raw: bool = False) -> dict:
         except SkoolSecurityChallenge:
             raise
         except Exception as e:  # noqa: BLE001 - one community must not sink the others
-            out.append({"slug": slug, "error": f"{type(e).__name__}: {str(e)[:200]}"})
+            out.append({"slug": slug, "error": _error_text(e) if turned_away(e)
+                        else f"{type(e).__name__}: {str(e)[:200]}"})
             if turned_away(e):
                 out.extend({"slug": s, "not_requested": "Skool turned the account away"}
                            for s in slugs[len(out):])
@@ -1243,18 +1249,16 @@ def get_community_report(community_slug: str, charts: str = "") -> dict:
                 state["denied"] = True  # no later owner section asks Skool either
             out[name] = {"not_available": str(e)}
         except Exception as e:  # noqa: BLE001 - one source must not sink the report
-            text = str(e)
-            if (admin and isinstance(e, SkoolHTTPError) and e.status in (401, 403)
-                    and "not permitted" in text.lower()):
+            if admin and isinstance(e, SkoolHTTPError) and e.reason == "not_permitted":
                 state["denied"] = True
                 out[name] = {"not_available": "owners and admins only"}
             elif turned_away(e):
                 # Skool turns the account away: nothing more is requested.
                 state["stopped"] = f"stopped after HTTP {e.status or 202} in {name}"
-                out[name] = {"error": text[:200]}
+                out[name] = {"error": _error_text(e)}
                 out["stopped"] = state["stopped"]
             else:
-                out[name] = {"error": f"{type(e).__name__}: {text[:200]}"}
+                out[name] = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
 
     def about():
         data = client.community_about(community_slug)
@@ -1893,7 +1897,7 @@ def _pull_to_vault(community_slug: str, vault_dir: str, include_comments: bool) 
                         f"posts: Skool answered HTTP {e.status or 202} while the comments "
                         "were read, so nothing more was requested. The notes already "
                         f"written stay in the vault; the rest was not pulled. {e}",
-                        e.status,
+                        e.status, e.reason,
                     )
                     stop.repeated_202 = getattr(e, "repeated_202", False)
                     raise stop from e

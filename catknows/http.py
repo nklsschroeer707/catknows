@@ -103,11 +103,18 @@ _BROWSER_PROFILES = [
 
 
 class SkoolHTTPError(RuntimeError):
-    """A Skool request failed after retries. `.status` is the HTTP code (0 = network)."""
+    """A Skool request failed after retries. `.status` is the HTTP code (0 = network).
 
-    def __init__(self, message: str, status: int = 0):
+    `.reason` tells the causes of a 401/403 apart (`_auth_rejected`):
+    "not_permitted" (the session is fine, this account may not see the object),
+    "blocked" (CloudFront's block after a burst of reads) or "stale" (any other
+    rejection). Empty on every other error. Code decides by it, never by the text.
+    """
+
+    def __init__(self, message: str, status: int = 0, reason: str = ""):
         super().__init__(message)
         self.status = status
+        self.reason = reason
 
 
 class SkoolSecurityChallenge(SkoolHTTPError):
@@ -204,9 +211,19 @@ def turned_away(e: BaseException) -> bool:
 # answers 200 across all privacy levels.
 _NOT_PERMITTED_MARKER = "action not permitted"
 
+# CloudFront's own block page (HTML, no Skool answer). Measured 2026-08-17 on
+# comments: after about 165 reads in a short time, whether 4.5 or 1.8 a second;
+# 200 reads 1 s apart all passed. So it is a budget, and pacing is the fix.
+# It clears by itself after a minute or so, but catknows does not ask again:
+# after a 401/403/429 nothing more goes out (docs/GUARDRAILS.md section 6).
+_WAF_BLOCK_MARKER = "request blocked"
+
+
+_URL_SHOWN = 200
+
 
 def _auth_rejected(code: int, url: str, body: str = "") -> SkoolHTTPError:
-    """The 401/403 error. Two very different causes share these codes.
+    """The 401/403 error. Three very different causes share these codes.
 
     A stored session's WAF token ages even while the year-long login stays
     valid, and AWS WAF then rejects the paginated/filtered endpoints first
@@ -214,8 +231,14 @@ def _auth_rejected(code: int, url: str, body: str = "") -> SkoolHTTPError:
     202-challenges/403s). But Skool ALSO answers 401 ``action not permitted``
     when the login is perfectly fine and the account simply isn't in the
     community. Telling a user to re-login for that sends them in circles, so
-    the body decides which advice we give.
+    the body decides which advice we give. The third is CloudFront's block after
+    a burst of reads: waiting helps, a new login does not.
+
+    The advice stands at the end of the text, so a long address is cut here
+    (masked first, as everywhere) and the text stays short enough to be shown whole.
     """
+    shown = _answer_excerpt("", url, _URL_SHOWN + 1)
+    url = shown if len(shown) <= _URL_SHOWN else shown[:_URL_SHOWN] + "…"
     if _NOT_PERMITTED_MARKER in body.lower():
         return SkoolHTTPError(
             f"HTTP {code} on {url} — Skool says \"action not permitted\". The "
@@ -224,7 +247,16 @@ def _auth_rejected(code: int, url: str, body: str = "") -> SkoolHTTPError:
             "it, or connecting the account that is in it, is the fix — "
             "re-logging in will not change this. Public info (about, "
             "discovery) works without membership.",
-            code,
+            code, "not_permitted",
+        )
+    if code == 403 and _WAF_BLOCK_MARKER in body.lower():
+        return SkoolHTTPError(
+            f"HTTP 403 on {url} — Skool blocked this request, most likely "
+            "because too many came in a short time. catknows stopped and did "
+            "not ask again. Do not retry right away: tell the user, wait a few "
+            "minutes, then ask for less at once. The Skool login is probably "
+            "fine; reconnect it only if this is still there later.",
+            code, "blocked",
         )
     return SkoolHTTPError(
         f"HTTP {code} on {url} — auth or WAF rejected. The stored Skool "
@@ -232,7 +264,7 @@ def _auth_rejected(code: int, url: str, body: str = "") -> SkoolHTTPError:
         "login itself is still valid). Refresh it: hosted users reconnect "
         "their Skool login (forget_skool_session, then log in again); local "
         "users re-run the login (delete the profile dir if it persists).",
-        code,
+        code, "stale",
     )
 
 
@@ -399,6 +431,12 @@ class SkoolHTTP:
         if failed is not None:
             error, cause = _network_error(url, failed)
             raise error from cause
+        # Turned away: say why, and send nothing after it, id in the page or not.
+        if resp.status_code in (401, 403):
+            raise _auth_rejected(resp.status_code, url, resp.text)
+        if resp.status_code == 429:
+            raise SkoolHTTPError(
+                f"HTTP 429 on {url}: {_answer_excerpt(urlsplit(url).path, resp.text, 300)}", 429)
         self._build_id = _extract_build_id(resp.text)
         if not self._build_id:
             raise SkoolHTTPError(

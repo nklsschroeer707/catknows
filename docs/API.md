@@ -101,6 +101,8 @@ set:
 
 Without a provider nothing changes: the HTML page, the cached id, the one
 re-discovery after a 404.
+If Skool refuses the HTML page itself (401, 403, 429), the
+error says so (`.reason`, §7.1) and nothing more goes out.
 
 ---
 
@@ -256,9 +258,8 @@ GET https://api2.skool.com/groups/{gid}/labels          (no query)
 carries the same list as `currentGroup.labels[]` (camelCase:
 `metadata.displayName`, `metadata.posts`, `metadata.defaultSort`).
 The endpoint is verified and reachable with `post_categories(via_api=True)`,
-which falls back to the feed page only if it answers 401, 403 or 404, never
-after 429. That fallback is one more request after a 401/403: a caller that
-must stop on those must not use `via_api=True`. The
+which falls back to the feed page only on `action not permitted` or a 404,
+never after a block, a stale session or a 429. The
 default, `post_categories()`, reads the feed page (one request, usually a cache
 hit on the page `posts()` just read; no group id needed); `resolve_category()`,
 `list_posts` and `search_community` use the default. Both ways give
@@ -682,7 +683,7 @@ The search box inside a community (measured 2026-09-22). `t=posts`:
 `pageProps.postTrees[]` (same trees as the feed, 10 per page), `totalPosts`,
 `totalPostPages`, `page`; page on with `&p=N`. `t=members`:
 `pageProps.members[]`, `totalMembers` (the **hit count**, not the community size:
-measured live 2026-12-22 in a community of 160, "Kaseem Bradley" → 1, "Mark" → 3).
+measured live 2026-12-22 in a community of 160, a full name → 1, a first name → 3).
 **A member hit is the membership**
 (`id` = member id, `role`, `groupId`, `approvedAt`, `lastOffline`, `metadata`)
 with the person under `user` — the reverse nesting of `members.json`.
@@ -2464,11 +2465,12 @@ text, catknows uses it and skips the video. `client.lesson_transcript`;
 transcripts, bounded per answer.
 
 `client.course_tree(course_id, community_slug)` tries api2 first and falls
-back to the page, on 401/403 only (never after 429). That fallback is one more
-request after a 401/403: a caller that must stop on those passes no
-`community_slug`. `http._auth_rejected` also forks on the `action not
-permitted` body, so when neither door opens the error names the real cause —
-re-logging in never clears that one.
+back to the page on `action not permitted` only. After Skool's block page, a
+stale session (401/403 without that body) or a 429 nothing more goes out.
+`http._auth_rejected` tells them apart by the body and marks the error
+(`SkoolHTTPError.reason`: `not_permitted`, `blocked`, `stale`), so when neither
+door opens the error names the real cause, and re-logging in never clears
+`not_permitted`.
 
 ### 7.2 Creating — `POST /courses`
 
