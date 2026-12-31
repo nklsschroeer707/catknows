@@ -17,8 +17,9 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   `history_page=1` returns every thread the member wrote in, with all of their
   comments and your replies to them, newest first, 10 threads per page.
   Skool's own profile page shows at most two of their comments per thread and none
-  of your replies. A thread that could not be read says so. Threads where you only
+  of your replies. A thread that was not read whole says so. Threads where you only
   tagged the member are not listed. Private messages are not part of it.
+- `get_member_profile` no longer returns an email address.
 - **`search_skool`**: search posts and lessons across all public Skool
   communities at once, and Skool's help center. It asks Skool's own public
   catalog (catalog.skool.com) without your login or cookies. Private

@@ -37,7 +37,7 @@ thing. Findings, not coaching; advice only when asked.
 | The user asks | Use |
 |---|---|
 | "Who is Anna?" | `search_members` (at most 7 hits, gives handle and id). |
-| "Tell me about this person" | `get_member_profile` with the handle and `history_page=1`: their posts, their comments and the user's replies. |
+| "Tell me about this person" | `get_member_profile` with the handle and `history_page=1`: their posts, their comments and the user's replies, 10 threads a page. Go on while `next_page` is there, or say that you read only the newest. |
 | "Who has the most points?" | `get_leaderboard` (top 10 only). |
 | "Who is new, leaving, paying?" | `list_members` with filters. |
 | "Everyone" | `list_members`, batch by batch. |

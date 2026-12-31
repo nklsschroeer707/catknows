@@ -767,7 +767,8 @@ class SkoolClient:
                 "trees": props.get("postTrees") or [], "total": props.get("total")}
 
     def comments(self, post_skool_id: str, group_skool_id: str, *,
-                 fresh: bool = False, expected: int | None = None) -> dict:
+                 fresh: bool = False, expected: int | None = None,
+                 max_pages: int = 0) -> dict:
         """Every comment on a post, all pages merged into one tree.
 
         Skool returns ~30 top-level comments per call; the response's ``last``
@@ -779,8 +780,11 @@ class SkoolClient:
 
         Returns ``{"post_tree": {"children": [...]}, "pinned_post_tree": ...}``.
         ``fresh=True`` drops each page's cached copy first (a check before a write).
-        ``expected`` is the post's own comment count: once that many are in, the
-        walk ends without the extra request that would only find an empty page.
+        ``expected`` is the post's own comment count: once that many are in and
+        the page was not full, the walk ends without the extra request that
+        would only find an empty page. The count alone is not trusted, it can be old.
+        ``max_pages`` ends the walk early; ``cut`` in the result then says that
+        there may be more. ``pages`` is the number of requests made.
         """
         post = _id_segment(post_skool_id, "post_skool_id")
         group = _id_segment(group_skool_id, "group_skool_id")
@@ -788,8 +792,12 @@ class SkoolClient:
         pinned_tree = None
         cursor = 0
         last_cursor = 0
+        pages, cut = 0, False
 
         for page_idx in range(_MAX_COMMENT_PAGES):
+            if max_pages and page_idx >= max_pages:
+                cut = True
+                break
             if page_idx > 0:
                 time.sleep(_INTER_PAGE_DELAY_S)
             q = (f"/posts/{post}/comments"
@@ -802,6 +810,7 @@ class SkoolClient:
             if fresh:
                 self.http.uncache(q)
             data = self.http.get_api2(q)
+            pages += 1
 
             if page_idx == 0:
                 pinned_tree = data.get("pinned_post_tree")
@@ -812,7 +821,8 @@ class SkoolClient:
             all_children.extend(children)
 
             last = data.get("last")
-            if expected is not None and len(_comment_ids(all_children, pinned_tree)) >= expected:
+            if expected is not None and len(children) < _COMMENT_PAGE_LIMIT \
+                    and len(_comment_ids(all_children, pinned_tree)) >= expected:
                 last_cursor = last if isinstance(last, int) else last_cursor
                 break
             if not isinstance(last, int):
@@ -822,7 +832,10 @@ class SkoolClient:
                 break  # cursor did not advance -> fully walked
             cursor = last_cursor
 
-        merged = {"post_tree": {"children": all_children}, "last": last_cursor}
+        merged = {"post_tree": {"children": all_children}, "last": last_cursor,
+                  "pages": pages}
+        if cut:
+            merged["cut"] = True
         if pinned_tree is not None:
             merged["pinned_post_tree"] = pinned_tree
         return merged
