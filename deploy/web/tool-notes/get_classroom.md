@@ -7,6 +7,7 @@ related: get_course_tree, get_video_transcript, get_member_course_progress
 
 ## params
 - community_slug: The community whose classroom you want, from skool.com/....
+- offset: Where to continue when a classroom has more than 100 courses. The answer names the number as `next_offset`.
 
 ## why
 `get_classroom` lists the courses in a community's Classroom tab. Per course: its id, title, a short description (first 300 characters), the number of modules, whether you have access, how it's locked (open, level, or private/tier) and whether it's still a draft.
@@ -36,6 +37,7 @@ Each row also carries the course id and a description, which your AI can summari
 ## limits
 - This is the course list only. Folders, pages and lesson text are inside each course, read with `get_course_tree`.
 - Descriptions are cut at 300 characters to keep the answer small.
+- One answer holds up to 100 courses. If there are more, it says so and your AI asks for the rest. catknows reads at most 300 courses of one classroom and tells you when it stopped there.
 - What you see depends on your account. As a member you see what the classroom shows you, including courses you can't open, marked as no access.
 
 ## faq

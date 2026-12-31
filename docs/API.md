@@ -488,7 +488,7 @@ plain client just returns the current set).
 |---|---|---|
 | Community About | `GET /_next/data/{buildId}/{slug}/about.json?group={slug}` | Next.js |
 | Calendar/events | `GET /_next/data/{buildId}/{slug}/calendar.json?group={slug}` (`&calDate={unixTs}` for other months) | Next.js (writing events: §5.11) |
-| Classroom/courses (tiles only — modules need §7.1) | `GET /_next/data/{buildId}/{slug}/classroom.json?group={slug}` | Next.js |
+| Classroom/courses (tiles only — modules need §7.1) | `GET /_next/data/{buildId}/{slug}/classroom.json?group={slug}` (`&p={page}`, 30 courses per page, §7.1) | Next.js |
 | Single course/module | `GET /_next/data/{buildId}/{slug}/classroom/{courseId}.json?group={slug}&course={courseId}` (`&md={moduleId}` for a specific lesson) — or the api2 tree, §7.1 | Next.js |
 | Pending join requests (admin) | `GET /_next/data/{buildId}/{slug}/-/pending.json?group={slug}` (send `X-KL-Ajax-Request: Ajax_Request`; see §6.5) | Next.js |
 | Member segments | `GET /_next/data/{buildId}/{slug}/-/members.json?t={active\|cancelling\|churned}&group={slug}&p={page}` | Next.js |
@@ -2424,6 +2424,24 @@ course tiles** (`pageProps.allCourses[]`, camelCase) — no modules, just
 empty body** for non-root units: pages are readable *only* through their
 course's tree. Child order in `children[]` is the display order; there is no
 position field on the unit.
+
+**The course list comes in pages of 30** (measured 2026-12-31 on a community
+with 106 courses): without `p` the page holds the first 30, `&p=2` the next 30
+with no overlap, `&p=4` the last 16; `pageProps.page` names the page. The top
+level of `pageProps` carries no total. The About page counts them
+(`numCourses`, §6.3); whether `pageProps.currentGroup.metadata` has it here too
+is not measured, so nothing relies on it. Not measured either: what a page past
+the last one answers, and whether api2 `/groups/{gid}/courses` pages (compare
+`len(courses)` with `num_all_courses`).
+
+`client.classroom(slug)` walks the pages: 0.8 s apart, at most 10 (300
+courses), until a page holds fewer than 30, is empty or repeats. Up to 29
+courses that is one request, at exactly 30 it is two. `allCourses` is then a
+`CourseList`; its `stopped`/`incomplete` say whether the end was reached.
+`until=` stops on the page that has the course somebody looks for. A 404 on a
+later page ends the walk as `missing`; every other error is raised.
+`get_classroom` gives at most 100 courses per answer (`next_offset`).
+`test_classroom_paging.py`.
 
 **Membership gates both api2 course reads — but the page does not.** An
 account that is not in the community gets `401 action not permitted` on

@@ -10,6 +10,20 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
+## 2026-12-31
+
+### Fixed
+- **A classroom with more than 30 courses is read whole.** Skool serves 30
+  courses per page and catknows read only the first: `get_classroom` said
+  `num_courses: 30`, and a course further down could not be opened by its title
+  (nor by its id in a community you have not joined). Now all of them are
+  listed and found, with a pause between pages. One call
+  still counts as one request of the free plan.
+- **`get_classroom` says when its answer is not the whole list.** At most 100
+  courses per answer, `next_offset` leads to the rest (new argument `offset`).
+  `incomplete` means that there may be more courses: catknows reads 300 at
+  most, or Skool stopped serving pages.
+
 ## 2026-12-30 (0.3.1)
 
 ### Added

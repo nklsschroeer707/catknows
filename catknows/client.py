@@ -38,6 +38,8 @@ from .http import (
 # CATKNOWS_PAGE_DELAY (seconds) overrides — lower is faster but more robotic;
 # you carry the 403/ban risk yourself.
 _INTER_PAGE_DELAY_S = float(os.environ.get("CATKNOWS_PAGE_DELAY", "0.8"))
+_COURSES_PER_PAGE = 30  # what Skool's classroom page holds (docs/API.md §7.1)
+_MAX_COURSE_PAGES = 10  # safety cap: 10 * 30 = 300 courses per walk
 _COMMENT_PAGE_LIMIT = 25
 _WAIT_TRIES = 10     # dashboard analytics: ask /wait at most this often ...
 _WAIT_POLL_S = 1.0   # ... this far apart (the website gives up after 10 s)
@@ -90,6 +92,23 @@ class MemberList(list):
         if self.total_members is None:
             return 0
         return max(0, self.total_members - len(self))
+
+
+class CourseList(list):
+    """``pageProps.allCourses`` of ``classroom()``: the courses of every page read.
+
+    ``stopped`` says why the walk ended: "" = the last page was reached, the
+    list is whole; "found" = ``until`` matched; "cap" = ``_MAX_COURSE_PAGES``;
+    "repeated" = Skool served a page again; "missing" = Skool had no such page
+    although the one before was full. ``incomplete`` is true for the last three:
+    there may be more courses than these.
+    """
+
+    stopped = ""
+
+    @property
+    def incomplete(self) -> bool:
+        return self.stopped in ("cap", "repeated", "missing")
 
 
 # The feed's sort menu -> Skool's ``s=`` value. "activity" is Skool's default
@@ -1963,10 +1982,56 @@ class SkoolClient:
                 "access link).")
         return link
 
-    def classroom(self, community_slug: str) -> dict:
-        """Classroom / courses (raw ``pageProps``)."""
+    def classroom(self, community_slug: str, *, until=None) -> dict:
+        """Classroom / courses (raw ``pageProps``), ``allCourses`` from every page.
+
+        Skool serves 30 courses per page and no total, so a full page means
+        asking for the next one. The first answer comes back with its
+        ``allCourses`` replaced by a :class:`CourseList`, which says whether the
+        walk reached the end. ``until(course)`` ends it on the page where it
+        first holds: whoever looks for one course need not read the rest.
+        A block, a stale session or a 429 is raised, on any page.
+        """
         slug = _id_segment(community_slug, "community_slug")
-        return self.http.get_next(f"/{slug}/classroom.json?group={slug}", slug)
+        path = f"/{slug}/classroom.json?group={slug}"
+        first = self.http.get_next(path, slug)
+        rows = _dig(first, "pageProps", "allCourses")
+        if not rows:
+            return first
+        out = CourseList()
+        seen: set[str] = set()
+        page = 1
+        while True:
+            fresh = [c for c in rows if c.get("id") not in seen]
+            seen.update(c["id"] for c in fresh if c.get("id"))
+            out.extend(fresh)
+            if until and any(until(c) for c in fresh):
+                out.stopped = "found"
+                break
+            if rows and not fresh:
+                out.stopped = "repeated"
+                break
+            if len(rows) < _COURSES_PER_PAGE:
+                break  # the last page
+            if page >= _MAX_COURSE_PAGES:
+                out.stopped = "cap"
+                break
+            page += 1
+            time.sleep(_INTER_PAGE_DELAY_S)
+            try:
+                rows = _dig(self.http.get_next(f"{path}&p={page}", slug),
+                            "pageProps", "allCourses")
+            except SkoolHTTPError as e:
+                # What Skool answers past the last page is not measured. A 404
+                # there must not cost the caller the pages already served.
+                if e.status != 404:
+                    raise
+                rows = None
+            if rows is None:
+                out.stopped = "missing"
+                break
+        first["pageProps"]["allCourses"] = out
+        return first
 
     # -- classroom write path (docs/API.md §7) ---------------------------------
     # Course, folder and page are ONE object type ("unit") in a tree:
@@ -2036,8 +2101,8 @@ class SkoolClient:
         ``md=`` — the browser follows it, and so do we.
         """
         name = ""
-        for c in ((self.classroom(community_slug).get("pageProps") or {})
-                  .get("allCourses") or []):
+        listed = self.classroom(community_slug, until=lambda c: c.get("id") == course_id)
+        for c in (listed.get("pageProps") or {}).get("allCourses") or []:
             if c.get("id") == course_id:
                 name = c.get("name") or ""
                 break
@@ -2063,7 +2128,9 @@ class SkoolClient:
         """The api2 course list: ``{courses: [unit], num_all_courses}``.
 
         Same courses as `classroom()` but snake_case and with the unit fields
-        (``id``, ``unit_type``, ``state``) the write path needs.
+        (``id``, ``unit_type``, ``state``) the write path needs. Whether this
+        route pages like the classroom page is not measured: compare
+        ``len(courses)`` with ``num_all_courses``.
         """
         gid = self.group_id_for(community_slug)
         return self.http.get_api2(f"/groups/{gid}/courses")

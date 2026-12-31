@@ -141,7 +141,7 @@ class _Client:
     def course_tree(self, course_id, slug=""):
         return _tree()
 
-    def classroom(self, slug):
+    def classroom(self, slug, *, until=None):
         raise AssertionError("the tree root names the course; no classroom read")
 
     def lesson_transcript(self, slug, course_name, module_id):
@@ -278,7 +278,7 @@ def test_a_course_can_be_named_by_its_title():
             super().__init__()
             self.trees = []
 
-        def classroom(self, slug):
+        def classroom(self, slug, *, until=None):
             return {"pageProps": {"allCourses": [
                 {"id": "c" * 32, "name": "the-course", "metadata": {"title": "The Course"}},
                 {"id": "d" * 32, "name": "other", "metadata": {"title": "Another Course"}}]}}
