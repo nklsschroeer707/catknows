@@ -967,14 +967,111 @@ def get_post_likes(community_slug: str, post_id: str, limit: int = 10, cursor: s
 
 
 @mcp.tool()
-def get_member_profile(user_name: str, community_slug: str, raw: bool = False) -> dict | None:
-    """Get one member's profile (bio, socials, stats). user_name is their Skool handle."""
-    user = _get_client().profile(user_name, community_slug)
-    if user is None:
+def get_member_profile(user_name: str, community_slug: str, raw: bool = False,
+                       history_page: int = 0) -> dict | None:
+    """Get one member's profile, and with history_page all they wrote here plus your replies.
+
+    user_name is their Skool handle. history_page=1: the newest 10 threads, go
+    on with `next_page`. Read it before you answer them. No DMs.
+    """
+    client = _get_client()
+    page = _offset(history_page)
+    if not page or raw:
+        user = client.profile(user_name, community_slug)
+        if user is None:
+            return None
+        return _safe_raw(user) if raw else _jsonable(normalize.profile(user))
+    found = client.member_history(community_slug, user_name, page)
+    if found["user"] is None:
         return None
-    if raw:
-        return _safe_raw(user)
-    return _jsonable(normalize.profile(user))
+    return _jsonable({**normalize.profile(found["user"]),
+                      "history": _member_history(client, community_slug, found, page)})
+
+
+_HISTORY_PAGE = 10           # threads Skool puts on one profile page
+_HISTORY_COMMENT_PAGES = 20  # comment requests one history page may cost
+_HISTORY_CONTEXT_CAP = 300   # characters of what somebody else wrote
+
+
+def _capped(row: dict, limit: int) -> dict:
+    if len(row["text"]) > limit:
+        row["text"] = _cut(row["text"], limit)
+        row["truncated"] = True
+    return row
+
+
+def _member_history(client, community_slug: str, found: dict, page: int) -> dict:
+    """One page of a member's threads with both sides of the talk (docs/API.md §1.3b).
+
+    Each thread's comments are read, because the profile page leaves most of
+    them out. A page costs at most `_HISTORY_COMMENT_PAGES` comment requests; the
+    first thread is always read whole. A thread over the limit, or one that
+    failed, says `comments_not_read`: never an empty exchange that looks complete.
+    A 401, 403, 429 or a security question ends the read with that error.
+    """
+    import time
+
+    from .client import _COMMENT_PAGE_LIMIT, _INTER_PAGE_DELAY_S
+    from .http import SkoolHTTPError, SkoolSecurityChallenge, turned_away
+
+    member, me = found["user"]["id"], client.my_id()
+    group = client.group_id_for(community_slug) if any(
+        normalize.post(t)["comments"] for t in found["trees"]) else ""
+    threads, spent, skipped = [], 0, 0
+    for tree in found["trees"]:
+        post = normalize.post(tree)
+        by = post["user_id"]
+        row = _capped({"post_id": post["skool_id"], "slug": post["name"], "title": post["title"],
+                       "created_at": post["created_at"],
+                       "post_by": "member" if by == member else "you" if by == me
+                       else post["user_name"],
+                       "text": post["content"], "comments": post["comments"]},
+                      _CONTENT_CAP if by == member else _HISTORY_CONTEXT_CAP)
+        threads.append(row)
+        if not post["comments"]:
+            row["exchange"] = []
+            continue
+        cost = -(-post["comments"] // _COMMENT_PAGE_LIMIT)
+        if spent and spent + cost > _HISTORY_COMMENT_PAGES:
+            row["comments_not_read"] = True
+            skipped += 1
+            continue
+        spent += cost
+        time.sleep(_INTER_PAGE_DELAY_S)
+        try:
+            merged = client.comments(post["skool_id"], group, fresh=True,
+                                     expected=post["comments"])
+        except SkoolSecurityChallenge:
+            raise
+        except SkoolHTTPError as e:
+            if turned_away(e):
+                raise
+            row["comments_not_read"] = True
+            skipped += 1
+            continue
+        exchange = normalize.member_exchange(merged, member, me, by)
+        row["exchange"] = [_capped(e, _CONTENT_CAP) for e in exchange]
+        for e in exchange:
+            if "under" in e:
+                _capped(e["under"], _HISTORY_CONTEXT_CAP)
+        row["others_comments"] = max(0, post["comments"] - len(exchange))
+    out: dict = {"threads_total": found["total"], "page": page,
+                 "scope": "Every thread they wrote in. Threads where you only tagged them "
+                          "are not listed by Skool."}
+    seen = (page - 1) * _HISTORY_PAGE + len(threads)
+    if threads and (found["total"] is None or found["total"] > seen):
+        out["next_page"] = page + 1
+    notes = []
+    if skipped:
+        out["threads_not_read"] = skipped
+        notes.append("Threads marked comments_not_read were not read (too long, or an "
+                     "error): use get_post_comments with their post_id.")
+    if not me:
+        notes.append("Skool did not say who you are, so your replies are missing.")
+    if notes:
+        out["note"] = " ".join(notes)
+    out["threads"] = threads
+    return out
 
 
 @mcp.tool()

@@ -372,6 +372,16 @@ on or are @mentioned in. Measured 2026-09-22 on cat-knows-1423 for @niklas:
 id, which is exactly his 46 posts in the full feed. Filter on `post.userId`
 to get "posts X created". `members.json`/the feed have no author parameter.
 
+**The trees are not the conversation** (measured 2026-12-31 on
+cat-knows-1423, three members, against the full comment trees): the list of threads
+was complete (41 of 41, 21 of 21, 13 of 13), sorted by the member's own last
+activity, newest first. But `children[]` held at most two comments per thread, only the
+member's own (65 of 103, 33 of 49, 21 of 23 of their posts and comments), and
+never a reply by anybody else. Threads where the member was only tagged by
+somebody and wrote nothing were not listed (4 of 4 cases). For both sides
+of the talk, read each thread's comments (§1.4): `SkoolClient.member_history()`
+plus `comments()`, served as `get_member_profile(history_page=N)`.
+
 Implemented as `SkoolClient.posts_by()` / `list_posts(author=…)`;
 `SkoolClient.resolve_member()` turns a display name into the handle via §1.8.
 

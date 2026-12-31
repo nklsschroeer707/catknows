@@ -15,7 +15,8 @@ Every write tool works this way: posts, comments, edits, deletes, DMs, join
 decisions, pins.
 
 1. **Read first.** The thread you answer (`get_post`, `get_post_comments`),
-   the chat you reply in (`read_dms`), a few recent posts before a new one
+   the chat you reply in (`read_dms`), what this member and the user already
+   talked about (`get_member_profile`, `history_page=1`), a few recent posts before a new one
    (`list_posts`), and `get_community_rules` once.
 2. **Draft.** Call the tool with `confirm=false`. Nothing is sent.
 3. **Clean up.** If the draft carries `before_you_show_this` or
@@ -172,8 +173,11 @@ texts: take them one person at a time.
    A first DM only if the user wants one.
 
 **Before you write,** look at each one. Leave out what somebody has answered in
-the meantime. Before every DM, read the chat first (`read_dms`), also when you
-only want to ask a leaving member: were they already asked? A member's chat is
+the meantime. For a member the user has talked to before, read their history
+(`get_member_profile` with `history_page=1`): never ask what they already told,
+never repeat an answer they already got. Before every DM, read the chat first
+(`read_dms`), also when you only want to ask a leaving member: were they already
+asked? A member's chat is
 the row of `list_chat_channels` whose `with.user_id` is their `skool_id`; look
 further with `list_chat_channels(limit=30, offset=30)`. Answer there with
 `send_dm`. None found does not mean they never wrote: use `start_dm` with the
