@@ -15,6 +15,10 @@ the browser's own, so a site sees what it would have seen without the proxy.
 One proxy per browser, on 127.0.0.1 and a random port, for this user's own
 processes only. When it cannot run, there is no browser; when it stops, the
 browser has no network. It never falls back to an open connection.
+
+Names are looked up in threads of the proxy's own, with a limit in number and
+time. A page full of names that never answer slows down its own window, not
+another login, a disconnect or a refresh.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ import logging
 import os
 import socket
 import struct
+import threading
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -35,6 +40,11 @@ log = logging.getLogger("catknows")
 HEAD_LIMIT = 64 * 1024
 HEAD_TIMEOUT = 60.0
 CONNECT_TIMEOUT = 10.0
+# A little above 5 s: that is when the system asks again after a lost packet.
+LOOKUP_TIMEOUT = 6.0
+# Lookups at a time, per proxy. Chromium opens 32 connections to a proxy at
+# once, so healthy names do not wait here even when some others hang.
+LOOKUPS = 64
 
 # For the tests alone, whose made-up sites live on this machine: exact
 # (address, port) pairs. Deliberately no setting and no environment variable.
@@ -80,24 +90,6 @@ def _is_this_machine(ip) -> bool:
     return True
 
 
-async def _connect(host: str, port: int):
-    """Look up, check, connect to what was checked."""
-    loop = asyncio.get_running_loop()
-    found = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    addresses = list(dict.fromkeys(info[4][0] for info in found))
-    good = [a for a in addresses if is_public(a) or (a, port) in TEST_ONLY_ALLOWED]
-    if not good:
-        raise Refused
-    for i, address in enumerate(good):
-        try:
-            return await asyncio.wait_for(
-                asyncio.open_connection(address, port),
-                CONNECT_TIMEOUT if address == good[-1] else CONNECT_TIMEOUT / 3)
-        except (OSError, asyncio.TimeoutError):
-            if i == len(good) - 1:
-                raise
-
-
 def _is_own_process(peer: tuple, local: tuple) -> bool:
     """Does the other end of this connection belong to this server's user?
 
@@ -130,6 +122,7 @@ class SafeProxy:
         self._server: asyncio.Server | None = None
         self._tasks: set[asyncio.Task] = set()
         self._said = False
+        self._places = asyncio.Semaphore(LOOKUPS)
 
     async def start(self) -> "SafeProxy":
         self._server = await asyncio.start_server(self._serve, "127.0.0.1", 0, limit=HEAD_LIMIT)
@@ -165,6 +158,57 @@ class SafeProxy:
         for task in list(self._tasks):
             task.cancel()
 
+    async def _look_up(self, host: str, port: int) -> list:
+        """getaddrinfo in a thread of its own. It cannot be interrupted, so when
+        nobody waits any more the thread is left to end by itself (the system
+        gives up after some seconds) and keeps its place until then. A daemon,
+        and not asyncio's shared threads: those are waited for at the end of
+        asyncio.run() and of the process."""
+        await self._places.acquire()
+        loop = asyncio.get_running_loop()
+        answer = loop.create_future()
+
+        def done(found, error) -> None:
+            self._places.release()
+            if answer.done():
+                return  # given up
+            if error:
+                answer.set_exception(error)
+            else:
+                answer.set_result(found)
+
+        def work() -> None:
+            found = error = None
+            try:
+                found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+            except Exception as e:
+                error = e
+            with contextlib.suppress(RuntimeError):  # the loop is gone, and the proxy with it
+                loop.call_soon_threadsafe(done, found, error)
+
+        try:
+            threading.Thread(target=work, name="lookup", daemon=True).start()
+        except RuntimeError as e:  # no more threads: no lookup, no connection
+            self._places.release()
+            raise OSError("no thread for a lookup") from e
+        return await answer
+
+    async def _connect(self, host: str, port: int):
+        """Look up, check, connect to what was checked."""
+        found = await asyncio.wait_for(self._look_up(host, port), LOOKUP_TIMEOUT)
+        addresses = list(dict.fromkeys(info[4][0] for info in found))
+        good = [a for a in addresses if is_public(a) or (a, port) in TEST_ONLY_ALLOWED]
+        if not good:
+            raise Refused
+        for i, address in enumerate(good):
+            try:
+                return await asyncio.wait_for(
+                    asyncio.open_connection(address, port),
+                    CONNECT_TIMEOUT if address == good[-1] else CONNECT_TIMEOUT / 3)
+            except (OSError, asyncio.TimeoutError):
+                if i == len(good) - 1:
+                    raise
+
     async def _serve(self, reader, writer) -> None:
         task = asyncio.current_task()
         self._tasks.add(task)
@@ -188,7 +232,7 @@ class SafeProxy:
         if not url.hostname or (not tunnel and url.scheme != "http"):
             return await self._say(writer, "400 Bad Request")
         try:
-            up_reader, up_writer = await _connect(url.hostname, url.port or (443 if tunnel else 80))
+            up_reader, up_writer = await self._connect(url.hostname, url.port or (443 if tunnel else 80))
         except Refused:
             if not self._said:  # once per browser, without the name
                 self._said = True

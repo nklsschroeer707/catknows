@@ -12,6 +12,8 @@ What must hold:
 * the same pages do get there in a browser without the protection, or this test
   would prove nothing;
 * encrypted traffic goes through byte for byte;
+* slow names hold up nobody else: no other login, no disconnect, no refresh, not
+  the end of the process;
 * the proxy serves this user's processes only, and ends with its browser;
 * without the proxy there is no login window and no network, and people are told;
 * the exception for tests cannot be switched on by a setting.
@@ -33,6 +35,7 @@ import sys
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -51,6 +54,7 @@ class Outside(BaseHTTPRequestHandler):
 
     protocol_version = "HTTP/1.1"
     asked: list[str] = []
+    extra = ""
 
     def log_message(self, *a):
         pass
@@ -58,7 +62,7 @@ class Outside(BaseHTTPRequestHandler):
     def do_GET(self):
         Outside.asked.append(self.path)
         path, _, to = self.path.partition("?to=")
-        body = (SW if path == "/sw.js" else f"<!doctype html><title>outside</title>{path}").encode()
+        body = (SW if path == "/sw.js" else f"<!doctype html><title>outside</title>{path}{self.extra}").encode()
         with contextlib.suppress(OSError):
             self.send_response(302 if path == "/away" else 200)
             if path == "/away":
@@ -115,6 +119,9 @@ class Inside:
             s.close()
 
 
+SLOW = 12.0  # seconds a name like slow1.example takes
+
+
 @contextlib.contextmanager
 def world(allow=True):
     srv = ThreadingHTTPServer(("127.0.0.1", 0), Outside)
@@ -122,15 +129,17 @@ def world(allow=True):
     inside, Outside.asked = Inside(), []
     out = f"http://127.0.0.1:{srv.server_port}"
     # Names, as a DNS server under somebody else's control would answer them.
-    real = asyncio.base_events.BaseEventLoop.getaddrinfo
+    real = socket.getaddrinfo
 
-    async def lookup(self, host, port, **kw):
-        return await real(self, "127.0.0.1" if str(host).endswith(".example") else host, port, **kw)
+    def lookup(host, port, *a, **kw):
+        if str(host).startswith("slow"):
+            time.sleep(SLOW)
+        return real("127.0.0.1" if str(host).endswith(".example") else host, port, *a, **kw)
 
     allowed = frozenset({("127.0.0.1", srv.server_port)}) if allow else frozenset()
     try:
         with patch.object(safe_proxy, "TEST_ONLY_ALLOWED", allowed), \
-                patch.object(asyncio.base_events.BaseEventLoop, "getaddrinfo", lookup), \
+                patch.object(socket, "getaddrinfo", lookup), \
                 patch.object(remote_login, "SKOOL_HOME_URL", out + "/"), \
                 patch.object(remote_login, "SKOOL_LOGIN_URL", out + "/login"):
             yield out, inside
@@ -283,7 +292,7 @@ def test_the_address_checked_is_the_address_used():
     answers = [["10.0.0.1"], ["8.8.8.8", "127.0.0.1"], ["127.0.0.1"]]
     looked, used = [], []
 
-    async def lookup(self, host, port, **kw):
+    def lookup(host, port, *a, **kw):
         looked.append(host)
         return [(2, 1, 6, "", (a, port)) for a in answers[len(looked) - 1]]
 
@@ -294,12 +303,12 @@ def test_the_address_checked_is_the_address_used():
     async def go():
         for expect in (safe_proxy.Refused, None):
             try:
-                await safe_proxy._connect("changing.example", 443)
+                await safe_proxy.SafeProxy()._connect("changing.example", 443)
                 assert expect is None
             except safe_proxy.Refused:
                 assert expect
 
-    with patch.object(asyncio.base_events.BaseEventLoop, "getaddrinfo", lookup), \
+    with patch.object(socket, "getaddrinfo", lookup), \
             patch.object(safe_proxy.asyncio, "open_connection", connect):
         asyncio.run(go())
     assert len(looked) == 2, "one lookup per connection"
@@ -344,6 +353,185 @@ def test_a_tunnel_changes_no_byte():
             proxy.close()
         srv.close()
         assert bytes(got) == sent == back
+
+    asyncio.run(go())
+
+
+def _few_threads():
+    """What asyncio shares out on the server's two cores."""
+    asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(6))
+
+
+def _lookups_running() -> int:
+    return sum(t.name.startswith("lookup") for t in threading.enumerate())
+
+
+SLOW_PICTURES = ("for (let i = 0; i < 30; i++) { const p = new Image();"
+                 " p.src = `http://slow${i}.example/x.png`; document.body.append(p); }")
+
+
+def test_slow_names_hold_up_nobody_else():
+    async def go():
+        _few_threads()
+        m = remote_login.LoginManager()
+        with world() as (out, inside), patch.object(remote_login, "manager", m):
+            t = time.monotonic()
+            await m.start("u0")
+            await m.finish("u0")
+            usual = time.monotonic() - t
+            one = await m.start("u1")
+            await one.page.evaluate(SLOW_PICTURES)
+            await asyncio.sleep(1)
+            t = time.monotonic()
+
+            async def thread():  # what a disconnect needs, and a login for the profile's lock
+                await asyncio.to_thread(time.monotonic)
+                return time.monotonic() - t
+
+            free, second = await asyncio.gather(thread(), m.start("u2"), return_exceptions=True)
+            took = time.monotonic() - t
+            print(f"    30 slow names: a thread for the others after {free:.1f} s, the second login "
+                  f"{'failed' if isinstance(second, Exception) else 'open'} after {took:.1f} s "
+                  f"(usual, with closing: {usual:.1f} s)")
+            assert free < 1 and m.get("u2") is second and took < usual + 3, second
+            # The window with the slow names still works as well.
+            await one.page.goto(out + "/still-works")
+            await m.finish("u1")
+            await m.finish("u2")
+            await asyncio.sleep(0.2)
+            assert not m._sessions and _lookups_running() <= 30, _lookups_running()
+
+    t = time.monotonic()
+    with _env():
+        asyncio.run(go())
+    print(f"    over after {time.monotonic() - t:.1f} s")
+
+
+def test_a_refresh_does_not_wait_for_slow_names():
+    def timed(url, d):
+        t = time.monotonic()
+        with patch.object(remote_login, "SKOOL_HOME_URL", url):
+            asyncio.run(remote_login._refresh(d / "p"))
+        return time.monotonic() - t
+
+    with world() as (out, inside), _env() as d:
+        usual = timed(out + "/", d)
+        with patch.object(Outside, "extra", "<img src=http://slow.example/x.png>"):
+            slow = timed(out + "/", d)
+    print(f"    refresh {slow:.1f} s with a slow name in the page, {usual:.1f} s without")
+    assert slow < usual + 2
+
+
+def test_a_hanging_lookup_keeps_no_process_alive():
+    code = """if 1:
+        import asyncio, socket, time
+        from catknows.safe_proxy import SafeProxy
+        socket.getaddrinfo = lambda *a, **kw: time.sleep(12)
+        async def main():
+            p = await SafeProxy().start()
+            for i in range(80):
+                r, w = await asyncio.open_connection("127.0.0.1", p.port)
+                w.write(b"CONNECT slow%d.example:443 HTTP/1.1\\r\\n\\r\\n" % i)
+            await asyncio.sleep(.5)
+            p.close()
+        asyncio.run(main())
+    """
+    t = time.monotonic()
+    done = subprocess.run([sys.executable, "-c", code], env={**os.environ, "PYTHONPATH": str(ROOT)},
+                          capture_output=True, text=True)
+    took = time.monotonic() - t
+    assert done.returncode == 0 and not done.stderr, done.stderr
+    print(f"    the process ended after {took:.1f} s")
+    assert took < 4
+
+
+async def _status(proxy, host) -> bytes:
+    r, w = await asyncio.open_connection("127.0.0.1", proxy.port)
+    w.write(f"CONNECT {host}:443 HTTP/1.1\r\n\r\n".encode())
+    try:
+        return (await r.readline())[9:12]
+    except ConnectionResetError:
+        return b""
+    finally:
+        w.close()
+
+
+def test_a_lookup_has_a_limit_and_leaves_nothing_behind():
+    gate, count, now, most = threading.Event(), threading.Lock(), 0, 0
+
+    def lookup(host, port, *a, **kw):
+        nonlocal now, most
+        with count:
+            now += 1
+            most = max(most, now)
+        try:
+            return answer(host, port)
+        finally:
+            with count:
+                now -= 1
+
+    def answer(host, port):
+        if host.startswith("slow"):
+            gate.wait(20)
+        else:
+            time.sleep(0.05)
+        return [(2, 1, 6, "", ("127.0.0.1", port))]
+
+    async def go():
+        _few_threads()
+        proxy = await safe_proxy.SafeProxy().start()
+        t = time.monotonic()
+        found = await asyncio.gather(*(proxy._look_up(f"n{i}.example", i) for i in range(300)))
+        healthy = time.monotonic() - t
+        assert [f[0][4][1] for f in found] == list(range(300)), "everybody gets their own answer"
+        assert healthy < 1, f"300 healthy names took {healthy:.1f} s"
+        # 403: looked up, and then refused as not public
+        assert set(await asyncio.gather(*(_status(proxy, f"n{i}.example") for i in range(300)))) == {b"403"}
+        with patch.object(safe_proxy, "LOOKUP_TIMEOUT", 0.5):
+            t = time.monotonic()
+            got = await asyncio.gather(*(_status(proxy, f"slow{i}.example") for i in range(200)))
+            assert set(got) == {b"502"} and time.monotonic() - t < 3, set(got)
+        assert _lookups_running() == safe_proxy.LOOKUPS >= most, (_lookups_running(), most)
+        print(f"    300 healthy names at once: {healthy:.2f} s, at most {most} threads")
+        # All of this proxy's lookups hang. The next browser's are its own.
+        other = await safe_proxy.SafeProxy().start()
+        assert await asyncio.wait_for(_status(other, "n.example"), 2) == b"403"
+        # The names given up on are not looked up later.
+        gate.set()
+        await asyncio.sleep(0.3)
+        assert _lookups_running() == 0
+        assert await _status(proxy, "n.example") == b"403", "every place is free again"
+        gate.clear()
+        waiting = [asyncio.ensure_future(_status(proxy, f"slow{i}.example")) for i in range(100)]
+        await asyncio.sleep(0.3)
+        proxy.close()
+        other.close()
+        await asyncio.wait_for(asyncio.gather(*waiting), 2)
+        assert _lookups_running() == safe_proxy.LOOKUPS
+        gate.set()
+        await asyncio.sleep(0.3)
+        assert _lookups_running() == 0 and not proxy._tasks
+
+    # What the tests before left behind ends by itself.
+    until = time.monotonic() + SLOW + 3
+    while _lookups_running() and time.monotonic() < until:
+        time.sleep(0.1)
+    assert _lookups_running() == 0
+    with patch.object(socket, "getaddrinfo", lookup):
+        asyncio.run(go())
+
+
+def test_when_no_thread_can_start_nothing_opens():
+    def none(self):
+        raise RuntimeError("can't start new thread")
+
+    async def go():
+        proxy = await safe_proxy.SafeProxy().start()
+        with patch.object(threading.Thread, "start", none):
+            for _ in range(safe_proxy.LOOKUPS + 5):
+                assert await asyncio.wait_for(_status(proxy, "localhost"), 2) == b"502"
+        assert await _status(proxy, "localhost") == b"403", "the places are free again"
+        proxy.close()
 
     asyncio.run(go())
 
