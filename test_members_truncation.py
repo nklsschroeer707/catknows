@@ -468,6 +468,47 @@ def test_vault_pull_paces_comment_fetches():
     assert unpaced == [], "include_comments=False must not pace anything"
 
 
+def test_a_403_is_never_asked_again():
+    """After a 403 nothing more goes out (GUARDRAILS section 6), and the error
+    says what to do: wait after CloudFront's block, reconnect a stale session.
+    Block page copied from a live block (2026-08-17)."""
+    import catknows.http as H
+
+    BLOCK = ('<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">\n'
+             "<HTML><HEAD><TITLE>ERROR: The request could not be satisfied</TITLE>\n"
+             "</HEAD><BODY><H1>403 ERROR</H1>\nRequest blocked.\n</BODY></HTML>")
+    slept: list[float] = []
+    real_sleep = H.time.sleep
+    H.time.sleep = slept.append
+    try:
+        for api2 in (False, True):
+            for body, must, never in ((BLOCK, "wait a few minutes", "gone stale"),
+                                      ('{"error":"forbidden"}', "gone stale", "wait a few minutes"),
+                                      ("", "gone stale", "wait a few minutes")):
+                calls = []
+
+                def get(url, headers=None, timeout=None):
+                    calls.append(url)
+                    # A second request would be served: asking again must show.
+                    first = len(calls) == 1
+                    return type("R", (), {"status_code": 403 if first else 200,
+                                          "text": body if first else '{"ok":1}'})()
+
+                c = H.SkoolHTTP.__new__(H.SkoolHTTP)
+                c._cache = {}
+                c._http = type("T", (), {"get": staticmethod(get)})()
+                try:
+                    c._get_with_retry("https://x/y", {}, api2=api2)
+                except H.SkoolHTTPError as e:
+                    assert e.status == 403 and H.turned_away(e), e
+                    assert must in str(e) and never not in str(e), e
+                else:
+                    raise AssertionError("a 403 must raise")
+                assert len(calls) == 1 and slept == [], (calls, slept)
+    finally:
+        H.time.sleep = real_sleep
+
+
 if __name__ == "__main__":
     # Run every test_* in this module — an explicit list silently skipped five
     # of them for a while, which is the same failure mode these tests exist to

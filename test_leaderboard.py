@@ -18,7 +18,7 @@ import json
 from catknows import normalize
 from catknows.client import SkoolClient
 
-SECRET = "acct_1RQ7M6GbmVshHlaF"
+SECRET = "acct_0000InventedForTest"
 
 
 def _row(rank, handle, first, last, points, sp):
@@ -28,21 +28,21 @@ def _row(rank, handle, first, last, points, sp):
                      "email": "", "metadata": {"bio": "long bio", "spData": json.dumps(sp)}}}
 
 
-ME = {"id": "me-id", "name": "niklas", "firstName": "Niklas", "lastName": "Schröer",
-      "metadata": {"payoutAccountId": SECRET, "aflCode": "e3fa7a09",
+ME = {"id": "me-id", "name": "example-me", "firstName": "Example", "lastName": "Me",
+      "metadata": {"payoutAccountId": SECRET, "aflCode": "0a1b2c3d",
                    "spData": '{"pts":335,"lv":5,"pcl":155,"pnl":515,"role":4}'}}
 
 PP = {
     "allTime": {"type": "all", "offset": 0, "limit": 10, "updatedAt": "2026-10-11T21:13:07Z",
-                "users": [_row(1, "noob", "Noob", "Master", 116594,
+                "users": [_row(1, "example-one", "Example", "One", 116594,
                                {"pts": 116594, "lv": 9, "pcl": 33015, "pnl": 133015}),
-                          _row(2, "sarah", "Sarah", "S", 103813,
+                          _row(2, "example-two", "Example", "Two", 103813,
                                {"pts": 103813, "lv": 9, "pcl": 33015, "pnl": 133015})]},
     "past30Days": {"type": "30d", "offset": 0, "limit": 10, "updatedAt": "2026-10-11T21:13:07Z",
-                   "users": [_row(1, "jenna", "Jenna", "J", 3645,
+                   "users": [_row(1, "example-three", "Example", "Three", 3645,
                                   {"pts": 91539, "lv": 9, "pcl": 33015, "pnl": 133015})]},
     "past7Days": {"type": "7d", "offset": 0, "limit": 10, "updatedAt": "2026-10-11T21:13:07Z",
-                  "users": [_row(1, "jemjaf", "Jem", "Jaf", 1002,
+                  "users": [_row(1, "example-four", "Example", "Four", 1002,
                                  {"pts": 5000, "lv": 7, "pcl": 2015, "pnl": 8015})]},
     "selfAllTime": {"userId": "me-id", "rank": 2214, "points": 335,
                     "updatedAt": "2026-10-11T21:13:07Z", "user": ME},
@@ -82,18 +82,18 @@ def test_client_reads_the_page_like_the_website():
 def test_all_time_rows_are_flat():
     out = normalize.leaderboard(PP, "all")
     assert out["period"] == "all" and out["updated_at"] == "2026-10-11T21:13:07Z", out
-    assert out["rows"][0] == {"rank": 1, "handle": "noob", "name": "Noob Master",
+    assert out["rows"][0] == {"rank": 1, "handle": "example-one", "name": "Example One",
                               "points": 116594, "level": 9}, out["rows"][0]
     assert len(out["rows"]) == 2
 
 
 def test_period_picks_its_board_and_period_points():
     thirty = normalize.leaderboard(PP, "30d")
-    assert [r["handle"] for r in thirty["rows"]] == ["jenna"], thirty
+    assert [r["handle"] for r in thirty["rows"]] == ["example-three"], thirty
     assert thirty["rows"][0]["points"] == 3645, "points earned in the period, not total"
     assert thirty["me"]["rank"] == 2855 and thirty["me"]["points"] == 4, thirty["me"]
     seven = normalize.leaderboard(PP, "7d")
-    assert seven["rows"][0]["handle"] == "jemjaf", seven
+    assert seven["rows"][0]["handle"] == "example-four", seven
 
 
 def test_my_level_and_points_to_next():
@@ -147,7 +147,7 @@ def test_tool_checks_the_period():
     finally:
         m._get_client = old
     assert out["community"] == "skoolers" and out["period"] == "30d", out
-    assert out["rows"][0]["handle"] == "jenna" and "top 10" in out["shown"], out
+    assert out["rows"][0]["handle"] == "example-three" and "top 10" in out["shown"], out
     assert "get_leaderboard" in m._READ_ONLY
 
 

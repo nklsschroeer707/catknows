@@ -85,11 +85,12 @@ Begin with "You don't run a community, so I looked at your messages and
 replies." It stands in for line 5 on what only a team sees.
 
 **Read.** Each call once, one after another. At most 7 calls in all, so open no
-chats or threads, fetch no further pages and do not retry.
+chats or threads, fetch no further pages and do not retry. If an error says
+"blocked", "stale", 429 or 202, stop the round and tell the user what it advises.
 
 - `list_join_requests()`: `total` people want to join; 0 means nobody waits, go
-  on. If Skool refuses it (401, 403, 404) or sends no `total` (null), this
-  account does not run the community: skip the calls for the team.
+  on. "action not permitted", 404 or no `total` (null): this account does not
+  run the community, skip the calls for the team.
 - `list_chat_channels(limit=30)`: someone waits where `last_message_from` is
   "them", read or not. Leave out talks that ended (thanks, bye) and anything
   older than 30 days. Chats cover all communities; say so if it matters. 30

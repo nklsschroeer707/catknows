@@ -1,6 +1,6 @@
 """Self-check: a capped list must be continuable, not the end of history.
 
-A user's report, catnose 2026-09-24 (comments 0daf4b97…, 02d4ebe6…): the 200-per-call
+A user's report, 2026-09-24: the 200-per-call
 cap is fine as a batch size, but list_posts(author=...) and get_follows stopped
 there for good — a member with 210 followers or 300 posts could never be read
 in full. The same held for list_members since 17.08. All three take `offset`

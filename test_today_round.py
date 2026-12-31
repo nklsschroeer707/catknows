@@ -201,6 +201,18 @@ def _situations(today: str, steps: list) -> None:
     assert got["list_chat_channels", ""]["channels"], got
     assert any("type=all" in g for g in http.gets), http.gets
     assert "If there is none, do not ask" in text
+    # Only "action not permitted" (or a 404) means "not your community". The words the
+    # text stops on are the ones the errors really use, within what a client is shown.
+    team = text.split("- `list_join_requests()`", 1)[1].split("- `list_chat_channels", 1)[0]
+    assert "action not permitted" in team and "401" not in team and "403" not in team, team
+    from catknows.http import _auth_rejected
+    url = "https://www.skool.com/_next/data/" + "b" * 13 + "/a-long-community-slug-1234/-/pending.json"
+    for code, body, word in ((403, "Request blocked.", "blocked"), (401, "", "stale"),
+                             (403, "", "stale"), (401, "action not permitted", "not permitted")):
+        said = m._error_text(_auth_rejected(code, url, body))
+        assert word in said, said
+        assert (word in ("blocked", "stale")) == any(w in said for w in ("blocked", "stale")), said
+    assert 'error says "blocked", "stale", 429 or 202' in text and "stop the round" in text
     # The day a payment failed is in no answer: the text must not ask for it.
     assert "name the person, no date" in text
 
