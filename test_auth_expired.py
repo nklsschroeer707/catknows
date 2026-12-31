@@ -1,6 +1,6 @@
 """Self-check: confirming the email must not end on an error page.
 
-Chris Fueger, 2026-10-08 19:50 UTC (Keycloak + dashboard logs): he clicked the
+Seen 2026-10-08 (Keycloak + dashboard logs): somebody clicked the
 verification link, and two tabs finished the same login in the same second.
 The link's tab got a code and was signed in; the original tab restarted,
 Keycloak answered RESTART_AUTHENTICATION_ERROR already_logged_in and sent it

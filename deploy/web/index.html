@@ -1097,7 +1097,7 @@ input, textarea { cursor: text; }
     .then(function (st) {
       if (!st || !st.signed_in) return;
       /* Signed in already: the big buttons would land on the registration
-         form again (Mindy, 2026-11-18; Li, 2026-11-23, with Skool connected).
+         form again (seen 2026-11-18 and 2026-11-23, with Skool connected).
          Whatever comes next for this visitor, it is never "create account". */
       var plans = 'https://www.skool.com/cat-knows-1423/plans';
       document.querySelectorAll('a.cta[href*="register=1"]').forEach(function (a) {

@@ -3,9 +3,9 @@
 Since 2026-12-21 "paused" means: this month's 25 free requests are used up
 (quota.py). Before that the page shows the count, never a pause.
 
-Li Briki, 2026-11-23: new account, email confirmed, Skool connected, not on
+Seen 2026-11-23: new account, email confirmed, Skool connected, not on
 Premium or VIP. The hourly check paused the tools and sent the mail, but the
-page said nothing. The big buttons still read "Create my account", she clicked
+page said nothing. The big buttons still read "Create my account", the person clicked
 them six times, met "email in use" and wrote "I can't log in".
 
 What must hold now:

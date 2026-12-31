@@ -202,9 +202,9 @@ RETRY_COOKIE = "catknows_relogin"
 def _login_finished_elsewhere(request):
     """Keycloak's authentication_expired: this login was finished in another tab.
 
-    Typical right after confirming the email (Chris Fueger, 2026-10-08): the
-    link's tab signs in, the original tab restarts the same login and Keycloak
-    sends it back with error=temporarily_unavailable. The account is fine, so
+    Typical right after confirming the email (seen 2026-10-08): the link's tab
+    signs in, the original tab restarts the same login and Keycloak sends it
+    back with error=temporarily_unavailable. The account is fine, so
     an error page is the wrong answer. Go home if this browser is signed in,
     otherwise run one fresh login (Keycloak's own session usually signs the
     user straight in). A second expiry in a row gets a page with a sign-in
@@ -389,8 +389,8 @@ def _free_requests(subject: str) -> dict | None:
     None for payers, founders, gift exceptions, the dry run, an untrusted list
     and anything unsure: the same "unsure means no notice" as before.
 
-    Li Briki, 2026-11-23: paused within the hour of signing up, and the page
-    said nothing, so she registered again six times. Since 2026-12-21 the
+    Seen 2026-11-23: an account paused within the hour of signing up, and the page
+    said nothing, so the person registered again six times. Since 2026-12-21 the
     paid check first hands out 25 free requests a month, so "paused" means
     those are used up; the page shows the count before that.
     """

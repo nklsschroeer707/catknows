@@ -2852,7 +2852,7 @@ class SkoolClient:
         One word is taken only when the search returned every hit, judged by
         ``totalMembers`` <= the hits on the page. ``totalMembers`` is the hit
         count, not the community size (measured live 2026-12-22 in a community
-        of 160: "Kaseem Bradley" -> 1, "Mark" -> 3; §1.8).
+        of 160: a full name -> 1, a first name -> 3; §1.8).
         """
         words = cand.split(" ")
         if len(words) > 1:

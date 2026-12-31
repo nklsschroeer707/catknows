@@ -683,7 +683,7 @@ The search box inside a community (measured 2026-09-22). `t=posts`:
 `pageProps.postTrees[]` (same trees as the feed, 10 per page), `totalPosts`,
 `totalPostPages`, `page`; page on with `&p=N`. `t=members`:
 `pageProps.members[]`, `totalMembers` (the **hit count**, not the community size:
-measured live 2026-12-22 in a community of 160, "Kaseem Bradley" → 1, "Mark" → 3).
+measured live 2026-12-22 in a community of 160, a full name → 1, a first name → 3).
 **A member hit is the membership**
 (`id` = member id, `role`, `groupId`, `approvedAt`, `lastOffline`, `metadata`)
 with the person under `user` — the reverse nesting of `members.json`.
