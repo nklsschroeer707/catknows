@@ -1,7 +1,7 @@
 {
  "tools": {
-  "date": "2026-12-30",
-  "sha256": "905a202b15bf633ecb2d31cae74df3c8f7696138f36f519196abcca28c171513"
+  "date": "2026-12-31",
+  "sha256": "554ce4b1694481027c1aed631e1759172f101a0962256a7fece2e79acf4d7449"
  },
  "tools/create-calendar-event": {
   "date": "2026-12-30",
@@ -17,7 +17,7 @@
  },
  "tools/get-classroom": {
   "date": "2026-12-31",
-  "sha256": "2f675f66bbee086f7292ba41c1b67e1e0f0edc3cb82a34e261a33cec9d0981e5"
+  "sha256": "71b737eb09e917b193396f4d5af0f2cd43f9cba8dce34fd3abfaa1c00a7f40b8"
  },
  "tools/get-community-report": {
   "date": "2026-12-22",

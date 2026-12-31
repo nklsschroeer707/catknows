@@ -4,7 +4,7 @@ title: "Every catknows tool for Skool, grouped | catknows"
 description: "All 76 Skool tools of the catknows MCP server: 36 read, 40 write once you switch writing on. Grouped, one line each."
 h1: Every catknows tool
 label: Tools
-updated: 2026-12-30
+updated: 2026-12-31
 schema: article
 ---
 
@@ -61,7 +61,7 @@ Tools with a link have their own page with examples. 22 have one so far.
 | [`list_posts`](/tools/list-posts) | on by default | List posts of a Skool community (title, author, likes, comment count, content, category). |
 | `search_community` | on by default | Search one community with Skool's own search: posts or members. |
 | `search_skool` | on by default | Search all public Skool communities at once, or Skool's help center. |
-| `get_post` | on by default | Get one post with its file attachments (name, type, download URL) and video ids. |
+| `get_post` | on by default | Get one post in full: its whole text (`text`), files with download URL, video ids. |
 | [`get_post_comments`](/tools/get-post-comments) | on by default | Get the full nested comment thread of a post. |
 | `get_post_likes` | on by default | List who liked a post, one page at a time (id, handle, first/last name). |
 | `get_file_download_url` | on by default | Get a download link for one uploaded file (document, image, other attachment) by its file id. |

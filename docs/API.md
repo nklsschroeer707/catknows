@@ -2642,6 +2642,16 @@ Page (`module`) `metadata`: `title`, `desc` (`[v2]`), `video_link` *or*
 `video_id` (+ server-filled `video_len_ms`, `video_thumbnail`), `transcript`,
 `resources` (JSON string), `lock_free_trial`. Folders (`set`): `title` only.
 
+**In the course list** (`classroom.json`, §7.1) the gate is spelled
+`minAccessLevel` and `minTier`. Seen on real courses 2026-12-31: `privacy` 1
+with `minTier` 2 (from Premium up), 2 with `minAccessLevel` 3 (from level 3), 0
+with neither. `hasAccess` is about the logged-in account (seen true on a
+course locked behind a level), so it does not say what members can open.
+`normalize.course_access` puts this into words for `get_classroom` (`access`,
+`min_level`, `min_tier`). Tier numbers as for events: 1 Standard, 2 Premium,
+3 VIP. A missing or unknown value is named as such, and 3 and 4 say that they
+are untested. `test_course_access.py`.
+
 **Not yet mapped:** how drip / time-based unlock shows in a payload (no drip
 field appeared in any captured payload — the communities tested never had it
 configured; the page reads it from `metadata.dripConfig`, a JSON text

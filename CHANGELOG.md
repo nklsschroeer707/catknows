@@ -23,6 +23,21 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   courses per answer, `next_offset` leads to the rest (new argument `offset`).
   `incomplete` means that there may be more courses: catknows reads 300 at
   most, or Skool stopped serving pages.
+- **`get_post` in ChatGPT.** ChatGPT showed an empty `{}` instead of the post,
+  although catknows had sent it. The likely reason is a field called `content`
+  at the top of the answer, which ChatGPT seems to take for something else. No
+  answer has such a field on top any more, and `get_post` sends its data in the
+  structured form as well.
+
+### Changed
+- **The text of a post is called `text`** (was `content`) in `get_post`,
+  `list_posts` and `search_community`, as it already was for comments. Python
+  callers still get `content`.
+- **`get_classroom` says in words who can open a course**: `access`, for example
+  "open to all members", "from level 3" or "Premium and up", with `min_level`
+  and `min_tier` where Skool names them. `has_access` is only about the
+  connected account.
+- The description of `get_post` says that it returns the whole text of a post.
 
 ## 2026-12-30 (0.3.1)
 
