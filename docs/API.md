@@ -1811,7 +1811,7 @@ to the vault or a log, no email and no contact data come out.
 
 | What | Call | Body | Answer / notes |
 |---|---|---|---|
-| open a chat with a member | `POST /users/{userId}/chat-request?g={groupId}` | `{}` | `{channel: {id, ...}, created}`. `groupId` = a community both are in. **Run only against a chat that existed** (`created: false`, the same channel comes back, nothing new). A first contact (`created: true`) and Skool's limit for new conversations (HTTP 429, from the page code) are **not run** |
+| open a chat with a member | `POST /users/{userId}/chat-request?g={groupId}` | `{}` | `{channel: {id, ...}, created}`. `groupId` = a community both are in. **Run only against a chat that existed** (`created: false`, the same channel comes back, nothing new). A first contact (`created: true`) and Skool's limit for new chats (HTTP 429; the page code says "You get 10 new chat conversations per week", and that chats that exist go on) are **not run** |
 | mark a chat unread | `POST /channels/{channelId}/unread` | none | `{}`; the channel then lists under `unread_only`. Undo: `POST /channels/{id}/read` (§5.13, answers `{last_read, unread: false, num_unread: 0}`) |
 | mark one notification | `POST /messages/{notificationId}/read` or `/unread` | `{created_at}` | `{}`. `created_at` is the notification's own value from `GET /self/notifications` (§1.7) |
 | mark all notifications | `POST /messages` | `{cmd: "read", all, group_id[, category]}` | **not run, cannot be undone.** `all: true` with empty `group_id` = every community |

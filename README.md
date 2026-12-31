@@ -276,6 +276,14 @@ tool call (that is what asks you, so keep it on), and emailing all members
 (`notify_members`) is a separate explicit switch. Test in
 a private community first — these post as *you*.
 
+**Optional DM limits (off).** Two more variables in the same `env` block hold
+your own messages back: `CATKNOWS_DM_PER_DAY` caps sent DMs (`send_dm` and
+`start_dm` together) over the last 24 hours, `CATKNOWS_NEW_CHATS_PER_WEEK` caps
+newly opened chats over the last 7 days (Skool itself allows 10 a week). Whole
+numbers from 1; unset means no limit. At the limit nothing goes to Skool. The
+count lives in memory only, so a restart sets it back to zero; then only Skool's
+own limit (HTTP 429) stops new chats.
+
 ### Skills that come with it
 
 catknows also hands your AI five short how-to guides (skills), one per role.

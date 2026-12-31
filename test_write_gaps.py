@@ -187,7 +187,9 @@ def test_start_dm_names_skools_limit_and_sends_no_message():
             _fn(m.start_dm)(SLUG, USER, "hello", confirm=True)
         except SkoolHTTPError as e:
             assert e.status == 429, e.status  # callers that stop on 429 still stop
-            assert "limit for new conversations" in str(e) and "today" in str(e), str(e)
+            assert "10 new chats per week" in str(e) and "Nothing was sent" in str(e), str(e)
+            assert "send_dm" in str(e), "chats that exist go on, and the text says how"
+            assert m._error_text(e).endswith("or any other."), "cut short on the way out"
         else:
             raise AssertionError("429 swallowed")
     assert len(c.http.writes) == 1, c.http.writes  # no message, no second try

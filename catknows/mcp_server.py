@@ -39,7 +39,7 @@ try:  # MCP SDK 2.x
 except ImportError:  # MCP SDK 1.x called the same thing FastMCP
     from mcp.server.fastmcp import FastMCP as MCPServer
 
-from . import audit, normalize, vault
+from . import audit, dm_limit, normalize, vault
 
 
 def _extensions() -> dict:
@@ -2596,6 +2596,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 "attachments": _attachment_preview(attachments),
             })
         client = _get_client()
+        dm_limit.precheck(client)  # before an attachment is uploaded
         ids: list[str] = []
         if attachments:
             # A DM has no community slug — the file is owned by the group the
@@ -3702,8 +3703,8 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         "Not verified: a FIRST contact. Run live only against a chat that already "
         "existed (Skool then returns that chat and creates nothing). Writing to "
         "somebody for the first time is the riskiest thing an account can do on "
-        "Skool: it limits new conversations per day (HTTP 429), and accounts that "
-        "open many get flagged. A few per day at most, each one approved by the user."
+        "Skool: it allows 10 new chats per week (HTTP 429 after that), and accounts "
+        "that open many get flagged. One at a time, each approved by the user."
     )
     _NV_MARK_ALL_NOTIFICATIONS = (
         "Not verified, never run by catknows: the call is read from Skool's page code "
@@ -3728,9 +3729,9 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         user_id is the member's `id` from list_members or search_members; the
         community is one you share with them. If a chat exists, the message goes
         there and `new_conversation` is false; send_dm does the same with a
-        channel_id. FIRST CONTACT IS THE RISKIEST ACTION ON SKOOL: only a few per
-        day, never in bulk. If Skool's limit for new conversations is reached the
-        tool says so: stop for today, do not retry.
+        channel_id. FIRST CONTACT IS THE RISKIEST ACTION ON SKOOL: never in
+        bulk. Skool allows 10 new chats a week. If that limit is reached the tool
+        says so: stop, do not retry.
         """
         _skool().chat_request_path(user_id, "g")  # a bad id up front
         if not isinstance(content, str) or not content.strip():
@@ -3744,14 +3745,18 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         from .http import SkoolHTTPError
 
         client = _get_client()
+        dm_limit.precheck(client, new_chat=True)
         gid = client.group_id_for(community_slug, for_write=True)
         try:
             opened = client.open_chat(user_id, gid)
         except SkoolHTTPError as e:
             if e.status == 429:
+                # "10 per week" is Skool's own page text for this answer (its page
+                # code); neither the 429 nor existing chats going on was seen live.
                 raise SkoolHTTPError(
-                    "Skool's limit for new conversations is reached (HTTP 429). Nothing "
-                    "was sent. Do not try again today, with this member or any other.",
+                    "Skool's limit for new chats is reached: it allows 10 new chats per week. "
+                    "Nothing was sent. Chats you already have still work, use send_dm there. "
+                    "Do not retry a new chat now, with this member or any other.",
                     429) from e
             raise
         channel_id = ((opened or {}).get("channel") or {}).get("id") or ""
