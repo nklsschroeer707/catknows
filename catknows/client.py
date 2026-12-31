@@ -25,7 +25,7 @@ from typing import Iterator
 from urllib.parse import quote, urlsplit
 
 from . import audit
-from .auth import Session
+from .auth import Session, token_user_id
 from .http import (
     REJECTED_STATUSES,
     SkoolHTTP,
@@ -2630,17 +2630,8 @@ class SkoolClient:
         checked: it is the account's own cookie, and this only answers "is
         that comment mine?". Without a readable token: ``/self``.
         """
-        import base64
-
         token = getattr(getattr(self.http, "session", None), "auth_token", "") or ""
-        try:
-            part = token.split(".")[1]
-            uid = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))).get("user_id")
-        except (IndexError, ValueError, AttributeError, TypeError):
-            uid = ""
-        if isinstance(uid, str) and re.fullmatch(r"[0-9a-f]{32}", uid):
-            return uid
-        return (self.self_user() or {}).get("id", "")
+        return token_user_id(token) or (self.self_user() or {}).get("id", "")
 
     def self_groups(self, *, all_pages: bool = True) -> list[dict]:
         """Every community you're in, with your role (docs/API.md §4).

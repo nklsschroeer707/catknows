@@ -40,7 +40,7 @@ try:  # MCP SDK 2.x
 except ImportError:  # MCP SDK 1.x called the same thing FastMCP
     from mcp.server.fastmcp import FastMCP as MCPServer
 
-from . import audit, billing, normalize, quota, sessions, upgrade_app, vault
+from . import audit, billing, dm_limit, normalize, quota, sessions, upgrade_app, vault
 
 try:  # MCP SDK 2.x
     from mcp.server.mcpserver.exceptions import ToolError as _ToolError
@@ -3143,6 +3143,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
                 "attachments": _attachment_preview(attachments),
             })
         client = _get_client()
+        dm_limit.precheck(client)  # before an attachment is uploaded
         ids: list[str] = []
         if _local_paths(attachments):
             # A DM has no community slug — the file is owned by the group the
@@ -4292,6 +4293,7 @@ if os.environ.get("CATKNOWS_ALLOW_WRITE", "") == "1":
         from .http import SkoolHTTPError
 
         client = _get_client()
+        dm_limit.precheck(client, new_chat=True)
         gid = client.group_id_for(community_slug, for_write=True)
         try:
             opened = client.open_chat(user_id, gid)

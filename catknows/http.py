@@ -35,7 +35,7 @@ from urllib.parse import urlsplit
 from curl_cffi import requests
 from curl_cffi.requests.exceptions import RequestException
 
-from . import audit, normalize
+from . import audit, dm_limit, normalize
 
 SKOOL_BASE = "https://www.skool.com"
 SKOOL_API2 = "https://api2.skool.com"
@@ -719,7 +719,8 @@ class SkoolHTTP:
 
         For the same reason the write gap lives here: at least `WRITE_GAP_S`
         between two writes of the same account, failed ones included, since
-        Skool saw them too.
+        Skool saw them too. And so does the optional daily DM limit
+        (`catknows/dm_limit.py`): it stops a DM here before it waits or is sent.
 
         A credential in the request or the answer (the course share key and the
         verified client id, `audit.redact` and `audit.carries_secret`) is kept out
@@ -730,6 +731,12 @@ class SkoolHTTP:
         a logger prints the chain and the library's own message can repeat the URL.
         The request itself carries the real value.
         """
+        with dm_limit.place(method, path_and_query, self.session) as accepted:
+            return self._send_write(method, path_and_query, body, text, accepted)
+
+    def _send_write(self, method: str, path_and_query: str, body: dict | None,
+                    text: str | None, accepted: Callable[[object], None]) -> dict:
+        """The request of `_write_api2`; ``accepted`` is called once Skool took the write."""
         url = f"{SKOOL_API2}{path_and_query}"
         # On such a path an error carries no chain (`from None`); elsewhere it does.
         secret = audit.carries_secret(path_and_query)
@@ -792,6 +799,7 @@ class SkoolHTTP:
             audit.record(method=method, path=path_and_query,
                          status="security_challenge", note=challenge)
             raise SkoolSecurityChallenge(challenge, method, path_and_query)
+        accepted(data)  # also when its answer is unreadable: Skool has it
         self._cache.clear()  # a write invalidates anything we read before it
         if bad_json is None and not resp.text.strip():
             audit.record(method=method, path=path_and_query, status=code, response={})

@@ -14,7 +14,9 @@ This module hands the rest of the library two things:
 
 from __future__ import annotations
 
+import base64
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -44,6 +46,20 @@ class Session:
     @property
     def is_valid(self) -> bool:
         return bool(self.auth_token)
+
+
+def token_user_id(auth_token: str) -> str:
+    """The Skool user id inside an ``auth_token`` JWT, or "" if none is readable.
+
+    The signature is not checked: it is the account's own cookie, and the id
+    only says whose it is.
+    """
+    try:
+        part = auth_token.split(".")[1]
+        uid = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))).get("user_id")
+    except (IndexError, ValueError, AttributeError, TypeError):
+        return ""
+    return uid if isinstance(uid, str) and re.fullmatch(r"[0-9a-f]{32}", uid) else ""
 
 
 def _cookies_to_session(cookies: list[dict]) -> Session:
