@@ -115,6 +115,27 @@ def test_coming_back_elsewhere_or_late_is_no_dead_end():
         assert word in elsewhere, word
 
 
+def test_already_signed_in_goes_home_and_nothing_else_happens():
+    """A tab restored on a used address. Going home is all: no code is redeemed,
+    no session made or changed, and an open login of another browser stays."""
+    jar = {}
+    with _keycloak() as redeemed:
+        state, _ = _start(jar)
+        jar[d.COOKIE] = _set_cookies(_back(state, jar))[d.COOKIE][0]
+        elsewhere, _ = _start({})
+        redeemed.clear()
+        before = dict(d._logins)
+        answers = [_back(s, jar) for s in (state, elsewhere, "never-issued", "")]
+        # The same answer for all of them: it does not tell which states exist.
+        assert [(r.status_code, r.headers.get("location")) for r in answers] == [(302, "/")] * 4
+        assert not any(_set_cookies(r) for r in answers) and redeemed == []
+        assert d._logins == before and elsewhere in d._pending
+        # A made-up or expired session is no session.
+        assert _back(state, {**jar, d.COOKIE: "made-up"}).status_code == 400
+        d._logins[jar[d.COOKIE]]["exp"] = time.time() - 1
+        assert _back(state, jar).status_code == 400
+
+
 def test_tabs_side_by_side_share_one_cookie():
     jar = {}
     with _keycloak():

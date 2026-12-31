@@ -242,6 +242,11 @@ async def callback(request):
     # Bytes, because compare_digest refuses text beyond ASCII.
     if (not pending or pending["exp"] < time.time() or not secrets.compare_digest(
             pending["browser"].encode(), request.cookies.get(_login_cookie(), "").encode())):
+        # Signed in here already, for example a tab restored on a used address:
+        # just home. Nothing is redeemed, and the answer is the same for every
+        # state, so it does not tell which ones exist.
+        if _current(request) is not None:
+            return RedirectResponse("/", status_code=302)
         return HTMLResponse(_PAGE_LOGIN_ELSEWHERE, status_code=400)
     del _pending[state]
 
