@@ -50,7 +50,7 @@ class MemberList(list):
     """``members()`` result. ``incomplete=True`` means Skool stopped serving
     fresh pages before ``total_pages`` was reached — the list is a truncated
     view, NOT the whole community. Measured 2026-08-15: Skool re-serves page 1
-    per community/role/session — a fresh session walked 592-member hoomans
+    per community/role/session — a fresh session walked 592-member some-group
     fully as a regular member, while 5.5k-member theskoolhub repeated page 1
     from page 2 on with the very same session. A stale WAF token additionally
     degrades members.json into 202-challenges/403s.
@@ -66,7 +66,7 @@ class MemberList(list):
     served three different numbers in one response: 30 rows, ``total`` 35, and
     ``currentGroup.metadata.totalMembers`` 36. No parameter got page 2 out
     (bare ``p=2``, the full filter tail, other sorts, itemsPerPage/limit/
-    pageSize — all identical to page 1), while hoomans paginated correctly
+    pageSize — all identical to page 1), while some-group paginated correctly
     across 20 pages with the same code and session. Page count alone therefore
     cannot decide completeness, which is why the row count is compared against
     ``total`` as well: a revoke pass that trusts a short list cancels paying
@@ -3125,7 +3125,7 @@ class SkoolClient:
 
         Same endpoint for both, because a comment IS a post. Verified live
         2026-08-16 (post) and 2026-08-17 (comment) on throwaway objects in
-        `hoomans-9944`. Deleting somebody *else's* post needs moderator rights
+        `some-group-1234`. Deleting somebody *else's* post needs moderator rights
         and is untested. Sends an empty JSON body ``{}``, as Skool's own client
         does for ``deletePost``; it is the only DELETE catknows sends with a body.
         """

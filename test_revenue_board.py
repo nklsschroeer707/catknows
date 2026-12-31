@@ -11,7 +11,7 @@ Run: python test_revenue_board.py    (no network, no pytest)
 from catknows import normalize
 from catknows.client import SkoolClient
 
-HOBBIES = "8a7678583d3246a1a1a0a4a994321146"
+HOBBIES = "d4e5f60718293a4b5c6d7e8f90a1b2c3"
 CATS = [{"id": HOBBIES, "name": "🎨 Hobbies"}, {"id": "b" * 32, "name": "💻 Tech"}]
 ROW = {"globalRank": 40, "categoryRank": 1, "category": "🎨 Hobbies",
        "mrr": 3112050.5, "mrrGrowth": -12000.0, "traffic": 3000,

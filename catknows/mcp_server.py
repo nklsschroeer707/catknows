@@ -1951,7 +1951,7 @@ def _pull_to_vault(community_slug: str, vault_dir: str, include_comments: bool) 
             # Pace the comment fetches. `client.comments` only sleeps BETWEEN
             # pages of one post, and almost every post has a single page, so a
             # 700-post pull used to fire ~4.5 requests/s and got CloudFront-
-            # blocked after ~165 of them (comments_failed: 543 on hoomans).
+            # blocked after ~165 of them (comments_failed: 543 on some-group).
             # Measured 2026-08-17: the cut-off lands at the same call count at
             # half that rate, so it is a refilling budget, not a rate — 0.8s
             # apart (the existing page delay) carried 200/200, 0.35s did not.

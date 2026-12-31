@@ -31,6 +31,43 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   `list_posts(unanswered=true)` marks your own posts (`mine`) and says when
   older posts were not read (`posts_read`), so an empty list no longer looks
   like "nothing open".
+- **"Draft them all".** After "What needs me on Skool today?" you can say
+  "draft them all". Your AI writes up to five finished texts for the people who
+  wait, shows them in one numbered list, and sends them one after the other
+  once you say yes. You can drop or change single numbers first. Nothing goes
+  out before your yes, and it stops at once on a block or a security question.
+- **`get_classroom` says who can open a course** in plain words (`access`,
+  with `min_level` and `min_tier` where Skool names them).
+- **Optional limits for your own messages, off by default.**
+  `CATKNOWS_DM_PER_DAY` caps sent DMs over 24 hours, `CATKNOWS_NEW_CHATS_PER_WEEK`
+  caps newly opened chats over 7 days (Skool itself allows 10 a week). Counted
+  in memory only, so a restart sets it back to zero. A new chat that Skool
+  refuses with HTTP 429 now says so and points to `send_dm` for chats you
+  already have.
+
+### Fixed
+- **A classroom with more than 30 courses is read whole.** Skool serves 30
+  courses per page and catknows read only the first one: `get_classroom` said
+  `num_courses: 30`, and a course further down could not be opened by its title
+  (nor by its id in a community you have not joined). Now all of them are listed
+  and found, with a pause between pages. `get_classroom` gives at most 100
+  courses per answer (`next_offset`, new argument `offset`); `incomplete` means
+  there may be more than catknows could read (300 at most).
+- **`get_post` showed up empty in ChatGPT.** An answer with `content` at the
+  top level can be mistaken for the MCP result itself, so no answer carries
+  `content`, `structuredContent`, `isError` or `_meta` at the top any more. A
+  post's text is called `text` over MCP; Python callers keep `content`.
+  Not confirmed with ChatGPT yet.
+- **A block or a security question from Skool is named as such.** After
+  Skool's own block page (403 "Request blocked") the error says that catknows
+  stopped, did not ask again, and that waiting helps while a new login does
+  not. The advice is no longer cut off. Only "action not permitted" still leads
+  to a second page; after a block, a stale session or a 429 nothing more is
+  sent. "Today" stops on these as well.
+- **Open questions and the checks before a write are read fresh.** "Who still
+  waits?" no longer comes from a copy up to a few minutes old, and neither do
+  the checks when you confirm a post, comment, edit or delete, so a text you
+  wrote by hand in between is not overwritten.
 
 ### Changed
 - **A saved prompt that still sends `raw` gets a note.** The switch is gone
@@ -41,8 +78,8 @@ MCP client — a long-running MCP server keeps old code until reconnected.
   a pull after about 165 posts with comments.
 - **`pull_to_vault` says when you only got the first page of members**, as a
   regular member does (`members_capped_by_role`).
-- The `moderate-community` skill changed, so your client asks you to approve
-  it once more.
+- The `moderate-community` and `community-scout` skills changed, so your client
+  asks you to approve them once more.
 
 ## 2026-12-25 (on PyPI with 0.3.1)
 
@@ -659,7 +696,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
   pointer to narrowing the query instead of raising `limit`. The existing
   `incomplete` marker never covered this: it reports Skool cutting the page walk
   short, not catknows lowering the limit, which is exactly the gap this landed
-  in. Verified live on `hoomans`: `limit=250` returns 200 unique members plus the
+  in. Verified live on `some-group`: `limit=250` returns 200 unique members plus the
   marker. (Reported by Dan Schaad)
 - **A missing membership row no longer poses as a founding-date join.**
   `metadata.member` carries both your role and your real join date. When it was
@@ -678,7 +715,7 @@ Version 0.2.0. The server now has 31 tools, 63 with `CATKNOWS_ALLOW_WRITE=1`.
   right.** `list_my_communities` reporting `member` for a community where
   someone else sees `group-admin` is not a bug when the two accounts hold
   different roles there. Verified live: `list_members` with the `admins` filter
-  lists 8 admins/moderators of `hoomans`, and the account behind a
+  lists 8 admins/moderators of `some-group`, and the account behind a
   contradicting measurement was simply not one of them. When a role looks
   wrong, compare against `list_members --filters admins` for the same account
   before assuming the parser is at fault.

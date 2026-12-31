@@ -20,7 +20,7 @@ ARCHIVED_GROUP = {
     "id": "a" * 32, "name": "some-group-1234", "archived": True, "public": True,
     "metadata": {"display_name": "Some Group", "archived": 1},
 }
-LIVE_GROUP = {"id": "b" * 32, "name": "hoomans-9944", "metadata": {}}
+LIVE_GROUP = {"id": "b" * 32, "name": "some-group-1234", "metadata": {}}
 
 
 class _FakeHTTP:
@@ -78,7 +78,7 @@ def test_either_spelling_alone_is_enough():
 
 def test_live_community_writes_unchanged():
     c = _client(LIVE_GROUP)
-    out = c.create_post("hoomans-9944", "t", "b")
+    out = c.create_post("some-group-1234", "t", "b")
     assert out["posted"]["group_id"] == "b" * 32, out
 
 

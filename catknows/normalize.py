@@ -1444,21 +1444,21 @@ if __name__ == "__main__":
     # (attachmentsData) while the fields INSIDE the JSON string stay
     # snake_case — assuming one casing for both drops every file.
     ap = post({"post": {"id": "p8", "metadata": {
-        "attachments": "6ab9cacf0d444f63a441c69e22320f6a",
+        "attachments": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
         "attachmentsData":
-            '[{"id":"6ab9cacf0d444f63a441c69e22320f6a","metadata":'
+            '[{"id":"a1b2c3d4e5f60718293a4b5c6d7e8f90","metadata":'
             '{"content_type":"application/pdf",'
             '"file_name":"catknows_list_members_reliability_and_feature_spec.pdf",'
-            '"read_url":"https://assets.skool.com/f/1037f7d6/5a6aee0f",'
+            '"read_url":"https://assets.skool.com/f/0a1b2c3d/1b2c3d4e",'
             '"src_content_length":60446}}]'}}})
-    assert ap["attachments"] == "6ab9cacf0d444f63a441c69e22320f6a", ap
+    assert ap["attachments"] == "a1b2c3d4e5f60718293a4b5c6d7e8f90", ap
     assert ap["files"][0]["file_name"].endswith("feature_spec.pdf"), ap
     assert ap["files"][0]["content_type"] == "application/pdf", ap
     assert ap["files"][0]["url"].startswith("https://assets.skool.com/"), ap
     # The post LIST payload carries the id but no attachmentsData at all — the
     # record must still parse, with files simply empty (measured, not assumed).
     listed = post({"post": {"id": "p7", "metadata": {
-        "attachments": "6ab9cacf0d444f63a441c69e22320f6a"}}})
+        "attachments": "a1b2c3d4e5f60718293a4b5c6d7e8f90"}}})
     assert listed["attachments"] and listed["files"] == [], listed
     # videoIds is a comma-joined string; two-video posts are real (measured).
     assert post({"post": {"id": "p6", "metadata": {
@@ -1635,9 +1635,9 @@ if __name__ == "__main__":
     assert own_norow["role"] == "owner" and own_norow["joined_at"] is None, own_norow
     assert "role is a default" not in own_norow["incomplete"], own_norow
     # A real row never sets the flag, even when join == founding date (day-one
-    # members exist: `hoomans` founded 19:57, joined 20:41 the same day).
+    # members exist: `some-group` founded 19:57, joined 20:41 the same day).
     dayone = my_community(
-        {"name": "hoomans", "created_at": "2024-11-25T19:57:07.561720Z",
+        {"name": "some-group", "created_at": "2024-11-25T19:57:07.561720Z",
          "metadata": {"member": '{"role": "member",'
                                 ' "created_at": "2024-11-25T20:41:16.864147Z"}'}}
     )

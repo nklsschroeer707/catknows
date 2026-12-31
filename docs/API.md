@@ -280,7 +280,7 @@ comma-joined id string and nothing else. No name, no type, no URL. The
 detail page adds the sibling `metadata.attachmentsData`, a JSON **string**:
 
 ```jsonc
-"attachments": "6ab9cacf0d444f63a441c69e22320f6a",
+"attachments": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
 "attachmentsData": "[{\"id\":\"6ab9…\",\"metadata\":{
     \"file_name\":\"report.pdf\", \"content_type\":\"application/pdf\",
     \"read_url\":\"https://assets.skool.com/f/{groupId}/{hash}\",
@@ -619,7 +619,7 @@ website's "this community only" toggle.
 ```jsonc
 {
   "messages": [{
-    "id": "91239a16…", "action": "mention-comment", "unread": false,
+    "id": "0a1b2c3d…", "action": "mention-comment", "unread": false,
     "created_at": "2026-09-22T07:23:09.38925Z", "updated_at": "…",
     "user_id": "<you>", "group_id": "<gid>",
     "metadata": {
@@ -1171,7 +1171,7 @@ Response is flat and names the id `poll_id` — **not** `id`, and not nested
 like `/files`:
 
 ```jsonc
-{ "poll_id": "dda6e84fc46b4212889a6f278fde239f" }
+{ "poll_id": "b2c3d4e5f6071829a3b4c5d6e7f80910" }
 ```
 
 Put that value in the post's `metadata.poll`. (Skool's UI caps polls at 10
@@ -1182,7 +1182,7 @@ metadata as a JSON *string* — `pollData` on the Next.js feed, `poll_data` on
 api2 responses:
 
 ```jsonc
-"poll": "dda6e84f...",                      // the poll id
+"poll": "b2c3d4e5...",                      // the poll id
 "pollData": "{\"entries\":[{\"text\":\"Ja\",\"count\":3},{\"text\":\"Nein\",\"count\":1}],\"user_id\":\"...\",\"option_index\":-1}"
 ```
 
@@ -1315,7 +1315,7 @@ the *comment* for a reply and the *post* for a top-level comment.
 ### 5.9 Edit and delete a post or comment
 
 Captured from live browser traffic 2026-08-17 (throwaway objects in
-`hoomans-9944`). A comment **is** a post, so both verbs serve both.
+`some-group-1234`). A comment **is** a post, so both verbs serve both.
 
 ```
 POST   https://api2.skool.com/posts/{id}/update
@@ -1330,7 +1330,7 @@ The update body is **flat** — no `metadata` wrapper (unlike §5.1) and no
   "title": "catknows edit-endpoint probe",       // "" for a comment
   "content": "the new body text",
   "attachments": "",
-  "labels": "c1c43fbd67844f79889c4edbbd223d47",  // absent on comments
+  "labels": "c3d4e5f607182930a4b5c6d7e8f90a1b",  // absent on comments
   "video_links": "",
   "video_ids": []
 }
@@ -1889,7 +1889,7 @@ divide by 100 for dollars (it arrives as a float). This is the "who earns the mo
 
 Re-measured 2026-09-22: `&p=2` is ignored (page 1 again), so 100 overall / 50 per
 category is everything there is. `categories[]` entries are `{id, name}`, e.g.
-`8a7678583d3246a1a1a0a4a994321146` = 🎨 Hobbies. A row's `user.metadata` holds only
+`d4e5f60718293a4b5c6d7e8f90a1b2c3` = 🎨 Hobbies. A row's `user.metadata` holds only
 `mrrStatus`, `actStatus`, `pictureBubble`; `group.metadata` only `displayName`, `logoUrl`.
 Implemented as `SkoolClient.revenue_leaderboard()` / the `get_revenue_leaderboard`
 MCP tool (category by name, `normalize.revenue_row` for dollars and badge).
@@ -2398,7 +2398,7 @@ A unit (snake_case, api2 shape):
 ```jsonc
 {
   "id": "…32-hex…",          // server-assigned — the client sends NO id
-  "name": "aca1d941",         // short URL slug, server-assigned
+  "name": "b1c2d3e4",         // short URL slug, server-assigned
   "unit_type": "course",      // course | set | module
   "state": 1,                 // 1 = draft (invisible to non-admins), 2 = published
   "parent_id": "…",           // absent on courses

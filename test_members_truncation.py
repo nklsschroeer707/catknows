@@ -32,7 +32,7 @@ class _FakeHTTP:
         pp = {"users": page,
               "totalPages": self.total_pages or len(self.pages),
               # Native bool, spelled as Skool spells it — copied from a live
-              # members.json (hoomans True / as a plain member False, 2026-08-17).
+              # members.json (some-group True / as a plain member False, 2026-08-17).
               "isAdmin": self.is_admin}
         if self.total is not None:
             pp["total"] = self.total
@@ -327,7 +327,7 @@ def test_mcp_tool_appends_incomplete_trailer():
 
 
 def test_mcp_tool_flags_our_own_cap():
-    """A user's report, 17.08.: hoomans has 592 members, limit=650 returned exactly
+    """A user's report, 17.08.: some-group has 592 members, limit=650 returned exactly
     200 and said nothing. The cap is ours and deliberate; being silent about it
     was the bug, because 200 rows with no marker read as the whole community.
     The incomplete trailer never covered this — it only fires when SKOOL cuts
@@ -370,7 +370,7 @@ def test_mcp_tool_flags_our_own_cap():
 def test_no_cap_marker_when_nothing_was_cut():
     """The silent cap's mirror image: `limit=650` against a 10-member community
     returns all 10, so claiming a truncation invents one. Measured live on
-    vrooms-3264 (10 of 10 rows, marker fired anyway)."""
+    other-group-5678 (10 of 10 rows, marker fired anyway)."""
     import catknows.mcp_server as m
 
     class FakeClient:
@@ -424,7 +424,7 @@ def test_cap_marker_still_fires_on_a_real_cut():
 
 def test_vault_pull_paces_comment_fetches():
     """A 700-post pull fired ~4.5 comment requests/s and CloudFront blocked it
-    after ~165 (comments_failed: 543 on hoomans, 2026-08-17). One sleep per
+    after ~165 (comments_failed: 543 on some-group, 2026-08-17). One sleep per
     post after the first, none when comments are off."""
     import tempfile
 
@@ -436,7 +436,7 @@ def test_vault_pull_paces_comment_fetches():
 
         def posts(self, slug, **kwargs):
             # The count lives in post.metadata.comments — verified against a
-            # live hoomans post (594), where no top-level "comments" key exists.
+            # live some-group post (594), where no top-level "comments" key exists.
             return [{"post": {"id": f"p{i}", "groupId": "g1",
                               "metadata": {"comments": 3}}} for i in range(5)]
 

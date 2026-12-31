@@ -229,7 +229,7 @@ if __name__ == "__main__":
         os.environ["CATKNOWS_WRITE_MODE"] = "draft_only"
 
         secret = "sk-live-do-not-log-me"
-        with context("create_comment", community="hoomans-9944", post_id="p1"):
+        with context("create_comment", community="some-group-1234", post_id="p1"):
             record(method="post", path="/posts?follow=false", status=200,
                    response={"id": "c9", "metadata": {"content": secret},
                              "apiKeys": [secret]})
@@ -240,7 +240,7 @@ if __name__ == "__main__":
         a, b = lines
 
         assert a["tool"] == "create_comment" and a["post_id"] == "p1", a
-        assert a["community"] == "hoomans-9944" and a["status"] == 200, a
+        assert a["community"] == "some-group-1234" and a["status"] == 200, a
         assert a["created_id"] == "c9", "the created id must be traceable"
         assert len(a["response_hash"]) == 16, a
         assert a["write_mode"] == "draft_only" and a["mode"] == "local", a

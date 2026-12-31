@@ -1,6 +1,6 @@
 """Self-check: editing and deleting posts/comments, without touching Skool.
 
-Endpoints captured from real browser traffic 2026-08-17 in `hoomans-9944`:
+Endpoints captured from real browser traffic 2026-08-17 in `some-group-1234`:
 
     POST   /posts/{id}/update   flat body, no metadata wrapper, no group_id
     DELETE /posts/{id}          empty body, empty 200

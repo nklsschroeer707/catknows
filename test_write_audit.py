@@ -70,12 +70,12 @@ def test_a_successful_write_is_logged_without_content():
         created = {"id": "post-42", "metadata": {"content": BODY}, "apiKeys": [SECRET]}
         h = _http(_Resp(200, json.dumps(created)))
 
-        with audit.context("create_post", community="hoomans-9944"):
+        with audit.context("create_post", community="some-group-1234"):
             h.post_api2("/posts?follow=true", {"metadata": {"content": BODY}})
 
         (line,) = _lines()
         assert line["tool"] == "create_post", line
-        assert line["community"] == "hoomans-9944", line
+        assert line["community"] == "some-group-1234", line
         assert line["method"] == "POST" and line["status"] == 200, line
         assert line["path"] == "/posts?follow=true", "the flags explain the write"
         assert line["created_id"] == "post-42", "no id, no way to trace an un-listing"
@@ -111,7 +111,7 @@ def test_an_empty_200_delete_still_leaves_a_line():
         _fresh_log(tmp, "del")
         h = _http(_Resp(200, ""))
 
-        with audit.context("delete_comment", community="hoomans-9944", comment_id="c3"):
+        with audit.context("delete_comment", community="some-group-1234", comment_id="c3"):
             h.delete_api2("/posts/c3")
 
         (line,) = _lines()
