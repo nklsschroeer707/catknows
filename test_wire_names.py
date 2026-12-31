@@ -66,7 +66,7 @@ class _Client:
         return {"post_tree": {"children": [
             {"post": {"id": "c1", "metadata": {"content": "a comment"}}}]}}
 
-    def post_by_id(self, post_id):
+    def post_by_id(self, post_id, *, fresh=False):
         return {"id": post_id, "metadata": {"title": "T", "content": LONG}}
 
 
