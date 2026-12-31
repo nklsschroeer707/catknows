@@ -53,6 +53,10 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 - **Security hardening of sign-in and the login window.** You use them as before.
 - **Calendar covers can't come from a file on the hosted server.** Add them in
   Skool.
+- **A slow page in one login window no longer holds up anybody else's.** And a
+  finished login always says so, also when the window takes long to close.
+- **A sign-in link you already used takes you home** when you are signed in,
+  instead of asking you to sign in once more.
 
 ### Fixed
 - **Reading a course stops at a block too.** With `community_slug`,
