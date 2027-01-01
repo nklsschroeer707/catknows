@@ -97,6 +97,9 @@ from, not a status report.
   user in `CATKNOWS_PROFILE_DIR`. It stays logged in to Skool, catknows does
   not encrypt it, and `refresh_cookie` uses it. Disconnecting has to delete
   the cookie and the profile; the public texts say so.
+- **A kept login is checked before it is taken over** (`_ended_by_skool`):
+  a cookie in the profile does not prove that Skool still accepts it. Only
+  Skool's 410 "invalidated token" throws it away. `test_ended_login.py`.
 - **The login browser has one way out: `catknows/safe_proxy.py`.** The proxy
   looks names up itself and connects to public addresses only; nothing on this
   machine or in its private networks is reachable from a page. `_open_profile`

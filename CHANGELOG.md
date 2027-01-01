@@ -16,6 +16,9 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 - **A login that Skool has ended says so.** Skool then answers every call with
   `HTTP 410: invalidated token`. The error now names the cause and the way
   back: a new Skool login. Adding catknows to the AI app again does not help.
+- **catknows.app: "Log in to Skool again" no longer takes over a dead login.**
+  catknows asks Skool once whether the kept login still works. If Skool has
+  ended it, the login page opens instead.
 
 ## 2026-12-31
 

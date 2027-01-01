@@ -39,6 +39,10 @@ HOME = """<!doctype html><p>made-up home</p><script>window.__NEXT_DATA__ =
 class Skool(BaseHTTPRequestHandler):
     slow = 0.0  # seconds the home page takes
     got: list[dict] = []  # submitted login forms
+    token = "a.b.c"  # what the next login gets
+    ended: set[str] = set()  # logins Skool has ended: api2 says 410, pages still load
+    api_down = False
+    asked: list[str] = []  # tokens api2 was asked with
 
     def log_message(self, *a):
         pass
@@ -53,6 +57,14 @@ class Skool(BaseHTTPRequestHandler):
             self.wfile.write(body.encode())
 
     def do_GET(self):
+        if self.path.startswith("/self/"):
+            token = self.headers.get("authorization", "").removeprefix("Bearer ")
+            Skool.asked.append(token)
+            if Skool.api_down:
+                return self._page("down", 500)
+            if token in Skool.ended:
+                return self._page("invalidated token", 410)
+            return self._page('{"groups": []}')
         if self.path == "/":
             time.sleep(Skool.slow)
         self._page(LOGIN if self.path == "/login" else HOME)
@@ -61,7 +73,7 @@ class Skool(BaseHTTPRequestHandler):
         form = urllib.parse.parse_qs(self.rfile.read(int(self.headers["content-length"])).decode())
         Skool.got.append({k: v[0] for k, v in form.items()})
         self._page("", 303, location="/",
-                   set_cookie="auth_token=a.b.c; HttpOnly; Path=/; Max-Age=9999")
+                   set_cookie=f"auth_token={Skool.token}; HttpOnly; Path=/; Max-Age=9999")
 
 
 @contextlib.contextmanager
@@ -69,6 +81,7 @@ def made_up_skool():
     srv = ThreadingHTTPServer(("127.0.0.1", 0), Skool)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     Skool.slow, Skool.got = 0.0, []
+    Skool.token, Skool.ended, Skool.api_down, Skool.asked = "a.b.c", set(), False, []
     try:
         yield f"http://127.0.0.1:{srv.server_port}"
     finally:
@@ -77,12 +90,13 @@ def made_up_skool():
 
 def point_at(skool: str) -> None:
     """Send this process's login browsers to the made-up Skool."""
-    from catknows import remote_login, safe_proxy
+    from catknows import http, remote_login, safe_proxy
 
     # The login browser may reach public addresses only. This one, on this port,
     # is let through for the tests; there is no setting that could do it.
     at = urllib.parse.urlsplit(skool)
     safe_proxy.TEST_ONLY_ALLOWED = frozenset({(at.hostname, at.port)})
+    http.SKOOL_API2 = skool
     remote_login.SKOOL_HOME_URL, remote_login.SKOOL_LOGIN_URL = skool + "/", skool + "/login"
 
 

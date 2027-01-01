@@ -227,7 +227,13 @@ class LoginManager:
             # A persisted profile may still be logged in — then there is nothing
             # to stream and we can hand back the cookie immediately.
             await page.goto(SKOOL_HOME_URL, wait_until="domcontentloaded")
-            if not _cookies_to_session(await ctx.cookies()).is_valid:
+            kept = _cookies_to_session(await ctx.cookies())
+            if kept.is_valid and await _ended_by_skool(kept):
+                # The cookie looks fine but is dead. Only this one goes: what else
+                # is in the profile helps the new login past the WAF.
+                await ctx.clear_cookies(name="auth_token")
+                kept = _cookies_to_session(await ctx.cookies())
+            if not kept.is_valid:
                 await page.goto(SKOOL_LOGIN_URL, wait_until="domcontentloaded")
 
             cdp = await ctx.new_cdp_session(page)
@@ -406,6 +412,28 @@ class LoginManager:
     @property
     def active(self) -> int:
         return sum(1 for s in self._sessions.values() if s)
+
+
+async def _ended_by_skool(session: Any) -> bool:
+    """Has Skool ended the login this profile still holds? One read, as the tools send it.
+
+    The pages still load with a dead cookie, only api2 says so (410). Taking such
+    a login over stored it anew, however often the user connected (seen
+    2026-12-29). Only that clear answer counts: on any other, or none in time,
+    the login is taken over as before.
+    """
+    from .http import SkoolHTTP, SkoolHTTPError
+
+    def ask() -> None:
+        SkoolHTTP(session).get_api2("/self/groups?offset=0&limit=30&prefs=false&members=true")
+
+    try:
+        await asyncio.wait_for(asyncio.to_thread(ask), 15)
+    except SkoolHTTPError as e:
+        return e.reason == "signed_out"
+    except Exception:
+        return False
+    return False
 
 
 async def _suppress(awaitable: Any) -> None:
