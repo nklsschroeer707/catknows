@@ -105,7 +105,8 @@ _BROWSER_PROFILES = [
 class SkoolHTTPError(RuntimeError):
     """A Skool request failed after retries. `.status` is the HTTP code (0 = network).
 
-    `.reason` tells the causes of a 401/403 apart (`_auth_rejected`):
+    `.reason` tells the causes of a rejection apart (`_auth_rejected`):
+    "signed_out" (a 410: Skool ended this login),
     "not_permitted" (the session is fine, this account may not see the object),
     "blocked" (CloudFront's block after a burst of reads) or "stale" (any other
     rejection). Empty on every other error. Code decides by it, never by the text.
@@ -222,8 +223,20 @@ _WAF_BLOCK_MARKER = "request blocked"
 _URL_SHOWN = 200
 
 
+# Skool's answer once it has ended a login (signed out everywhere, for example).
+# Measured 2026-08-15 and 2026-12-29: HTTP 410 with this text on every api2 call.
+_SIGNED_OUT_MARKER = "invalidated token"
+
+
+def _login_ended(code: int, body: str) -> bool:
+    """Skool itself ended this login. Any other 410 is about the object asked for."""
+    return code == 410 and _SIGNED_OUT_MARKER in (body or "").lower()
+
+
 def _auth_rejected(code: int, url: str, body: str = "") -> SkoolHTTPError:
-    """The 401/403 error. Three very different causes share these codes.
+    """The 401/403 error, and the 410 of an ended login (`_login_ended`).
+
+    Three very different causes share 401 and 403.
 
     A stored session's WAF token ages even while the year-long login stays
     valid, and AWS WAF then rejects the paginated/filtered endpoints first
@@ -239,6 +252,17 @@ def _auth_rejected(code: int, url: str, body: str = "") -> SkoolHTTPError:
     """
     shown = _answer_excerpt("", url, _URL_SHOWN + 1)
     url = shown if len(shown) <= _URL_SHOWN else shown[:_URL_SHOWN] + "…"
+    if _login_ended(code, body):
+        return SkoolHTTPError(
+            f"HTTP 410 on {url} — Skool has ended this login (\"invalidated "
+            "token\"). Do not retry: only a new Skool login helps, adding "
+            "catknows to the AI app again does not help. Hosted users: open the Connect page, click "
+            "\"Disconnect Skool\", then \"Log in to Skool\". Local users: "
+            "delete the profile folder (~/.catknows/skool-profile, or "
+            "CATKNOWS_PROFILE_DIR), restart the AI app and log in again; with "
+            "CATKNOWS_COOKIE set, put a new cookie there.",
+            code, "signed_out",
+        )
     if _NOT_PERMITTED_MARKER in body.lower():
         return SkoolHTTPError(
             f"HTTP {code} on {url} — Skool says \"action not permitted\". The "
@@ -565,7 +589,7 @@ class SkoolHTTP:
         if failed is not None:
             error, cause = _network_error(url, failed)
             raise error from cause
-        if resp.status_code in (401, 403):
+        if resp.status_code in (401, 403) or _login_ended(resp.status_code, resp.text):
             raise _auth_rejected(resp.status_code, shown, resp.text)
         if not (200 <= resp.status_code < 300):
             raise SkoolHTTPError(
@@ -668,7 +692,7 @@ class SkoolHTTP:
         code, text = resp.status_code, resp.text or ""
         if not (200 <= code < 300):
             shown = _url_for_error(url)[0]
-            if code == 401 or code == 403:
+            if code in (401, 403) or _login_ended(code, text):
                 raise _auth_rejected(code, shown, text)
             excerpt = _answer_excerpt(path_and_query, text, 300)
             raise SkoolHTTPError(
@@ -777,7 +801,7 @@ class SkoolHTTP:
             # thing we are otherwise left guessing about. No body goes in, it
             # can echo the content we just tried to send.
             audit.record(method=method, path=path_and_query, status=code)
-            if code == 401 or code == 403:
+            if code in (401, 403) or _login_ended(code, resp.text):
                 raise _auth_rejected(code, audit.redact(url), resp.text)
             raise SkoolHTTPError(
                 audit.redact(f"HTTP {code} on {url}: "
@@ -920,7 +944,7 @@ class SkoolHTTP:
             code = resp.status_code
             body = resp.text
 
-            if code == 401 or code == 403:
+            if code in (401, 403) or _login_ended(code, body):
                 raise _auth_rejected(code, shown, body)
             if code == 429:
                 # The rate limit, also without a body: never asked again
