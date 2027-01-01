@@ -95,6 +95,28 @@ def main() -> None:
     msg = _fails_with(_client(401, "Action Not Permitted"), False)
     assert "isn't in that community" in msg, f"matching must be case-insensitive: {msg}"
 
+    # 4b. 410 "invalidated token" (seen 2026-12-29): Skool ended this login. The
+    #     text names the login as the cause and the way back, and arrives whole.
+    from catknows import mcp_server
+
+    for write in (False, True):
+        where = "write" if write else "read"
+        try:
+            http = _client(410, "invalidated token")
+            http.post_api2("/courses", {}) if write else http.get_api2("/courses/abc")
+        except SkoolHTTPError as e:
+            shown = mcp_server._error_text(e)
+            assert e.status == 410 and e.reason == "signed_out", f"{where}: {e.status} {e.reason!r}"
+            for part in ("Disconnect Skool", "Log in to Skool", "profile folder",
+                         "AI app again does not help"):
+                assert part in shown, f"{where}: {part!r} missing in: {shown}"
+        else:
+            raise AssertionError(f"{where}: a 410 must raise")
+
+    # 4c. Any other 410 is about the object, not the login.
+    msg = _fails_with(_client(410, "post is gone"), False)
+    assert "Disconnect Skool" not in msg and "post is gone" in msg, msg
+
     # 5. course_tree falls back to the classroom page when api2 slams the door,
     #    but ONLY with a slug to fall back to — and a failed fallback must
     #    surface the original 401, never a None.

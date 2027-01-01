@@ -10,6 +10,13 @@ MCP client — a long-running MCP server keeps old code until reconnected.
 > people who never open this repo — see `BRAND.md` §"The changelog comment is
 > written for users, not for developers".
 
+## 2027-01-01
+
+### Fixed
+- **A login that Skool has ended says so.** Skool then answers every call with
+  `HTTP 410: invalidated token`. The error now names the cause and the way
+  back: a new Skool login. Adding catknows to the AI app again does not help.
+
 ## 2027-01-01 (0.3.1)
 
 ### Added
